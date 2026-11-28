@@ -1088,13 +1088,17 @@ function commandCompare(positional, flags) {
   lines.push(`- 지문 차이: 바뀐 요소 ${totalChanged}개(그 가운데 상자만 달라진 것 ${boxOnly}개), 늘어난 요소 ${totalAdded}개, 사라진 요소 ${totalRemoved}개${diffTotal === 0 ? ' → 차이 없음' : ''}`)
   lines.push(`- 픽셀 차이: 어느 색이든 8단계(256 중) 넘게 다른 점 ${Number.isFinite(pixelTotal) ? pixelTotal : '(크기가 다른 사진 있음)'}개${pixelTotal === 0 ? ' → 차이 없음' : ''}`, '')
   lines.push('## 합계(짝이 있는 사진 전부)', '')
-  const sum = (pick) => {
-    const subset = (shots) => new Map([...shots].filter(([name]) => pairs.some((row) => row.name === name)))
+  // 고대비(forced-colors) 사진은 모든 색을 시스템 색으로 바꿔 놓으므로 색으로 재는 것(흐린 글자, 작은 뜻 색 글자, 대비)은 합에 넣지 않는다
+  const COLOR_BASED = new Set(['smallDimText', 'contrastFails', 'smallColorNoIcon'])
+  const sum = (id, pick) => {
+    const skip = (name) => COLOR_BASED.has(id) && (before.get(name)?.set === 'forced' || after.get(name)?.set === 'forced')
+    const names = new Set(pairs.map((row) => row.name).filter((name) => !skip(name)))
+    const subset = (shots) => new Map([...shots].filter(([name]) => names.has(name)))
     return arrow(sumOf(subset(before), pick), sumOf(subset(after), pick))
   }
   lines.push('| 재는 것 | 앞 → 뒤(사진 합) |', '|---|---|')
-  for (const [id, label, pick] of METRICS) if (['smallDimText', 'contrastFails', 'offLadder', 'heavy', 'overflowX', 'smallColorNoIcon', 'titles'].includes(id)) lines.push(`| ${label} | ${sum(pick)} |`)
-  lines.push('')
+  for (const [id, label, pick] of METRICS) if (['smallDimText', 'contrastFails', 'offLadder', 'heavy', 'overflowX', 'smallColorNoIcon', 'titles'].includes(id)) lines.push(`| ${label} | ${sum(id, pick)} |`)
+  lines.push('', '(색으로 재는 세 줄은 고대비 흉내(forced) 사진을 합에서 뺀다. 그 사진에서는 모든 글자색이 시스템 색이라 잴 수 없다.)', '')
   lines.push('## 사진마다', '')
   lines.push(`| 사진 | ${METRICS.map(([, label]) => label).join(' | ')} | 바뀐 요소 | 픽셀 차이 |`)
   lines.push(`|---|${METRICS.map(() => '---').join('|')}|---|---|`)
