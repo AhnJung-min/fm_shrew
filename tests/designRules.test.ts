@@ -1,6 +1,6 @@
 /**
  * CSS 디자인 규칙 시험(디자인 적용 1차, 계획 3.2절). src/renderer/src/styles 아래 **모든** .css를 읽는다(뒤에 더해지는 파일도 저절로 든다).
- * 지키는 것(docs/design.md 8번의 한 줄 규칙):
+ * 지키는 것(docs/design.md의 10번 굵기 사다리, 3번 겹침·날 색, 13번 대비와 크기):
  *  1. 글자 크기는 12.5px 아래로 내리지 않는다(calc는 max(var(--fs-micro), …) 안에서만).
  *  2. 글자 굵기는 var(--fw-*)와 inherit만 쓴다.
  *  3. var(--fw-heavy)는 숫자·제목 규칙(선택자에 score, -num, big, h1, a4, total, step)에만 쓴다.
