@@ -19,7 +19,7 @@
 /* 켬/끔 줄은 막대가 구역 끝까지 늘어나지 않게 폭을 제한한다(설명 글도 이 폭 안에서 줄을 바꾼다) */
 .app-set-row-toggle {
   grid-template-columns: minmax(0, 1fr);
-  max-width: 460px;
+  max-width: 520px;
 }
 
 .app-set-label {
