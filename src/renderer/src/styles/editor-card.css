@@ -43,6 +43,10 @@
   border: 2px solid var(--gold);
   font-weight: var(--fw-title);
 }
+/* 고친 16~20 칸도 800을 지킨다: 바로 위 .changed가 .a4와 힘이 같고 뒤에 와서 700으로 덮어쓰기 때문이다 */
+.pl-input.a4.changed {
+  font-weight: var(--fw-heavy);
+}
 .pl-input.big {
   width: 100%;
   height: 64px;
