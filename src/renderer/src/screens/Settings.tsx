@@ -70,7 +70,7 @@ export function Settings(props: {
                   label="항상 위에 두기"
                   checked={settings.alwaysOnTop === true}
                   onChange={(alwaysOnTop) => void onChange({ alwaysOnTop })}
-                  hint="게임이 전용 전체 화면이면 가려집니다. 창 모드나 테두리 없는 창 모드에서는 게임 위에 보입니다."
+                  hint="창 모드와 테두리 없는 창 모드에서는 게임 위에 보이고, 전용 전체 화면에서는 가려집니다."
                 />
               </div>
               <div className="app-set-row app-set-row-toggle">
