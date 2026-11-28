@@ -155,6 +155,33 @@ const keys = [
     ]
   },
   {
+    name: 'keys-confirm-yes',
+    viewport: '1304x800',
+    steps: [
+      // 에디터: 게임에 반영(확인 단추가 처음 초점이라 Enter로 확인), 모두 버리기(눌러서 확인)
+      ...EDIT_ONE_PLAYER,
+      { click: { selector: 'button.primary', text: '게임에 반영' } },
+      { assert: `${DIALOG} !== null`, message: '게임에 반영 확인창이 열렸다' },
+      { key: 'Enter' },
+      { wait: { until: `${DIALOG} === null && !document.body.textContent.includes('고친 선수 1명')` } },
+      { assert: "!document.body.textContent.includes('고친 선수 1명')", message: 'Enter로 확인하면 반영되어 고친 선수 표시가 사라진다' },
+      { click: '.pl-input' },
+      { key: 'ArrowUp' },
+      { click: { selector: 'button', text: '모두 버리기' } },
+      { click: { selector: 'dialog[open] .btn.danger' } },
+      { wait: { until: `${DIALOG} === null && !document.body.textContent.includes('고친 선수 1명')` } },
+      { assert: "!document.body.textContent.includes('고친 선수 1명')", message: '모두 버리기를 확인하면 고친 값이 사라진다' },
+      // 설정의 기록: 휴지통으로 보내기를 확인하면 기록이 하나 줄어든다
+      { goto: '/#settings', fresh: true },
+      { wait: { until: "document.querySelectorAll('.backup-table .btn.danger').length === 2" } },
+      { click: '.backup-table .btn.danger' },
+      { click: { selector: 'dialog[open] .btn', text: '휴지통으로 보내기' } },
+      { wait: { until: "document.querySelectorAll('.backup-table .btn.danger').length === 1" } },
+      { assert: "document.querySelectorAll('.backup-table .btn.danger').length === 1", message: '기록 휴지통 확인창을 확인하면 기록이 하나 줄어든다' },
+      { shot: 'end' }
+    ]
+  },
+  {
     name: 'keys-tip-header',
     viewport: '960x700',
     steps: [
