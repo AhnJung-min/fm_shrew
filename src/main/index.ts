@@ -25,6 +25,8 @@ import { KeyStore } from './talk/keyStore'
 import { trayIconFor } from './trayIcon'
 import { SaveWatcher } from './watcher'
 import { NO_TEAM_MESSAGE, WorldService } from './worldService'
+import { appMenuTemplate, trayMenuTemplate } from './appMenu'
+import { applyWindowSettings, attachWindow, initialWindowBounds, zoomFactorOf } from './appWindow'
 
 // 검증용 환경 변수: 데이터 폴더와 세이브 폴더를 바꾸고, 화면을 PNG로 찍은 뒤 종료한다
 const SMOKE_OUT = process.env.FMB_SMOKE_OUT
@@ -90,8 +92,8 @@ function applyLastSave(): void {
 
 function createWindow(): void {
   mainWindow = new BrowserWindow({
-    width: 1320,
-    height: 840,
+    // 기억해 둔 창 자리와 크기(없거나 모니터가 달라졌으면 1320×840, 주 모니터 가운데). 검사용 찍기는 늘 기본 크기
+    ...initialWindowBounds({ userData: app.getPath('userData'), smoke: Boolean(SMOKE_OUT) }),
     minWidth: 380,
     minHeight: 520,
     show: false,
@@ -102,10 +104,14 @@ function createWindow(): void {
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
-      sandbox: true
+      sandbox: true,
+      // 글자 크기(화면 배율). 설정의 uiScale
+      zoomFactor: zoomFactorOf(settings.get())
     }
   })
   mainWindow.once('ready-to-show', () => mainWindow?.show())
+  // 설정(글자 크기, 항상 위에)을 걸고, 최대화와 창 자리를 되살리고, 옮기거나 크기를 바꾸면 기억한다
+  attachWindow(mainWindow, { userData: app.getPath('userData'), smoke: Boolean(SMOKE_OUT), settings: () => settings.get() })
   mainWindow.on('closed', () => (mainWindow = null))
   // 창을 닫아도 앱은 알림 영역에 남는다. 게임 안 "직접 답변"과 자동 백업이 앱이 켜져 있어야 돌기 때문이다
   mainWindow.on('close', (event) => {
@@ -144,20 +150,36 @@ function showWindow(): void {
 function createTray(): void {
   tray = new Tray(nativeImage.createFromDataURL(trayIconFor(settings.get().theme)))
   tray.setToolTip('FM 보좌관')
-  tray.setContextMenu(
-    Menu.buildFromTemplate([
-      { label: 'FM 보좌관 열기', click: showWindow },
-      { type: 'separator' },
-      {
-        label: '종료',
-        click: () => {
+  refreshTray()
+  tray.on('click', showWindow)
+}
+
+/** 알림 영역 메뉴를 지금 설정으로 다시 만든다('항상 위에 두기' 체크가 설정을 따르게) */
+function refreshTray(): void {
+  tray?.setContextMenu(
+    Menu.buildFromTemplate(
+      trayMenuTemplate({
+        alwaysOnTop: settings.get().alwaysOnTop === true,
+        onOpen: showWindow,
+        onAlwaysOnTop: setAlwaysOnTop,
+        onQuit: () => {
           quitting = true
           app.quit()
         }
-      }
-    ])
+      })
+    )
   )
-  tray.on('click', showWindow)
+}
+
+/** 알림 영역 메뉴에서 '항상 위에 두기'를 바꿀 때: 설정에 쓰고, 창에 걸고, 화면(설정의 켬/끔)에 알리고, 메뉴를 다시 만든다 */
+function setAlwaysOnTop(next: boolean): void {
+  const before = settings.get()
+  const written = settings.set({ alwaysOnTop: next })
+  if (mainWindow) {
+    applyWindowSettings(mainWindow, written, before)
+    mainWindow.webContents.send('settings:changed', written)
+  }
+  refreshTray()
 }
 
 /** 화면이 기준 분포(worldNorms)를 한 번에 물을 수 있는 프로파일 수(세이브마다 둘 수 있는 전술 수 × 전술의 자리 수) */
@@ -188,6 +210,9 @@ function registerIpc(): void {
     // 전술 묶음, 사용자 역할, 이전 기록처럼 본체만 쓰는 칸은 화면이 보낸 patch에서 버린다(오래된 설정 객체를 통째로 보내도 전술이 사라지지 않게).
     // 화면은 그 칸을 전용 창구(tacticsSave, customRolesSave, migrationAck)로만 쓴다
     const next = settings.set(dropMainOwned(patch))
+    // 글자 크기(배율)와 항상 위에는 바뀐 것만 창에 걸고, 항상 위에가 바뀌면 알림 영역 메뉴의 체크도 맞춘다
+    if (mainWindow) applyWindowSettings(mainWindow, next, before)
+    if ((next.alwaysOnTop === true) !== (before.alwaysOnTop === true)) refreshTray()
     if (next.saveDir !== before.saveDir) await saveWatcher.start(next.saveDir)
     // 화면 색을 바꾸면 알림 영역 아이콘도 그 색으로 바꾼다
     if (next.theme !== before.theme) tray?.setImage(nativeImage.createFromDataURL(trayIconFor(next.theme)))
@@ -417,6 +442,9 @@ app.whenReady().then(async () => {
   keys = new KeyStore(join(dataDir, 'claude-key.bin'))
   talk = new TalkController(keys, settings, () => world.myNames())
 
+  // 사용자 실행에는 응용 프로그램 메뉴가 없다(새로 고침·개발자 도구·확대·전체 화면 글쇠가 모두 없어진다). 개발 실행만 새로 고침과 개발자 도구
+  const menu = appMenuTemplate(Boolean(process.env.ELECTRON_RENDERER_URL))
+  Menu.setApplicationMenu(menu ? Menu.buildFromTemplate(menu) : null)
   registerIpc()
   createWindow()
   if (!SMOKE_OUT) createTray()
