@@ -277,6 +277,10 @@ input[type='radio'] {
 small {
   font-size: var(--fs-micro);
 }
+/* <small>은 12.5px라 흐린 글자(.faint)와 만나면 12.5px의 --text-3이 된다. 작은 글자는 보조 글자색으로 올린다 */
+small.faint {
+  color: var(--text-2);
+}
 
 kbd {
   display: inline-block;
