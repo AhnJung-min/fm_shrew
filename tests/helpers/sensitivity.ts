@@ -98,10 +98,17 @@ function variantsFor(entry: LedgerEntry, factors: [number, number], labels: [str
   return out
 }
 
+/**
+ * ±20%에 더해 따로 보는 값(2단계 전환 뒤의 FM26 재기). 공 소유 시 비중의 기본값(IP_SHARE_DEFAULT 0.6)은 근거 없는 추정이고 전술마다 직접 고칠 수 있는 값이라,
+ * ±20%(0.48, 0.72)보다 넓게 요구서가 짚은 0.4와 0.8도 본다. 방향 글은 "0.4로"다(대장 표의 방향 칸에 그대로 적힌다).
+ */
+const EXTRA_VALUES: Readonly<Record<string, readonly number[]>> = { IP_SHARE_DEFAULT: [0.4, 0.8] }
+
 /** 상수 하나의 변형 목록. 값이 바뀌지 않는 변형(범위로 잘려 같아진 경우)은 뺀다 */
 export function variantsOf(entry: LedgerEntry): Variant[] {
   const halfDouble = HALF_DOUBLE.has(entry.name)
   const all = variantsFor(entry, halfDouble ? [0.5, 2] : [0.8, 1.2], halfDouble ? ['×0.5', '×2'] : ['-20%', '+20%'])
+  for (const value of EXTRA_VALUES[entry.name] ?? []) all.push({ entry: null, direction: `${value}로`, value })
   return all.filter((variant) => JSON.stringify(variant.value) !== JSON.stringify(entry.value))
 }
 
