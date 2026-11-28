@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { placeFloating, tipDeadline, tipStep, TIP_IDLE, type Side, type TipEvent, type TipState } from '@/lib/floating'
 import { sceneParam } from '@/lib/preview'
-import { hideLayer, prepareLayer, showLayer } from './layer'
+import { hideLayer, placeAt, prepareLayer, showLayer, visualSize } from './layer'
 import '@/styles/float.css'
 
 /** 풍선 글을 가진 요소: 비지 않은 data-tip이 있는 가장 가까운 조상(또는 자기 자신) */
@@ -43,6 +43,8 @@ export function TooltipLayer() {
   const id = useId()
   const bubbleRef = useRef<HTMLDivElement>(null)
   const [shown, setShown] = useState<Shown | null>(null)
+  /** 풍선을 놓을 때 잰 칸의 자리(그 뒤 칸이 움직였는지 보려고) */
+  const anchorRect = useRef<DOMRect | null>(null)
 
   // 사건 듣기: 상태 기계는 이 안의 지역 변수이고, 바뀐 결과만 shown으로 내보낸다
   useEffect(() => {
@@ -131,25 +133,41 @@ export function TooltipLayer() {
       if (!bubble.contains(event.target as Node)) dismiss()
     }
 
-    // 떠 있는 풍선의 칸이 사라졌거나 글이 없어지면(표가 다시 그려질 때) 닫는다
+    // 떠 있는 풍선의 칸이 사라졌거나 글이 없어지면(표가 다시 그려질 때) 닫고, 칸이 움직였거나 크기가 바뀌었으면(창 크기를 바꿈) 다시 놓는다
     const watch = setInterval(() => {
       if (state.open === null) return
       const target = elements.get(state.open)
-      if (!target || !target.isConnected || !target.getAttribute('data-tip')) dispatch({ type: 'escape' })
+      if (!target || !target.isConnected || !target.getAttribute('data-tip')) {
+        dispatch({ type: 'escape' })
+        return
+      }
+      const rect = target.getBoundingClientRect()
+      const last = anchorRect.current
+      if (last && [rect.x - last.x, rect.y - last.y, rect.width - last.width, rect.height - last.height].some((gap) => Math.abs(gap) > 0.5)) {
+        setShown((current) => (current ? { ...current } : current))
+      }
     }, 400)
 
-    // 미리보기 장면 ?scene=tip: 표 머리가 그려지면 첫 머리 칸의 풍선을 띄운다(사진용)
+    // 미리보기 장면 ?scene=tip: 표 머리가 그려지고 그 자리가 가만히 있으면 첫 머리 칸의 풍선을 띄운다(사진용)
     let scene: ReturnType<typeof setInterval> | undefined
     if (sceneParam('scene') === 'tip') {
       const until = performance.now() + 10_000
+      let seen = ''
+      let steady = 0
       scene = setInterval(() => {
         const head = document.querySelector<HTMLElement>(`thead th${TIP_SELECTOR}`)
         if (head) {
-          clearInterval(scene)
-          dispatch({ type: 'focus', key: keyOf(head) })
-        } else if (performance.now() > until) {
-          clearInterval(scene)
+          const rect = head.getBoundingClientRect()
+          const now = `${rect.x},${rect.y},${rect.width},${rect.height}`
+          steady = now === seen ? steady + 1 : 0
+          seen = now
+          if (steady >= 3) {
+            clearInterval(scene)
+            dispatch({ type: 'focus', key: keyOf(head) })
+            return
+          }
         }
+        if (performance.now() > until) clearInterval(scene)
       }, 100)
     }
 
@@ -183,19 +201,20 @@ export function TooltipLayer() {
     const bubble = bubbleRef.current
     if (!bubble) return
     if (!shown) {
+      anchorRect.current = null
       hideLayer(bubble)
       return
     }
     showLayer(bubble)
     const anchor = shown.target.getBoundingClientRect()
+    anchorRect.current = anchor
     const place = placeFloating(
       { x: anchor.x, y: anchor.y, width: anchor.width, height: anchor.height },
-      { width: bubble.offsetWidth, height: bubble.offsetHeight },
+      visualSize(bubble),
       { width: window.innerWidth, height: window.innerHeight },
       shown.side
     )
-    bubble.style.left = `${place.x}px`
-    bubble.style.top = `${place.y}px`
+    placeAt(bubble, place.x, place.y)
     bubble.dataset.side = place.side
 
     const { target } = shown

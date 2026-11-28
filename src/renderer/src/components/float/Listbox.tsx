@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type ToggleEvent } from 'react'
 import { listStep, placeFloating } from '@/lib/floating'
-import { hideLayer, isLayerOpen, prepareLayer, showLayer, supportsPopover } from './layer'
+import { hideLayer, isLayerOpen, placeAt, prepareLayer, showLayer, supportsPopover, visualSize } from './layer'
 import '@/styles/float.css'
 
 export interface ListOption<T extends string> {
@@ -61,17 +61,11 @@ export function Listbox<T extends string>(props: {
     if (!open || !list || !trigger) return
     const anchor = trigger.getBoundingClientRect()
     list.style.minWidth = `${width ?? Math.round(anchor.width)}px`
-    const place = placeFloating(
-      { x: anchor.x, y: anchor.y, width: anchor.width, height: anchor.height },
-      { width: list.offsetWidth, height: list.offsetHeight },
-      { width: window.innerWidth, height: window.innerHeight },
-      'bottom',
-      4
-    )
+    const size = visualSize(list)
+    const place = placeFloating({ x: anchor.x, y: anchor.y, width: anchor.width, height: anchor.height }, size, { width: window.innerWidth, height: window.innerHeight }, 'bottom', 4)
     // 단추의 왼쪽 끝에 맞추되 화면 밖으로 나가지 않게 한다(가운데 맞춤은 위아래로 붙는 말풍선의 것이다)
-    const left = Math.min(Math.max(anchor.x, 8), Math.max(8, window.innerWidth - 8 - list.offsetWidth))
-    list.style.left = `${Math.round(left)}px`
-    list.style.top = `${place.y}px`
+    const left = Math.min(Math.max(anchor.x, 8), Math.max(8, window.innerWidth - 8 - size.width))
+    placeAt(list, Math.round(left), place.y)
     list.focus({ preventScroll: true })
   }, [open, width])
 
