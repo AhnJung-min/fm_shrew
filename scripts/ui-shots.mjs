@@ -4,7 +4,7 @@
   새 의존성이 없다(Node 내장 WebSocket으로 DevTools 규약을 직접 말한다). 앱(Electron)과 게임은 켜지 않는다.
 
   명령
-    shoot    --url http://localhost:<포트> --out <폴더> [--sets core,states,table,narrow,zoom,motion,forced]
+    shoot    --url http://localhost:<포트> --out <폴더> [--sets core,states,table,narrow,zoom,motion,forced,changed]
              [--sizes 1304x800,960x700] [--themes blue,black] [--only targets,squad] [--extra "pick=123"] [--browser <실행 파일>]
     compare  <앞 폴더> <뒤 폴더> [--out <폴더>] [--expect-same]
              앞뒤 폴더의 json(재기 결과와 요소별 지문)과 png(픽셀)를 견줘 compare.html과 summary.md를 쓴다. 쓰는 자리는 --out, 없으면
@@ -21,6 +21,8 @@
     narrow   880x640과 380x520의 core 화면들과 영입 후보 창 열림
     zoom     110%·125%와 같은 배치(1185x727@1.1, 1043x640@1.25, 873x636@1.1, 768x560@1.25). 참고용
     motion   움직임 줄이기 흉내    forced   고대비(forced-colors) 흉내
+    changed  고친 값이 보이는 상태: 설정의 역할 가중치 '(바꿈)'(글자가 길어 줄이 바뀌는지)과 에디터에서 고친 칸(굵기와 노란 테두리).
+             처음 화면에는 이 표시가 없어 core로는 보이지 않는다. 880x640·960x700·1304x800·380x520 네 크기로 고정(--sizes는 무시, --themes는 따른다)
   사진 이름: <화면>-<상태>-<가로>x<세로>[@배율]-<테마>.png, 같은 이름의 .json(ui-audit.js의 결과와 지문)과 폴더의 _run.json(찍은 설정)
 
   지키는 것
@@ -700,6 +702,35 @@ const CLICK_FIRST_ROW = { click: '.table-scroll tbody tr.row td.sticky-col' }
 const SCROLL_TABLE_RIGHT = { eval: "(() => { const el = document.querySelector('.table-scroll'); if (el) el.scrollLeft = 600 })()" }
 const VIEW_BUTTON = (text) => ({ click: { selector: '[aria-label="보기 방식"] button', text } })
 
+// 고친 값이 보이는 상태(changed 묶음). 값은 키보드(위·아래 화살표)로 하나 내린다. 끝에 초점을 풀어(캐럿·초점 링이 사진마다 달라지지 않게)
+// 고친 칸이 화면 가운데에 오게 스크롤한다
+const BLUR_ACTIVE = { eval: 'document.activeElement && document.activeElement.blur()' }
+const CENTER_ON = (selector) => ({ eval: `document.querySelector(${JSON.stringify(selector)})?.scrollIntoView({ block: 'center' })` })
+/** 설정의 역할 가중치(처음 역할은 골키퍼): 가장 긴 이름 "페널티 박스 장악력" 칸의 값을 내려 '(바꿈)' 표시를 켠다 */
+const WEIGHT_CHANGED = [
+  { click: { selector: '.weights label', text: '페널티 박스 장악력' } },
+  { key: 'ArrowDown' },
+  BLUR_ACTIVE,
+  { wait: { until: "!!document.querySelector('.weights label.changed')", timeout: 3000 } },
+  CENTER_ON('.weights label.changed'),
+  { wait: 150 }
+]
+/** 에디터: 첫 선수를 열고 16~20 칸(a4) 둘과 11~15 칸(a3) 하나를 하나씩 내린다(내려도 같은 단계에 남는다) */
+const EDITOR_EDITED = [
+  { click: '.editor-player' },
+  { wait: { until: "document.querySelectorAll('.pl-input').length > 10", timeout: 5000 } },
+  { click: '.pl-input.a4:not(.changed)' },
+  { key: 'ArrowDown' },
+  { click: '.pl-input.a4:not(.changed)' },
+  { key: 'ArrowDown' },
+  { click: '.pl-input.a3:not(.changed)' },
+  { key: 'ArrowDown' },
+  BLUR_ACTIVE,
+  { wait: { until: "document.querySelectorAll('.pl-input.changed').length === 3", timeout: 3000 } },
+  CENTER_ON('.pl-input.changed'),
+  { wait: 150 }
+]
+
 /** 묶음 이름 → (사용자가 준 크기와 테마를 받아) 찍을 것들 */
 function expandSets(sets, { sizes, themes, only }) {
   const specs = []
@@ -731,10 +762,17 @@ function expandSets(sets, { sizes, themes, only }) {
       for (const size of ['1185x727@1.1', '1043x640@1.25', '873x636@1.1', '768x560@1.25'].map(parseSize)) {
         for (const theme of themes) for (const screen of SCREENS) push(screen, 'zoom', '', size, theme)
       }
+    } else if (set === 'changed') {
+      for (const size of ['1304x800', '960x700', '880x640', '380x520'].map(parseSize)) {
+        for (const theme of themes) {
+          push('settings', 'weightschanged', '', size, theme, WEIGHT_CHANGED)
+          push('editor', 'edited', '', size, theme, EDITOR_EDITED)
+        }
+      }
     } else if (set === 'motion' || set === 'forced') {
       for (const size of sizes) for (const theme of themes) for (const screen of ['dashboard', 'squad', 'targets', 'home']) push(screen, set, '', size, theme)
     } else {
-      throw new EnvironmentError(`알 수 없는 묶음: ${set} (core, states, table, narrow, zoom, motion, forced)`)
+      throw new EnvironmentError(`알 수 없는 묶음: ${set} (core, states, table, narrow, zoom, motion, forced, changed)`)
     }
   }
   return only.length ? specs.filter((spec) => only.includes(spec.screen)) : specs
