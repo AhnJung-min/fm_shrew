@@ -1,0 +1,151 @@
+/*
+  떠 있는 층의 모양(디자인 적용 1차, 단위 A): 풍선(.float-tip), 펼침 목록(.float-list), 창(.float-dialog).
+  FloatingRoot, TooltipLayer, Listbox, Dialog가 import한다(app.css 목록에는 더하지 않는다). 접두어 `.float-` 클래스 하나로만 고른다.
+  풍선과 펼침 목록과 창은 브라우저의 맨 위 층(popover, dialog)에 뜨므로 겹침 값을 따로 두지 않는다(popover를 못 쓰는 브라우저의 물러서기 상자만 --z-overlay-top).
+  색, 굵기, 그림자, 간격은 tokens.css의 이름만 쓰고, 글자는 12.5px(--fs-micro) 아래로 내리지 않는다. 움직임(전환, 애니메이션)은 두지 않는다.
+*/
+
+/* ---------- 풍선: 한 칸에 대한 한 줄 설명. 마우스를 올리거나 초점이 닿으면 뜬다 ---------- */
+
+.float-tip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 6px 10px;
+  max-width: min(320px, calc(100vw - 16px));
+  overflow: visible;
+  border: 1px solid var(--float-edge);
+  border-radius: var(--radius-s);
+  background: var(--float-bg);
+  color: var(--text);
+  box-shadow: var(--shadow-float);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-regular);
+  line-height: var(--lh-short);
+  white-space: pre-line;
+}
+
+/* popover를 쓸 수 없는 브라우저에서 hidden을 풀어 보이는 물러서기 상자 */
+.float-fallback {
+  z-index: var(--z-overlay-top);
+}
+
+/* ---------- 펼침 목록: 하나를 고른다 ---------- */
+
+.float-list {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: var(--sp-1);
+  min-width: 160px;
+  max-width: min(480px, calc(100vw - 16px));
+  max-height: min(360px, calc(100vh - 16px));
+  overflow-y: auto;
+  border: 1px solid var(--float-edge);
+  border-radius: var(--radius-s);
+  background: var(--float-bg);
+  color: var(--text);
+  box-shadow: var(--shadow-float);
+}
+
+.float-list-trigger {
+  justify-content: space-between;
+}
+
+.float-opt {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 36px;
+  padding: 6px var(--sp-2);
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+}
+.float-opt[data-active='true'] {
+  background: var(--hover);
+}
+.float-opt[aria-selected='true'] {
+  font-weight: var(--fw-strong);
+}
+.float-opt[aria-disabled='true'] {
+  color: var(--text-3);
+  cursor: not-allowed;
+}
+
+/* 고른 칸의 체크가 들어갈 자리(고르지 않은 칸도 같은 폭을 비워 글자가 맞는다) */
+.float-opt-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  color: var(--accent);
+}
+.float-opt-label {
+  flex: 1;
+  min-width: 0;
+}
+.float-opt-detail {
+  flex: none;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+
+/* ---------- 창: 뒤를 어둡게 하고 가운데에 뜬다 ---------- */
+
+.float-dialog {
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--float-edge);
+  border-radius: var(--radius-m);
+  background: var(--float-panel);
+  color: var(--text);
+  box-shadow: var(--shadow-float);
+}
+.float-dialog::backdrop {
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+}
+
+.float-dialog-s {
+  width: 400px;
+}
+.float-dialog-m {
+  width: 520px;
+}
+.float-dialog-l {
+  width: 720px;
+}
+
+.float-dialog-panel {
+  display: grid;
+  gap: var(--sp-3);
+  max-height: calc(100vh - 34px);
+  padding: var(--sp-5);
+  overflow-y: auto;
+}
+
+.float-dialog-title {
+  margin: 0;
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-title);
+  line-height: var(--lh-short);
+}
+
+.float-dialog-text {
+  margin: 0;
+  color: var(--text-2);
+  line-height: var(--lh-para);
+}
+.float-dialog-text + .float-dialog-text {
+  margin-top: var(--sp-1);
+}
+
+/* 단추 줄: 취소가 왼쪽, 확인이 오른쪽 */
+.float-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
