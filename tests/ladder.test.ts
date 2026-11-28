@@ -261,7 +261,7 @@ describe.skipIf(!SAVE || !Number.isInteger(TEAM) || TEAM <= 0)('고정 세이브
       // R0은 옛 꼴(포메이션과 자리별 역할)로 묻는 옛 기준 결과의 길과 같다: 전술 꼴로 물어도 끝자리까지 같다
       const legacy = await captureWorld(await openBaselineWorld(SAVE!, TEAM, LEGACY_SETUP))
       const sameR0 = diffJson(JSON.parse(JSON.stringify(legacy)) as Json, JSON.parse(JSON.stringify(captures.R0)) as Json)
-      expect(sameR0.length, `R0과 옛 기준 결과의 길이 다릅니다.\n${formatDiff(sameR0)}`).toBe(0)
+      expect(sameR0.length, `R0(전술 꼴로 물음)이 옛 꼴(포메이션과 자리별 역할)로 물은 결과와 다릅니다.\n${formatDiff(sameR0)}`).toBe(0)
       if (BASELINE) {
         expect(existsSync(BASELINE), `기준 결과 파일이 없습니다: ${BASELINE}`).toBe(true)
         const lines = diffJson(JSON.parse(readFileSync(BASELINE, 'utf8')) as Json, JSON.parse(JSON.stringify(legacySnapshot(TEAM, captures.R0))) as Json)
