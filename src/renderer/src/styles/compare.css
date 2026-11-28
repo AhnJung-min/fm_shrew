@@ -185,51 +185,9 @@
   vertical-align: middle;
 }
 
-.drawer-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
-}
-
 @media (max-width: 1100px) {
   .compare {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-.chat {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  max-width: 860px;
-  margin: 0 auto;
-}
-
-.chat-caution {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  margin-top: 6px;
-  color: var(--bad);
-  font-size: 13px;
-}
-.chat-caution svg {
-  flex: none;
-  margin-top: 3px;
-}
-/* FM이 꺼져 있는 것처럼 평소에 있는 상태의 안내: 중립 점과 보조 글자색(경고색은 진짜 문제에만) */
-.note-idle {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 6px 0;
-  color: var(--text-2);
-  font-size: 13.5px;
-}
-.note-idle .dot {
-  margin-top: 8px;
 }
 

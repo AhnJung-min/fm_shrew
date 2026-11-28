@@ -196,3 +196,27 @@
   text-overflow: ellipsis;
 }
 
+/* ---------- 좁은 창(옛 reco.css 끝에서 옮겼다. 규칙은 그대로다) ---------- */
+
+/* 표에 줄을 더 보이려고 덜 급한 안내 한 줄씩을 접는다(세이브 이름은 사이드바에, 게임 꺼짐 안내는 "자세히"에 있다) */
+@media (max-width: 1180px) {
+  .page-head .head-sub,
+  .toolbar .note-idle {
+    display: none;
+  }
+  .slot-picker {
+    gap: 4px;
+  }
+  .slot-chip {
+    gap: 6px;
+    padding: 0 8px;
+  }
+}
+
+@media (max-width: 860px) {
+  .slot-bar {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
+

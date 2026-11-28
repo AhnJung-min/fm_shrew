@@ -89,9 +89,3 @@
   background: var(--good-soft);
   color: var(--good);
 }
-
-@media (prefers-reduced-motion: reduce) {
-  * {
-    transition: none !important;
-  }
-}

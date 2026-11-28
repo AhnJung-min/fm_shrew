@@ -64,3 +64,10 @@ textarea:focus-visible {
   background: transparent;
 }
 
+/* 움직임 줄이기(운영 체제 설정): 앱의 모든 전환을 끈다(옛 guide.css 끝에서 옮겼다) */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
