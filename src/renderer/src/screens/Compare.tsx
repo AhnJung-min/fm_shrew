@@ -1,21 +1,36 @@
 import { X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { bestRoleOf } from '@shared/depth'
 import { GROUP_LABEL } from '@shared/fields'
+import { keyAttributesOf } from '@shared/keyAttributes'
 import { parsePositions } from '@shared/positions'
 import { GOALKEEPER_AXES, OUTFIELD_AXES, profileOf } from '@shared/profile'
 import { attributesOf } from '@shared/roles'
 import type { ColumnGroup, Settings, SquadResult } from '@shared/types'
 import { api } from '@/api'
 import { RadarChart } from '@/components/RadarChart'
+import { PageHead } from '@/components/shell/PageHead'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { Loading } from '@/components/ui/Loading'
+import { Tag } from '@/components/ui/Tag'
+import { runAction } from '@/lib/actions'
+import { compareShapes } from '@/lib/compareChart'
 import { attrBand, attrText } from '@/lib/format'
+import { sceneParam } from '@/lib/preview'
 
-/** 겹쳐 그려도 서로 구분되는 색은 셋까지다(색각 이상 포함 검증). 그래서 한 번에 세 명까지 비교한다. */
+/**
+ * 한 번에 비교하는 선수는 셋까지다. 그림은 두 모양(기준과 보는 선수)이고 셋째 선수의 값은 오른쪽 표가 보여 주므로,
+ * 표에서 한눈에 견줄 수 있는 수로 정했다(색을 나눠야 해서 정한 수가 아니다).
+ */
 export const MAX_COMPARE = 3
-const SERIES_COLORS = ['--series-1', '--series-2', '--series-3']
 const ATTR_GROUPS: ColumnGroup[] = ['technical', 'mental', 'physical', 'goalkeeping']
 
-/** 내 팀 선수를 세 명까지 나란히 놓고 본다. */
+/** 연결 화면을 연다. 그 동작을 듣는 곳이 아직 없으면 주소로 옮긴다(세이브를 고르는 곳은 연결 화면이다) */
+function openConnect(): void {
+  if (!runAction('connect.open')) window.location.hash = '#home'
+}
+
+/** 내 팀 선수를 세 명까지 나란히 놓고 본다. 처음 고른 선수가 기준(점선), 이름 칩으로 고른 한 명이 실선이다. */
 export function Compare(props: {
   /** 자료가 바뀌면 달라지는 글자(다시 읽을 때를 안다) */
   dataKey: string
@@ -27,6 +42,8 @@ export function Compare(props: {
 }) {
   const { dataKey, idxs, onIdxs, settings, onGoSquad } = props
   const [snapshot, setSnapshot] = useState<SquadResult | null>(null)
+  /** 담은 선수들 가운데 실선으로 볼 선수의 자리(1부터. 첫째는 기준이다). 고른 사람이 빠지면 뒷사람이 그 자리로 와서 다음 사람이 된다 */
+  const [subjectIndex, setSubjectIndex] = useState(1)
 
   useEffect(() => {
     let alive = true
@@ -38,14 +55,28 @@ export function Compare(props: {
     }
   }, [dataKey])
 
+  // 미리보기 장면 ?compare=번호,번호,번호: 처음 한 번 그 선수들을 담는다(사진용. 앱에서는 sceneParam이 늘 null이다)
+  const sceneDone = useRef(false)
+  useEffect(() => {
+    if (sceneDone.current || !snapshot || !snapshot.ok) return
+    sceneDone.current = true
+    const wanted = sceneParam('compare')
+    if (wanted === null || idxs.length > 0) return
+    const known = new Set(snapshot.rows.map((row) => row.idx))
+    const uids = wanted
+      .split(',')
+      .map(Number)
+      .filter((uid) => Number.isInteger(uid) && known.has(uid))
+    if (uids.length > 0) onIdxs(uids.slice(0, MAX_COMPARE))
+  }, [snapshot, idxs.length, onIdxs])
+
   const players = useMemo(() => {
     if (!snapshot) return []
     return idxs
       .map((idx) => snapshot.rows.find((row) => row.idx === idx))
       .filter((row): row is NonNullable<typeof row> => Boolean(row))
-      .map((row, i) => ({
+      .map((row) => ({
         row,
-        color: SERIES_COLORS[i],
         attrs: attributesOf(row, snapshot.columns),
         best: bestRoleOf(row, snapshot.columns, settings.roleWeights)
       }))
@@ -54,15 +85,12 @@ export function Compare(props: {
   if (snapshot && !snapshot.ok) {
     return (
       <>
-        <header className="page-head">
+        <PageHead>
           <h1>선수 비교</h1>
           <span className="page-sub">내 팀 선수를 최대 {MAX_COMPARE}명까지 나란히 놓고 성향과 능력치를 비교합니다.</span>
-        </header>
+        </PageHead>
         <div className="page-body">
-          <div className="empty">
-            <strong>비교할 선수가 아직 없습니다</strong>
-            {snapshot.message}
-          </div>
+          <EmptyState reason="first" title="비교할 선수가 아직 없습니다" body={snapshot.message} action={{ label: '세이브 고르기', onClick: openConnect, primary: true }} />
         </div>
       </>
     )
@@ -78,6 +106,21 @@ export function Compare(props: {
   const hasAttrs = snapshot?.columns.some((col) => col.isAttr) ?? false
   const available = snapshot?.rows.filter((row) => !idxs.includes(row.idx)) ?? []
   const full = idxs.length >= MAX_COMPARE
+
+  // 그림: 처음 고른 선수가 기준(점선), 이름 칩으로 고른 한 명이 실선. 색은 하나다(C-22)
+  const shapes = compareShapes(players, subjectIndex)
+  const shapeOf = (player: (typeof players)[number] | null) =>
+    player ? { name: player.row.name, values: profileOf(player.attrs, axes) } : undefined
+
+  // 표: 기준 선수(처음 고른 선수)의 가장 맞는 역할에서 핵심 능력치 이름은 굵게, 도움은 보통 굵기로 알린다(C-04)
+  const reference = players[0]
+  const keyAttrs = reference?.best ? keyAttributesOf(reference.best.roleId, settings.roleWeights) : []
+  const coreIds = new Set(keyAttrs.filter((key) => key.core).map((key) => key.id))
+  const supportIds = new Set(keyAttrs.filter((key) => !key.core).map((key) => key.id))
+  const shownCols = (snapshot?.columns ?? []).filter(
+    (col) => col.isAttr && (allGoalkeepers ? col.group !== 'technical' : col.group !== 'goalkeeping')
+  )
+  const coreShown = shownCols.some((col) => coreIds.has(col.field))
 
   const picker = (
     <select
@@ -99,77 +142,103 @@ export function Compare(props: {
 
   return (
     <>
-      <header className="page-head">
+      <PageHead>
         <h1>선수 비교</h1>
         <span className="page-sub">내 팀 선수를 최대 {MAX_COMPARE}명까지 나란히 놓고 성향과 능력치를 비교합니다.</span>
         {players.length > 0 && picker}
-      </header>
+      </PageHead>
 
       <div className="page-body">
         {players.length === 0 ? (
-          <div className="empty">
-            <strong>비교할 선수를 넣어 주세요</strong>
-            아래에서 고르거나, 스쿼드 표에서 선수를 누른 뒤 “비교에 담기”를 누릅니다. {MAX_COMPARE}명까지 됩니다.
-            <div className="empty-actions">
-              {picker}
-              <button className="btn primary" onClick={onGoSquad}>
-                스쿼드로 가기
-              </button>
-            </div>
-          </div>
+          <EmptyState
+            reason="first"
+            title="비교할 선수를 넣어 주세요"
+            body={
+              <>
+                <p>
+                  아래에서 고르거나, 스쿼드 표에서 선수를 누른 뒤 “비교에 담기”를 누릅니다. {MAX_COMPARE}명까지 됩니다.
+                </p>
+                <div className="empty-actions">{picker}</div>
+                <Loading busy={!snapshot} what="선수 목록" />
+              </>
+            }
+            action={{ label: '스쿼드로 가기', onClick: onGoSquad, primary: true }}
+          />
         ) : !hasAttrs ? (
-          <div className="empty">
-            <strong>이 기록에는 능력치 열이 없습니다</strong>
-            세이브에서 읽은 기록을 골라 주세요.
-          </div>
+          <EmptyState reason="problem" title="이 기록에는 능력치 열이 없습니다" body="세이브에서 읽은 기록을 골라 주세요." />
         ) : (
           <div className="compare">
             <section className="panel compare-chart">
+              {players.length > 2 && (
+                <div className="compare-pick">
+                  <span className="compare-pick-label" id="compare-subject-label">
+                    실선으로 볼 선수
+                  </span>
+                  <div className="chips" role="group" aria-labelledby="compare-subject-label">
+                    {players.slice(1).map((p, i) => (
+                      <button key={p.row.idx} type="button" className="chip" aria-pressed={shapes.subject === p} onClick={() => setSubjectIndex(i + 1)}>
+                        {p.row.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <ul className="compare-legend">
-                {players.map((p) => (
-                  <li key={p.row.idx}>
-                    <span className="swatch" style={{ background: `var(${p.color})` }} />
-                    <div className="compare-who">
-                      <strong>{p.row.name}</strong>
-                      <span className="muted">
-                        {[fieldValue('position', p.row), fieldValue('age', p.row) && `${fieldValue('age', p.row)}세`]
-                          .filter(Boolean)
-                          .join(', ')}
-                      </span>
-                      {p.best && (
-                        <span className="muted num">
-                          {p.best.label} {Math.round(p.best.score)}점
-                        </span>
-                      )}
-                    </div>
-                    <button
-                      className="btn ghost icon"
-                      aria-label={`${p.row.name} 빼기`}
-                      title="비교에서 빼기"
-                      onClick={() => onIdxs(idxs.filter((idx) => idx !== p.row.idx))}
-                    >
-                      <X size={16} />
-                    </button>
-                  </li>
-                ))}
+                {players.map((p) => {
+                  const kind = p === shapes.basis ? 'basis' : p === shapes.subject ? 'subject' : null
+                  return (
+                    <li key={p.row.idx}>
+                      <span className={kind === 'basis' ? 'radar-key dotted' : kind === 'subject' ? 'radar-key' : 'radar-key none'} aria-hidden="true" />
+                      <div className="compare-who">
+                        <div className="compare-who-name">
+                          <strong>{p.row.name}</strong>
+                          {kind === 'basis' && <Tag tip="처음 고른 선수입니다. 그림에 점선으로 그립니다.">기준, 점선</Tag>}
+                          {kind === 'subject' && <Tag tip="이름 칩으로 고른 선수입니다. 그림에 실선 면으로 그립니다.">보는 선수, 실선</Tag>}
+                          {kind === null && <span className="muted">그림에는 없고 값은 표에 있습니다</span>}
+                        </div>
+                        <div className="compare-who-meta muted">
+                          <span>
+                            {[fieldValue('position', p.row), fieldValue('age', p.row) && `${fieldValue('age', p.row)}세`]
+                              .filter(Boolean)
+                              .join(', ')}
+                          </span>
+                          {p.best && (
+                            <span className="num">
+                              {p.best.label} {Math.round(p.best.score)}점
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <button
+                        className="btn ghost icon"
+                        aria-label={`${p.row.name} 빼기`}
+                        data-tip="비교에서 빼기"
+                        onClick={() => onIdxs(idxs.filter((idx) => idx !== p.row.idx))}
+                      >
+                        <X size={16} />
+                      </button>
+                    </li>
+                  )
+                })}
               </ul>
-              <RadarChart
-                axes={axes.map((axis) => axis.label)}
-                series={players.map((p) => ({ name: p.row.name, color: p.color, values: profileOf(p.attrs, axes) }))}
-              />
+              {shapes.subject && <RadarChart axes={axes.map((axis) => axis.label)} subject={shapeOf(shapes.subject)!} basis={shapeOf(shapes.basis)} />}
               <p className="faint compare-note">
                 각 축은 관련 능력치의 평균입니다(예: 속도 = 주력·가속도·민첩성). 정확한 값은 오른쪽 표에 있습니다.
               </p>
             </section>
 
             <section className="panel compare-table-wrap">
+              {coreShown && reference?.best && (
+                <p className="compare-core-note">
+                  굵은 이름은 {reference.row.name}의 가장 맞는 역할({reference.best.label})의 핵심 능력치입니다.
+                </p>
+              )}
               <table className="compare-table">
                 <thead>
                   <tr>
                     <th>능력치</th>
                     {players.map((p) => (
                       <th key={p.row.idx} className="right">
-                        <span className="swatch" style={{ background: `var(${p.color})` }} />
                         {p.row.name}
                       </th>
                     ))}
@@ -191,13 +260,15 @@ export function Compare(props: {
                         const tie = values.filter((v) => v === top).length === players.length
                         return (
                           <tr key={col.header}>
-                            <td>{col.label}</td>
+                            <td>
+                              <span className={coreIds.has(col.field) ? 'attr-core' : supportIds.has(col.field) ? 'attr-support' : undefined}>{col.label}</span>
+                            </td>
                             {players.map((p, i) => {
                               const cell = p.row.cells[col.header]
                               const best = players.length > 1 && !tie && values[i] === top
                               return (
                                 <td key={p.row.idx} className={`right ${best ? 'best' : ''}`}>
-                                  {best && <span className="best-mark" aria-label="가장 높음" title="가장 높음" />}
+                                  {best && <span className="best-mark" aria-label="가장 높음" data-tip="가장 높음" />}
                                   <span className={`attr-chip ${attrBand(values[i])} ${cell?.range ? 'ranged' : ''}`}>{attrText(cell)}</span>
                                 </td>
                               )
