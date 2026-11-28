@@ -1,0 +1,52 @@
+/*
+  설정의 '앱' 구역(디자인 적용 1차, 단위 A): 화면 색, 글자 크기, 표 줄 간격, 항상 위에 두기, 알림 영역에 남기기.
+  Settings.tsx가 import한다(app.css 목록에는 더하지 않는다). 접두어 `.app-set` 클래스 하나로만 고르고, 색·굵기·간격은 tokens.css의 이름만 쓴다.
+  한 줄은 왼쪽에 이름, 오른쪽에 고르는 부품, 그 아래 한 줄 설명이다. 켬/끔 줄은 부품이 이름과 설명을 스스로 갖는다.
+*/
+
+.app-set {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.app-set-row {
+  display: grid;
+  grid-template-columns: minmax(7.5em, max-content) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-1) var(--sp-4);
+}
+
+/* 켬/끔 줄은 막대가 구역 끝까지 늘어나지 않게 폭을 제한한다(설명 글도 이 폭 안에서 줄을 바꾼다) */
+.app-set-row-toggle {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 460px;
+}
+
+.app-set-label {
+  color: var(--text);
+  font-weight: var(--fw-strong);
+}
+
+.app-set-control {
+  display: flex;
+  min-width: 0;
+}
+
+.app-set-hint {
+  grid-column: 2;
+  max-width: 60ch;
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-para);
+}
+
+/* 아주 좁은 창에서는 이름 위에 부품, 그 아래 설명을 한 줄씩 쌓는다 */
+@media (max-width: 560px) {
+  .app-set-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-set-hint {
+    grid-column: 1;
+  }
+}
