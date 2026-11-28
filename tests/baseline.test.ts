@@ -239,7 +239,7 @@ describe('기준 결과의 두 모드(tests/helpers/baselineWorld.ts)', () => {
   }
 
   it('옛 14역할 모드는 지금 파일과 같은 모양이다: 1자리로 줄이고, 공 미소유 시 역할·카탈로그·비중 칸이 없다', () => {
-    const snapshot = legacySnapshot(533, capture) as unknown as { team: number; formations: Record<string, Record<string, Record<string, unknown>>>; tabs: Record<string, Record<string, unknown>>; dashboard: Record<string, unknown> }
+    const snapshot = legacySnapshot(9000, capture) as unknown as { team: number; formations: Record<string, Record<string, Record<string, unknown>>>; tabs: Record<string, Record<string, unknown>>; dashboard: Record<string, unknown> }
     expect(Object.keys(snapshot)).toEqual(['team', 'formations', 'tabs', 'dashboard'])
     expect(snapshot.formations['4-4-2']['0']).toEqual({ position: 'ST', role: 'ip.CentreForward', starter: 9000001, fit: 71.2, need: 33.3, level: 'recommended' })
     expect(snapshot.formations['4-4-2']['1']).toMatchObject({ starter: null, fit: null, need: 100 })
@@ -248,21 +248,21 @@ describe('기준 결과의 두 모드(tests/helpers/baselineWorld.ts)', () => {
   })
 
   it('FM26 모드는 같은 몸통에 카탈로그, 공 소유 시 비중, 자리마다 공 미소유 시 역할을 더한다', () => {
-    const snapshot = fm26Snapshot(533, capture, 60) as unknown as { catalog: string; share: number; formations: Record<string, Record<string, Record<string, unknown>>> }
+    const snapshot = fm26Snapshot(9000, capture, 60) as unknown as { catalog: string; share: number; formations: Record<string, Record<string, Record<string, unknown>>> }
     expect(snapshot.catalog).toBe('fm26')
     expect(snapshot.share).toBe(60)
     expect(snapshot.formations['4-4-2']['0']).toEqual({ position: 'ST', role: 'ip.CentreForward', oopRole: 'oop.OPCentreForward', starter: 9000001, fit: 71.2, need: 33.3, level: 'recommended' })
     // 몸통(자리 밖의 것)은 두 모드가 같다
-    const { catalog, share, ...body } = fm26Snapshot(533, capture, 60)
+    const { catalog, share, ...body } = fm26Snapshot(9000, capture, 60)
     expect([catalog, share]).toEqual(['fm26', 60])
     const { formations, ...others } = body
-    const { formations: legacyFormations, ...legacyOthers } = legacySnapshot(533, capture)
+    const { formations: legacyFormations, ...legacyOthers } = legacySnapshot(9000, capture)
     expect(others).toEqual(legacyOthers)
     expect(Object.keys(formations as object)).toEqual(Object.keys(legacyFormations as object))
   })
 
   it('기준 결과에는 선수 번호만 있고 이름 칸이 없다', () => {
-    const text = JSON.stringify([legacySnapshot(533, capture), fm26Snapshot(533, capture, 60)])
+    const text = JSON.stringify([legacySnapshot(9000, capture), fm26Snapshot(9000, capture, 60)])
     expect(text).not.toMatch(/name|이름/i)
     const uids = [...text.matchAll(/"(9\d{6,7})"/g)].map((found) => found[1])
     expect(uids.length).toBeGreaterThan(0)

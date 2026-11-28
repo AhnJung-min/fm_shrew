@@ -225,7 +225,7 @@ describe('이웃한 두 단계의 견주기와 결과 글·JSON', () => {
     expect(text).toContain('R0 -> R1')
     expect(text).toContain('R0 -> R4')
     expect(text).toContain('주전이 바뀐 자리 1/2')
-    const json = JSON.stringify(ladderJson(533, ladderRungs(), steps, overall))
+    const json = JSON.stringify(ladderJson(9000, ladderRungs(), steps, overall))
     expect(json).not.toMatch(/"name"|이름/)
     expect(JSON.parse(json).steps[0].changes).toEqual([{ formation: '4-4-2', slot: 1, from: 9000002, to: 9000003 }])
     expect(JSON.parse(json).steps[0].total.fitMean).toBe(1.5)
