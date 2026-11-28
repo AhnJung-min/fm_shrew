@@ -174,10 +174,15 @@ function refreshTray(): void {
 /** 알림 영역 메뉴에서 '항상 위에 두기'를 바꿀 때: 설정에 쓰고, 창에 걸고, 화면(설정의 켬/끔)에 알리고, 메뉴를 다시 만든다 */
 function setAlwaysOnTop(next: boolean): void {
   const before = settings.get()
-  const written = settings.set({ alwaysOnTop: next })
-  if (mainWindow) {
-    applyWindowSettings(mainWindow, written, before)
-    mainWindow.webContents.send('settings:changed', written)
+  try {
+    const written = settings.set({ alwaysOnTop: next })
+    if (mainWindow) {
+      applyWindowSettings(mainWindow, written, before)
+      mainWindow.webContents.send('settings:changed', written)
+    }
+  } catch (error) {
+    // 설정 파일에 쓰지 못했으면 바꾸지 않는다(아래에서 메뉴의 체크를 설정대로 되돌린다)
+    console.error('[settings] 항상 위에를 바꾸지 못했습니다', error)
   }
   refreshTray()
 }
