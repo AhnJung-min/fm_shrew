@@ -86,7 +86,7 @@
   background: var(--accent-soft);
 }
 .slot-chip-name {
-  font-weight: 650;
+  font-weight: var(--fw-strong);
   white-space: nowrap;
 }
 .slot-chip-need {
@@ -109,7 +109,7 @@
 }
 .slot-chip-need em {
   font-style: normal;
-  font-weight: 600;
+  font-weight: var(--fw-strong);
 }
 .slot-chip.manual {
   border-style: dashed;
@@ -145,7 +145,7 @@
 .reco-num {
   min-width: 28px;
   text-align: right;
-  font-weight: 700;
+  font-weight: var(--fw-heavy);
 }
 .reco-bar {
   flex: none;
@@ -177,11 +177,11 @@
 }
 .reco-word.top {
   color: var(--gold);
-  font-weight: 700;
+  font-weight: var(--fw-title);
 }
 .reco-word.good {
   color: var(--good);
-  font-weight: 600;
+  font-weight: var(--fw-strong);
 }
 .club-cell {
   display: flex;

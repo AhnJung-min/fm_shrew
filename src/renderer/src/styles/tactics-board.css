@@ -154,7 +154,7 @@ button.tp-card:hover {
 .tp-card.empty {
   color: var(--bad);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   cursor: default;
 }
 .tp-name {
@@ -164,7 +164,7 @@ button.tp-card:hover {
   white-space: nowrap;
   text-overflow: ellipsis;
   font-size: 15px;
-  font-weight: 650;
+  font-weight: var(--fw-strong);
 }
 .tp-meta {
   display: flex;
@@ -185,7 +185,7 @@ button.tp-card:hover {
 }
 .tp-fit b {
   font-size: 14px;
-  font-weight: 800;
+  font-weight: var(--fw-title);
 }
 .tp-fit.a1 {
   background: var(--a1-bg);
@@ -240,7 +240,7 @@ button.tp-card:hover {
   flex-wrap: wrap;
   gap: 2px 8px;
   font-size: var(--fs-micro);
-  font-weight: 600;
+  font-weight: var(--fw-strong);
 }
 .tp-flags .bad {
   color: var(--bad);

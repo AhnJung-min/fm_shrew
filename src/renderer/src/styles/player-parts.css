@@ -18,11 +18,11 @@
 .pl-score-label {
   color: var(--text-2);
   font-size: var(--fs-small);
-  font-weight: 600;
+  font-weight: var(--fw-strong);
 }
 .pl-score-num {
   font-size: var(--fs-score-xl);
-  font-weight: 800;
+  font-weight: var(--fw-heavy);
   line-height: 1.02;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
@@ -62,7 +62,7 @@
   border-radius: 999px;
   color: var(--good);
   font-size: 14px;
-  font-weight: 700;
+  font-weight: var(--fw-title);
 }
 .ed-ability + .pl-room {
   margin-top: 10px;
@@ -94,7 +94,7 @@
   margin: 0;
   color: var(--text);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   overflow-wrap: anywhere;
 }
 
@@ -118,7 +118,7 @@
   border-bottom: 1px solid var(--line-strong);
   color: var(--text);
   font-size: 14px;
-  font-weight: 700;
+  font-weight: var(--fw-title);
 }
 .pl-col ul {
   margin: 0;
@@ -205,7 +205,7 @@
   min-width: 3.4em;
   color: var(--text-2);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--fw-strong);
 }
 
 /* ---------- 포지션 그림 ---------- */
@@ -243,11 +243,11 @@
 }
 .pm-code {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: var(--fw-title);
 }
 .pm-rate {
   font-size: 14px;
-  font-weight: 800;
+  font-weight: var(--fw-title);
 }
 .pm-spot.main circle {
   fill: var(--gold);
@@ -291,7 +291,7 @@
   margin: 12px 0 6px;
   color: var(--text-2);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: var(--fw-title);
 }
 .pm-legend {
   display: grid;
@@ -349,7 +349,7 @@
   padding: 1px 8px;
   border-radius: 999px;
   font-size: 12.5px;
-  font-weight: 700;
+  font-weight: var(--fw-title);
 }
 .pm-tag.main {
   background: var(--gold);

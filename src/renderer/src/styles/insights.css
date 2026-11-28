@@ -6,7 +6,7 @@
 .tactics-side-title {
   margin: 0 0 10px;
   font-size: 16px;
-  font-weight: 700;
+  font-weight: var(--fw-title);
 }
 
 .insights-strip {
@@ -69,13 +69,13 @@
 .insight h3 {
   margin: 0;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: var(--fw-title);
 }
 .insight-tone {
   flex: none;
   color: var(--warn);
   font-size: var(--fs-micro);
-  font-weight: 600;
+  font-weight: var(--fw-strong);
 }
 .insight.missing .insight-tone {
   color: var(--text-3);
@@ -161,7 +161,7 @@ button.insight-line:hover {
   white-space: nowrap;
   text-overflow: ellipsis;
   font-size: 14px;
-  font-weight: 650;
+  font-weight: var(--fw-strong);
 }
 .insight-detail {
   max-width: 100%;

@@ -40,7 +40,7 @@
   background: var(--raised);
   color: var(--text);
   font-size: var(--fs-small);
-  font-weight: 800;
+  font-weight: var(--fw-heavy);
 }
 
 .list-empty {
@@ -81,7 +81,7 @@
   background: var(--surface);
   color: var(--text-2);
   font-size: 15px;
-  font-weight: 800;
+  font-weight: var(--fw-heavy);
   font-variant-numeric: tabular-nums;
 }
 .step.done {

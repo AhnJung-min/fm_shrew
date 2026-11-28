@@ -14,7 +14,7 @@
 }
 .face b {
   font-size: calc(var(--face, 48px) * 0.42);
-  font-weight: 800;
+  font-weight: var(--fw-title);
   line-height: 1;
 }
 .face img {

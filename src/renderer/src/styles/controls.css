@@ -11,7 +11,7 @@
   border-radius: var(--radius-s);
   background: var(--raised);
   color: var(--text);
-  font-weight: 500;
+  font-weight: var(--fw-regular);
   cursor: pointer;
   white-space: nowrap;
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
@@ -29,7 +29,7 @@
   border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-ink);
-  font-weight: 700;
+  font-weight: var(--fw-title);
 }
 .btn.primary:hover:not(:disabled) {
   background: var(--accent-hover);
@@ -143,7 +143,7 @@ input[type='radio'] {
   border-color: var(--accent);
   background: var(--accent-soft);
   color: var(--text);
-  font-weight: 700;
+  font-weight: var(--fw-title);
 }
 .chip:hover {
   color: var(--text);
@@ -182,7 +182,7 @@ input[type='radio'] {
 .segmented button[aria-pressed='true'] {
   background: var(--accent);
   color: var(--accent-ink);
-  font-weight: 700;
+  font-weight: var(--fw-title);
 }
 
 .tag {
@@ -194,24 +194,24 @@ input[type='radio'] {
   background: var(--raised);
   color: var(--text-2);
   font-size: var(--fs-micro);
-  font-weight: 500;
+  font-weight: var(--fw-strong);
   white-space: nowrap;
 }
 .tag.squad {
   background: var(--accent-soft);
   color: var(--text);
-  font-weight: 600;
+  font-weight: var(--fw-strong);
 }
 .tag.edited {
   background: var(--gold-soft);
   color: var(--gold);
-  font-weight: 700;
+  font-weight: var(--fw-title);
 }
 /* 주의: 영입 현실성 낮음처럼 읽고 넘어가면 안 되는 표지 */
 .tag.warn {
   background: var(--warn-soft);
   color: var(--warn);
-  font-weight: 700;
+  font-weight: var(--fw-title);
 }
 
 /* 패널: 구역 하나. 그림자 없이 테두리만 */
@@ -230,7 +230,7 @@ input[type='radio'] {
 
 .panel-head h2 {
   font-size: var(--fs-h2);
-  font-weight: 700;
+  font-weight: var(--fw-title);
   letter-spacing: -0.015em;
 }
 
@@ -255,7 +255,7 @@ input[type='radio'] {
 
 /* 전광판 숫자: 핵심 숫자는 같은 모양으로 크고 굵게, 자릿수를 맞춘다 */
 .score {
-  font-weight: 800;
+  font-weight: var(--fw-heavy);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
   line-height: 1.05;
@@ -291,7 +291,7 @@ kbd {
   background: var(--raised);
   font: inherit;
   font-size: var(--fs-micro);
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   line-height: 18px;
   text-align: center;
 }
@@ -331,7 +331,7 @@ kbd {
   margin-bottom: 6px;
   color: var(--text);
   font-size: 19px;
-  font-weight: 700;
+  font-weight: var(--fw-title);
 }
 
 /* ---------- 일반 도구(옛 compare.css 끝에서 옮겼다. 규칙은 그대로다) ---------- */

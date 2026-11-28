@@ -91,7 +91,7 @@
 }
 .radar-label.on {
   fill: var(--text);
-  font-weight: 600;
+  font-weight: var(--fw-strong);
 }
 .radar-area {
   fill-opacity: 0.1;
@@ -155,7 +155,7 @@
   height: 36px;
   background: var(--surface);
   color: var(--text);
-  font-weight: 600;
+  font-weight: var(--fw-strong);
 }
 .compare-table .right {
   text-align: right;
@@ -167,7 +167,7 @@
   padding-top: 14px;
   color: var(--text-2);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--fw-strong);
 }
 /* 줄에서 가장 높은 값: 색이 아니라 앞에 붙는 점으로 표시한다 */
 .best-mark {

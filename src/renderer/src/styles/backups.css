@@ -38,7 +38,7 @@
   padding: 10px 20px;
   text-align: left;
   font-size: var(--fs-small);
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   color: var(--text-2);
   border-bottom: 1px solid var(--line-strong);
 }

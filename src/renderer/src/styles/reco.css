@@ -28,7 +28,7 @@
   flex: none;
 }
 .reco-toggle-name {
-  font-weight: 650;
+  font-weight: var(--fw-strong);
 }
 .reco-toggle-hint {
   margin-left: auto;
@@ -94,7 +94,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 12px;
   font-size: 12.5px;
-  font-weight: 650;
+  font-weight: var(--fw-strong);
 }
 .reco-list {
   display: grid;
@@ -112,7 +112,7 @@
   font-size: 13.5px;
 }
 .reco-label {
-  font-weight: 650;
+  font-weight: var(--fw-strong);
 }
 .reco-track {
   height: 9px;

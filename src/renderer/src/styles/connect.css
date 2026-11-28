@@ -40,7 +40,7 @@
   box-shadow: inset 3px 0 0 var(--accent);
 }
 .save-row .save-name {
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

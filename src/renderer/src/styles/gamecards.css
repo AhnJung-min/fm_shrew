@@ -25,7 +25,7 @@
 
 .game-cards h2 {
   font-size: var(--fs-h2);
-  font-weight: 700;
+  font-weight: var(--fw-title);
   color: var(--text);
 }
 
@@ -80,7 +80,7 @@
 
 .game-cards .gc-block h3 {
   font-size: var(--fs-h3);
-  font-weight: 700;
+  font-weight: var(--fw-title);
   color: var(--text);
   margin-bottom: 8px;
 }
@@ -112,7 +112,7 @@
   margin: 0;
   color: var(--text);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   text-align: right;
   overflow-wrap: anywhere;
 }
@@ -122,12 +122,12 @@
   display: block;
   color: var(--text-3);
   font-size: 12.5px;
-  font-weight: 400;
+  font-weight: var(--fw-regular);
 }
 
 .game-cards .gc-unknown {
   color: var(--text-3);
-  font-weight: 400;
+  font-weight: var(--fw-regular);
 }
 
 .game-cards .gc-note {
@@ -169,7 +169,7 @@
 .game-cards .gc-facility-text {
   color: var(--text);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   text-align: right;
   overflow-wrap: anywhere;
 }
@@ -227,13 +227,13 @@
   justify-content: space-between;
   margin: 0 0 4px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: var(--fw-title);
   color: var(--text);
 }
 
 .game-cards .gc-group h4 span {
   color: var(--text-3);
-  font-weight: 400;
+  font-weight: var(--fw-regular);
 }
 
 .game-cards .gc-group ul {
@@ -263,7 +263,7 @@
 .game-cards .gc-person-name {
   color: var(--text);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -273,7 +273,7 @@
   margin-left: 6px;
   color: var(--text-3);
   font-size: 12.5px;
-  font-weight: 400;
+  font-weight: var(--fw-regular);
 }
 
 .game-cards .gc-person-detail {
