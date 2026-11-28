@@ -2,6 +2,7 @@ import { CircleAlert, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { SaveRecords } from '@shared/records'
 import { api } from '@/api'
+import { confirmDialog } from '@/components/float/Dialog'
 
 /** 1MB 아래는 KB로(기록 하나가 작아서 MB로만 쓰면 0으로 보인다) */
 function size(bytes: number): string {
@@ -21,10 +22,11 @@ export function RecordsSettings() {
   }, [refresh])
 
   const remove = async (entry: SaveRecords): Promise<void> => {
-    const ok = window.confirm(
-      `“${entry.label}”의 기록(스냅샷 ${entry.snapshots}개, 평점 ${entry.ratedMatches}경기)을 휴지통으로 보낼까요?\n\n` +
-        '휴지통에서 되돌릴 수 있습니다. 같은 세이브를 다시 적용하면 그날부터 새로 쌓입니다.'
-    )
+    const ok = await confirmDialog({
+      title: `“${entry.label}”의 기록(스냅샷 ${entry.snapshots}개, 평점 ${entry.ratedMatches}경기)을 휴지통으로 보낼까요?`,
+      body: '휴지통에서 되돌릴 수 있습니다. 같은 세이브를 다시 적용하면 그날부터 새로 쌓입니다.',
+      confirm: '휴지통으로 보내기'
+    })
     if (!ok) return
     setBusy(entry.id)
     const result = await api.recordsRemove(entry.id)
