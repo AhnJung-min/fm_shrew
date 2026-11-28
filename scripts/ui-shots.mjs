@@ -705,12 +705,15 @@ const VIEW_BUTTON = (text) => ({ click: { selector: '[aria-label="보기 방식"
 // 고친 값이 보이는 상태(changed 묶음). 값은 키보드(위·아래 화살표)로 하나 내린다. 끝에 초점을 풀어(캐럿·초점 링이 사진마다 달라지지 않게)
 // 고친 칸이 화면 가운데에 오게 스크롤한다
 const BLUR_ACTIVE = { eval: 'document.activeElement && document.activeElement.blur()' }
+/** 마우스를 모서리로 치운다(스크롤한 뒤 마우스 밑에 온 입력 칸이 올림 모양(위·아래 단추)으로 찍히지 않게) */
+const PARK_MOUSE = { hover: { x: 2, y: 2 } }
 const CENTER_ON = (selector) => ({ eval: `document.querySelector(${JSON.stringify(selector)})?.scrollIntoView({ block: 'center' })` })
 /** 설정의 역할 가중치(처음 역할은 골키퍼): 가장 긴 이름 "페널티 박스 장악력" 칸의 값을 내려 '(바꿈)' 표시를 켠다 */
 const WEIGHT_CHANGED = [
   { click: { selector: '.weights label', text: '페널티 박스 장악력' } },
   { key: 'ArrowDown' },
   BLUR_ACTIVE,
+  PARK_MOUSE,
   { wait: { until: "!!document.querySelector('.weights label.changed')", timeout: 3000 } },
   CENTER_ON('.weights label.changed'),
   { wait: 150 }
@@ -726,6 +729,7 @@ const EDITOR_EDITED = [
   { click: '.pl-input.a3:not(.changed)' },
   { key: 'ArrowDown' },
   BLUR_ACTIVE,
+  PARK_MOUSE,
   { wait: { until: "document.querySelectorAll('.pl-input.changed').length === 3", timeout: 3000 } },
   CENTER_ON('.pl-input.changed'),
   { wait: 150 }
