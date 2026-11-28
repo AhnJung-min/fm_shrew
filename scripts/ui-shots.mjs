@@ -26,14 +26,15 @@
   지키는 것
     - localhost, 127.0.0.1, [::1]의 미리보기에만 붙는다. 사용자의 브라우저 프로필을 쓰지 않는다.
     - 브라우저는 운영 체제 임시 폴더의 새 프로필로 --remote-debugging-port=0(빈 포트를 스스로 고른다)으로 켜고,
-      끝나면(오류와 Ctrl+C 포함) 반드시 끄고 임시 폴더를 지운다.
+      끝나면(오류와 Ctrl+C 포함) 반드시 끄고 임시 폴더를 지운다. node가 강제로 끝나면(작업 관리자, 시간 초과) 브라우저는 함께
+      끝나지만 임시 폴더는 남는다. 그 폴더(fmb-ui-shots-*)는 한 시간이 지나면 다음 실행이 치운다(그 사이 다른 실행의 프로필은 건드리지 않는다).
     - 결과(사진과 json)는 --out 폴더에만 쓴다. 기본은 이 저장소의 .smoke/shots/<때>(git이 무시한다).
     - 실제 세이브로 찍은 앱 화면에는 실제 선수 이름이 나온다. 그런 결과는 저장소 밖에만 둔다. 미리보기의 지어낸 자료만 이 저장소 안에 둔다.
   환경 값: FMB_BROWSER(브라우저 실행 파일). 없으면 Edge, 그다음 Chrome의 기본 설치 자리.
   끝 값: 0 성공, 1 찍기·단언 실패, 2 환경 문제(브라우저나 미리보기를 못 찾음), 3 글꼴을 받지 못함(찍어 봐야 거짓 사진이다).
 */
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -167,6 +168,39 @@ function removeProfile(dir) {
   console.error(`임시 프로필 폴더를 지우지 못했습니다: ${dir}`)
 }
 
+/** 임시 프로필 폴더의 이름꼴: mkdtemp가 앞말 뒤에 무작위 여섯 글자를 붙인다 */
+const PROFILE_PREFIX = 'fmb-ui-shots-'
+const PROFILE_NAME = /^fmb-ui-shots-[A-Za-z0-9]{6}$/
+/** 한 번 도는 데 몇 분이면 끝나므로, 이 시간이 지나도록 손대지 않은 프로필은 강제로 끊긴 앞 실행이 남긴 것이다 */
+const STALE_PROFILE_MS = 60 * 60 * 1000
+
+/**
+ * 앞 실행이 강제로 끝나(작업 관리자, 도구 시간 초과, 에이전트 턴 끝의 정리) 남은 임시 프로필 폴더를 치운다.
+ * 그런 때 브라우저는 node와 함께 끝나지만(운영 체제가 자식 프로세스를 같이 끝낸다) 폴더를 지우는 코드는 돌지 못해 폴더만 남는다.
+ * 만든 때와 마지막으로 바뀐 때가 모두 한 시간보다 앞인 폴더만 지우므로 다른 실행이 지금 쓰는 프로필은 건드리지 않는다.
+ * 못 지우는 폴더(아직 열려 있음)나 못 읽는 임시 폴더는 말없이 건너뛴다(찍기를 막지 않는다).
+ */
+function removeStaleProfiles(now = Date.now()) {
+  let removed = 0
+  try {
+    for (const entry of readdirSync(tmpdir(), { withFileTypes: true })) {
+      if (!entry.isDirectory() || !PROFILE_NAME.test(entry.name)) continue
+      const path = join(tmpdir(), entry.name)
+      try {
+        const stat = statSync(path)
+        if (now - Math.max(stat.mtimeMs, stat.birthtimeMs) < STALE_PROFILE_MS) continue
+        rmSync(path, { recursive: true, force: true })
+        removed++
+      } catch {
+        /* 다음 실행이 다시 해 본다 */
+      }
+    }
+  } catch {
+    /* 임시 폴더를 읽지 못하면 치우지 않고 계속한다 */
+  }
+  if (removed) log(`앞 실행이 남긴 임시 프로필 폴더 ${removed}개를 지웠습니다.`)
+}
+
 /** 브라우저와 임시 폴더를 모두 정리한다. 여러 번 불러도 한 번만 한다 */
 async function shutdown() {
   if (live.shuttingDown) return
@@ -209,7 +243,8 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 }
 
 async function launchBrowser(browserPath) {
-  const profile = mkdtempSync(join(tmpdir(), 'fmb-ui-shots-'))
+  removeStaleProfiles()
+  const profile = mkdtempSync(join(tmpdir(), PROFILE_PREFIX))
   live.profile = profile
   const args = [
     `--user-data-dir=${profile}`,
