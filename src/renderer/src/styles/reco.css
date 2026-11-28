@@ -46,13 +46,13 @@
   top: 100%;
   left: 0;
   right: 0;
-  z-index: 5;
+  z-index: var(--z-raise);
   max-height: 58vh;
   overflow: auto;
   padding: 8px 28px 14px;
   border-bottom: 1px solid var(--line-strong);
   background: var(--surface);
-  box-shadow: 0 10px 24px color-mix(in srgb, var(--bg) 70%, transparent);
+  box-shadow: var(--shadow-float);
 }
 .reco-sum {
   margin: 0 0 4px;

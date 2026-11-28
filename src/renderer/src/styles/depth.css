@@ -55,7 +55,7 @@
 
 .pitch-row {
   position: relative;
-  z-index: 1;
+  z-index: var(--z-lift);
   display: flex;
   justify-content: center;
   gap: 12px;

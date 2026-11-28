@@ -47,7 +47,7 @@ textarea:focus-visible {
 }
 
 ::selection {
-  background: rgba(124, 199, 255, 0.35);
+  background: var(--selection);
 }
 
 ::-webkit-scrollbar {

@@ -251,7 +251,7 @@
 }
 .pm-spot.main circle {
   fill: var(--gold);
-  stroke: #fff;
+  stroke: var(--pm-main-edge);
   stroke-width: 3;
 }
 .pm-spot.main text {
@@ -262,14 +262,14 @@
   stroke: var(--good);
 }
 .pm-spot.good text {
-  fill: #07271a;
+  fill: var(--pm-ink-good);
 }
 .pm-spot.fair circle {
   fill: color-mix(in srgb, var(--good) 24%, var(--bg));
   stroke: var(--good);
 }
 .pm-spot.fair text {
-  fill: #d8f5e6;
+  fill: var(--pm-ink-fair);
 }
 .pm-spot.poor circle {
   fill: var(--bg);
@@ -316,7 +316,7 @@
 }
 .pm-swatch.main {
   background: var(--gold);
-  border-color: #fff;
+  border-color: var(--pm-main-edge);
 }
 .pm-swatch.good {
   background: var(--good);
@@ -356,7 +356,7 @@
   color: var(--gold-ink);
 }
 .pm-tag.good {
-  background: rgba(99, 214, 157, 0.2);
+  background: var(--pm-good-soft);
   color: var(--good);
 }
 .pm-tag.fair {

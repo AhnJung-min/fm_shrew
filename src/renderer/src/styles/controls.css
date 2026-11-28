@@ -32,8 +32,8 @@
   font-weight: 700;
 }
 .btn.primary:hover:not(:disabled) {
-  background: #ffffff;
-  border-color: #ffffff;
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 .btn.primary:disabled {
   border-color: var(--line);

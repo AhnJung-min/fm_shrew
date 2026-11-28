@@ -18,8 +18,8 @@
     right: 0;
     bottom: 0;
     width: min(372px, calc(100vw - 56px));
-    z-index: 10;
-    box-shadow: -12px 0 28px color-mix(in srgb, var(--bg) 80%, transparent);
+    z-index: var(--z-overlay);
+    box-shadow: var(--shadow-float);
   }
 }
 
