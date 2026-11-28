@@ -80,7 +80,8 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  height: 30px;
+  /* 가장 긴 이름("페널티 박스 장악력")에 " (바꿈)"이 붙으면 두 줄이 되므로 높이를 고정하지 않는다 */
+  min-height: 30px;
   font-size: 13px;
   color: var(--text-2);
 }
