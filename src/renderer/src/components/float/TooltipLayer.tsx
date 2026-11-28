@@ -78,6 +78,8 @@ export function TooltipLayer() {
           setShown(target && state.open !== null ? { target, text, side: sideOf(target) } : null)
         }
       }
+      // 이제 쓰이지 않는 칸은 잊는다(표가 다시 그려지며 사라진 칸을 붙들고 있지 않게)
+      for (const key of [...elements.keys()]) if (key !== state.open && key !== state.pending) elements.delete(key)
       clearTimeout(timer)
       const at = tipDeadline(state)
       if (at !== null) timer = setTimeout(() => dispatch({ type: 'tick' }), Math.max(0, at - performance.now()))

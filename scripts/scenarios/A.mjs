@@ -131,7 +131,8 @@ const keys = [
       { click: DELETE_BUTTON },
       { click: { selector: 'dialog[open] .btn.danger' } },
       { wait: { until: `${ROWS} === 4 && ${DIALOG} === null` } },
-      { assert: `${ROWS} === 4`, message: '사본 지우기 단추를 누르면 지워진다(5개에서 4개)' }
+      { assert: `${ROWS} === 4`, message: '사본 지우기 단추를 누르면 지워진다(5개에서 4개)' },
+      { shot: 'end' }
     ]
   },
   {
@@ -149,7 +150,8 @@ const keys = [
       ...OPEN_AND_ESC({ click: { selector: 'button', text: '모두 버리기' } }, '값을 모두 버릴까요?', '취소'),
       { assert: "[...document.querySelectorAll('button')].some((b) => b.textContent.includes('모두 버리기'))", message: '모두 버리기를 Esc로 닫으면 고친 값이 그대로다' },
       ...OPEN_AND_ESC({ click: { selector: 'button.primary', text: '게임에 반영' } }, '켜져 있는 게임에 바로 넣을까요?', '게임에 반영'),
-      { assert: "[...document.querySelectorAll('button')].some((b) => b.textContent.includes('모두 버리기'))", message: '게임에 반영을 Esc로 닫으면 아무것도 넣지 않았다' }
+      { assert: "[...document.querySelectorAll('button')].some((b) => b.textContent.includes('모두 버리기'))", message: '게임에 반영을 Esc로 닫으면 아무것도 넣지 않았다' },
+      { shot: 'end' }
     ]
   },
   {
@@ -214,7 +216,8 @@ const keys = [
       { assert: `${BUBBLE_OPEN} !== null && ${BUBBLE_OPEN}.textContent.startsWith('시작: ')`, message: '다음 메뉴 항목으로 옮기면 바로 그 풍선으로 바뀐다' },
       { key: 'Escape' },
       { assert: `${BUBBLE_OPEN} === null`, message: 'Esc로 닫힌다' },
-      { assert: "document.activeElement.classList.contains('nav-item')", message: '풍선을 닫아도 초점은 그대로다' }
+      { assert: "document.activeElement.classList.contains('nav-item')", message: '풍선을 닫아도 초점은 그대로다' },
+      { shot: 'end' }
     ]
   },
   {
@@ -239,7 +242,8 @@ const keys = [
       { hover: 'thead tr.heads th:nth-child(4)' },
       { wait: 600 },
       { assert: `${BUBBLE_OPEN} !== null`, message: '움직임 줄이기에서도 풍선이 뜬다' },
-      { assert: `(() => { const s = getComputedStyle(${BUBBLE_OPEN}); return [s.transitionDuration, s.animationDuration].every((t) => t.split(',').every((p) => parseFloat(p) === 0)) })()`, message: '움직임 줄이기: 풍선의 전환 시간이 0이다' }
+      { assert: `(() => { const s = getComputedStyle(${BUBBLE_OPEN}); return [s.transitionDuration, s.animationDuration].every((t) => t.split(',').every((p) => parseFloat(p) === 0)) })()`, message: '움직임 줄이기: 풍선의 전환 시간이 0이다' },
+      { shot: 'end' }
     ]
   }
 ]
