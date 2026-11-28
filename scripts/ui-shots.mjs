@@ -4,7 +4,7 @@
   새 의존성이 없다(Node 내장 WebSocket으로 DevTools 규약을 직접 말한다). 앱(Electron)과 게임은 켜지 않는다.
 
   명령
-    shoot    --url http://localhost:<포트> --out <폴더> [--sets core,states,table,narrow,zoom,motion,forced]
+    shoot    --url http://localhost:<포트> --out <폴더> [--sets core,states,table,narrow,zoom,motion,forced,changed]
              [--sizes 1304x800,960x700] [--themes blue,black] [--only targets,squad] [--extra "pick=123"] [--browser <실행 파일>]
     compare  <앞 폴더> <뒤 폴더> [--out <폴더>] [--expect-same]
              앞뒤 폴더의 json(재기 결과와 요소별 지문)과 png(픽셀)를 견줘 compare.html과 summary.md를 쓴다. 쓰는 자리는 --out, 없으면
@@ -21,19 +21,22 @@
     narrow   880x640과 380x520의 core 화면들과 영입 후보 창 열림
     zoom     110%·125%와 같은 배치(1185x727@1.1, 1043x640@1.25, 873x636@1.1, 768x560@1.25). 참고용
     motion   움직임 줄이기 흉내    forced   고대비(forced-colors) 흉내
+    changed  고친 값이 보이는 상태: 설정의 역할 가중치 '(바꿈)'(글자가 길어 줄이 바뀌는지)과 에디터에서 고친 칸(굵기와 노란 테두리).
+             처음 화면에는 이 표시가 없어 core로는 보이지 않는다. 880x640·960x700·1304x800·380x520 네 크기로 고정(--sizes는 무시, --themes는 따른다)
   사진 이름: <화면>-<상태>-<가로>x<세로>[@배율]-<테마>.png, 같은 이름의 .json(ui-audit.js의 결과와 지문)과 폴더의 _run.json(찍은 설정)
 
   지키는 것
     - localhost, 127.0.0.1, [::1]의 미리보기에만 붙는다. 사용자의 브라우저 프로필을 쓰지 않는다.
     - 브라우저는 운영 체제 임시 폴더의 새 프로필로 --remote-debugging-port=0(빈 포트를 스스로 고른다)으로 켜고,
-      끝나면(오류와 Ctrl+C 포함) 반드시 끄고 임시 폴더를 지운다.
+      끝나면(오류와 Ctrl+C 포함) 반드시 끄고 임시 폴더를 지운다. node가 강제로 끝나면(작업 관리자, 시간 초과) 브라우저는 함께
+      끝나지만 임시 폴더는 남는다. 그 폴더(fmb-ui-shots-*)는 한 시간이 지나면 다음 실행이 치운다(그 사이 다른 실행의 프로필은 건드리지 않는다).
     - 결과(사진과 json)는 --out 폴더에만 쓴다. 기본은 이 저장소의 .smoke/shots/<때>(git이 무시한다).
     - 실제 세이브로 찍은 앱 화면에는 실제 선수 이름이 나온다. 그런 결과는 저장소 밖에만 둔다. 미리보기의 지어낸 자료만 이 저장소 안에 둔다.
   환경 값: FMB_BROWSER(브라우저 실행 파일). 없으면 Edge, 그다음 Chrome의 기본 설치 자리.
   끝 값: 0 성공, 1 찍기·단언 실패, 2 환경 문제(브라우저나 미리보기를 못 찾음), 3 글꼴을 받지 못함(찍어 봐야 거짓 사진이다).
 */
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -167,6 +170,39 @@ function removeProfile(dir) {
   console.error(`임시 프로필 폴더를 지우지 못했습니다: ${dir}`)
 }
 
+/** 임시 프로필 폴더의 이름꼴: mkdtemp가 앞말 뒤에 무작위 여섯 글자를 붙인다 */
+const PROFILE_PREFIX = 'fmb-ui-shots-'
+const PROFILE_NAME = /^fmb-ui-shots-[A-Za-z0-9]{6}$/
+/** 한 번 도는 데 몇 분이면 끝나므로, 이 시간이 지나도록 손대지 않은 프로필은 강제로 끊긴 앞 실행이 남긴 것이다 */
+const STALE_PROFILE_MS = 60 * 60 * 1000
+
+/**
+ * 앞 실행이 강제로 끝나(작업 관리자, 도구 시간 초과, 에이전트 턴 끝의 정리) 남은 임시 프로필 폴더를 치운다.
+ * 그런 때 브라우저는 node와 함께 끝나지만(운영 체제가 자식 프로세스를 같이 끝낸다) 폴더를 지우는 코드는 돌지 못해 폴더만 남는다.
+ * 만든 때와 마지막으로 바뀐 때가 모두 한 시간보다 앞인 폴더만 지우므로 다른 실행이 지금 쓰는 프로필은 건드리지 않는다.
+ * 못 지우는 폴더(아직 열려 있음)나 못 읽는 임시 폴더는 말없이 건너뛴다(찍기를 막지 않는다).
+ */
+function removeStaleProfiles(now = Date.now()) {
+  let removed = 0
+  try {
+    for (const entry of readdirSync(tmpdir(), { withFileTypes: true })) {
+      if (!entry.isDirectory() || !PROFILE_NAME.test(entry.name)) continue
+      const path = join(tmpdir(), entry.name)
+      try {
+        const stat = statSync(path)
+        if (now - Math.max(stat.mtimeMs, stat.birthtimeMs) < STALE_PROFILE_MS) continue
+        rmSync(path, { recursive: true, force: true })
+        removed++
+      } catch {
+        /* 다음 실행이 다시 해 본다 */
+      }
+    }
+  } catch {
+    /* 임시 폴더를 읽지 못하면 치우지 않고 계속한다 */
+  }
+  if (removed) log(`앞 실행이 남긴 임시 프로필 폴더 ${removed}개를 지웠습니다.`)
+}
+
 /** 브라우저와 임시 폴더를 모두 정리한다. 여러 번 불러도 한 번만 한다 */
 async function shutdown() {
   if (live.shuttingDown) return
@@ -209,7 +245,8 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 }
 
 async function launchBrowser(browserPath) {
-  const profile = mkdtempSync(join(tmpdir(), 'fmb-ui-shots-'))
+  removeStaleProfiles()
+  const profile = mkdtempSync(join(tmpdir(), PROFILE_PREFIX))
   live.profile = profile
   const args = [
     `--user-data-dir=${profile}`,
@@ -665,6 +702,39 @@ const CLICK_FIRST_ROW = { click: '.table-scroll tbody tr.row td.sticky-col' }
 const SCROLL_TABLE_RIGHT = { eval: "(() => { const el = document.querySelector('.table-scroll'); if (el) el.scrollLeft = 600 })()" }
 const VIEW_BUTTON = (text) => ({ click: { selector: '[aria-label="보기 방식"] button', text } })
 
+// 고친 값이 보이는 상태(changed 묶음). 값은 키보드(위·아래 화살표)로 하나 내린다. 끝에 초점을 풀어(캐럿·초점 링이 사진마다 달라지지 않게)
+// 고친 칸이 화면 가운데에 오게 스크롤한다
+const BLUR_ACTIVE = { eval: 'document.activeElement && document.activeElement.blur()' }
+/** 마우스를 모서리로 치운다(스크롤한 뒤 마우스 밑에 온 입력 칸이 올림 모양(위·아래 단추)으로 찍히지 않게) */
+const PARK_MOUSE = { hover: { x: 2, y: 2 } }
+const CENTER_ON = (selector) => ({ eval: `document.querySelector(${JSON.stringify(selector)})?.scrollIntoView({ block: 'center' })` })
+/** 설정의 역할 가중치(처음 역할은 골키퍼): 가장 긴 이름 "페널티 박스 장악력" 칸의 값을 내려 '(바꿈)' 표시를 켠다 */
+const WEIGHT_CHANGED = [
+  { click: { selector: '.weights label', text: '페널티 박스 장악력' } },
+  { key: 'ArrowDown' },
+  BLUR_ACTIVE,
+  PARK_MOUSE,
+  { wait: { until: "!!document.querySelector('.weights label.changed')", timeout: 3000 } },
+  CENTER_ON('.weights label.changed'),
+  { wait: 150 }
+]
+/** 에디터: 첫 선수를 열고 16~20 칸(a4) 둘과 11~15 칸(a3) 하나를 하나씩 내린다(내려도 같은 단계에 남는다) */
+const EDITOR_EDITED = [
+  { click: '.editor-player' },
+  { wait: { until: "document.querySelectorAll('.pl-input').length > 10", timeout: 5000 } },
+  { click: '.pl-input.a4:not(.changed)' },
+  { key: 'ArrowDown' },
+  { click: '.pl-input.a4:not(.changed)' },
+  { key: 'ArrowDown' },
+  { click: '.pl-input.a3:not(.changed)' },
+  { key: 'ArrowDown' },
+  BLUR_ACTIVE,
+  PARK_MOUSE,
+  { wait: { until: "document.querySelectorAll('.pl-input.changed').length === 3", timeout: 3000 } },
+  CENTER_ON('.pl-input.changed'),
+  { wait: 150 }
+]
+
 /** 묶음 이름 → (사용자가 준 크기와 테마를 받아) 찍을 것들 */
 function expandSets(sets, { sizes, themes, only }) {
   const specs = []
@@ -696,10 +766,17 @@ function expandSets(sets, { sizes, themes, only }) {
       for (const size of ['1185x727@1.1', '1043x640@1.25', '873x636@1.1', '768x560@1.25'].map(parseSize)) {
         for (const theme of themes) for (const screen of SCREENS) push(screen, 'zoom', '', size, theme)
       }
+    } else if (set === 'changed') {
+      for (const size of ['1304x800', '960x700', '880x640', '380x520'].map(parseSize)) {
+        for (const theme of themes) {
+          push('settings', 'weightschanged', '', size, theme, WEIGHT_CHANGED)
+          push('editor', 'edited', '', size, theme, EDITOR_EDITED)
+        }
+      }
     } else if (set === 'motion' || set === 'forced') {
       for (const size of sizes) for (const theme of themes) for (const screen of ['dashboard', 'squad', 'targets', 'home']) push(screen, set, '', size, theme)
     } else {
-      throw new EnvironmentError(`알 수 없는 묶음: ${set} (core, states, table, narrow, zoom, motion, forced)`)
+      throw new EnvironmentError(`알 수 없는 묶음: ${set} (core, states, table, narrow, zoom, motion, forced, changed)`)
     }
   }
   return only.length ? specs.filter((spec) => only.includes(spec.screen)) : specs
@@ -1088,13 +1165,17 @@ function commandCompare(positional, flags) {
   lines.push(`- 지문 차이: 바뀐 요소 ${totalChanged}개(그 가운데 상자만 달라진 것 ${boxOnly}개), 늘어난 요소 ${totalAdded}개, 사라진 요소 ${totalRemoved}개${diffTotal === 0 ? ' → 차이 없음' : ''}`)
   lines.push(`- 픽셀 차이: 어느 색이든 8단계(256 중) 넘게 다른 점 ${Number.isFinite(pixelTotal) ? pixelTotal : '(크기가 다른 사진 있음)'}개${pixelTotal === 0 ? ' → 차이 없음' : ''}`, '')
   lines.push('## 합계(짝이 있는 사진 전부)', '')
-  const sum = (pick) => {
-    const subset = (shots) => new Map([...shots].filter(([name]) => pairs.some((row) => row.name === name)))
+  // 고대비(forced-colors) 사진은 모든 색을 시스템 색으로 바꿔 놓으므로 색으로 재는 것(흐린 글자, 작은 뜻 색 글자, 대비)은 합에 넣지 않는다
+  const COLOR_BASED = new Set(['smallDimText', 'contrastFails', 'smallColorNoIcon'])
+  const sum = (id, pick) => {
+    const skip = (name) => COLOR_BASED.has(id) && (before.get(name)?.set === 'forced' || after.get(name)?.set === 'forced')
+    const names = new Set(pairs.map((row) => row.name).filter((name) => !skip(name)))
+    const subset = (shots) => new Map([...shots].filter(([name]) => names.has(name)))
     return arrow(sumOf(subset(before), pick), sumOf(subset(after), pick))
   }
   lines.push('| 재는 것 | 앞 → 뒤(사진 합) |', '|---|---|')
-  for (const [id, label, pick] of METRICS) if (['smallDimText', 'contrastFails', 'offLadder', 'heavy', 'overflowX', 'smallColorNoIcon', 'titles'].includes(id)) lines.push(`| ${label} | ${sum(pick)} |`)
-  lines.push('')
+  for (const [id, label, pick] of METRICS) if (['smallDimText', 'contrastFails', 'offLadder', 'heavy', 'overflowX', 'smallColorNoIcon', 'titles'].includes(id)) lines.push(`| ${label} | ${sum(id, pick)} |`)
+  lines.push('', '(색으로 재는 세 줄은 고대비 흉내(forced) 사진을 합에서 뺀다. 그 사진에서는 모든 글자색이 시스템 색이라 잴 수 없다.)', '')
   lines.push('## 사진마다', '')
   lines.push(`| 사진 | ${METRICS.map(([, label]) => label).join(' | ')} | 바뀐 요소 | 픽셀 차이 |`)
   lines.push(`|---|${METRICS.map(() => '---').join('|')}|---|---|`)

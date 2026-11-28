@@ -44,10 +44,10 @@
 
 .ptable thead th {
   position: sticky;
-  z-index: 2;
+  z-index: var(--z-sticky-head);
   background: var(--surface);
   color: var(--text);
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   text-align: left;
 }
 
@@ -57,7 +57,7 @@
   border-bottom: 0;
   color: var(--text-3);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--fw-strong);
 }
 .ptable .band th.group-start,
 .ptable .heads th.group-start,
@@ -80,7 +80,7 @@
 .ptable .heads th[aria-sort='ascending'],
 .ptable .heads th[aria-sort='descending'] {
   color: var(--text);
-  font-weight: 800;
+  font-weight: var(--fw-title);
   box-shadow: inset 0 -2px 0 var(--accent);
 }
 
@@ -100,12 +100,12 @@
 .ptable td.sticky-col {
   position: sticky;
   left: 0;
-  z-index: 1;
+  z-index: var(--z-sticky-col);
   background: var(--bg);
   border-right: 1px solid var(--line-strong);
 }
 .ptable thead th.sticky-col {
-  z-index: 3;
+  z-index: var(--z-sticky-corner);
   background: var(--surface);
 }
 
@@ -139,7 +139,7 @@
   background: var(--hover);
 }
 .ptable td.name {
-  font-weight: 700;
+  font-weight: var(--fw-strong);
   color: var(--text);
 }
 .ptable td.text {
@@ -166,23 +166,23 @@
 .attr-chip.a1 {
   background: var(--a1-bg);
   color: var(--a1-ink);
-  font-weight: 500;
+  font-weight: var(--fw-regular);
 }
 .attr-chip.a2 {
   background: var(--a2-bg);
   color: var(--a2-ink);
-  font-weight: 500;
+  font-weight: var(--fw-regular);
 }
 .attr-chip.a3 {
   background: var(--a3-bg);
   color: var(--a3-ink);
-  font-weight: 650;
+  font-weight: var(--fw-strong);
   box-shadow: inset 0 0 0 1px var(--a3-edge);
 }
 .attr-chip.a4 {
   background: var(--a4-bg);
   color: var(--a4-ink);
-  font-weight: 800;
+  font-weight: var(--fw-heavy);
   box-shadow: inset 0 0 0 1.5px var(--a4-edge);
 }
 :root[data-density='comfortable'] .attr-chip {

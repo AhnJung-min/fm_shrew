@@ -5,7 +5,8 @@
   핵심 숫자는 전광판처럼 크고 굵게.
   글자 대비(WCAG, 가장 밝은 면인 --hover 위에서 계산한 최솟값, 블루/블랙): 본문 12.1/14.0:1, 보조 8.8/9.7:1,
   흐린 글자 5.4/5.9:1, 노랑·초록·주황·빨강 글자 5.7/6.5:1 이상, 능력치 칩 글자 5.7/6.2:1 이상.
-  입력·단추 테두리는 어느 면과도 3.1:1 이상.
+  입력·단추 테두리(--line-strong)는 bg·surface·raised 위에서 3.1:1 이상이다. --hover 위에서는 2.72/2.98:1이라 그 위에서 쓰는
+  단추 경계는 --line-hover(5.4/5.9:1)다. tests/designTokens.test.ts가 테두리 3:1 이상을 두 테마에서 지킨다.
 */
 :root {
   color-scheme: dark;
@@ -131,23 +132,37 @@
   --neutral-soft: var(--info-soft);
   --neutral-edge: var(--line-strong);
 
-  /* hover 위 단추 경계(지금 --line-strong은 --hover 위 2.72:1). 새 색이 아니라 있는 글자색의 별명 */
+  /* hover 위 단추 경계(--line-strong은 --hover 위 2.72:1이라 모자란다). 새 색이 아니라 있는 글자색의 별명 */
   --line-hover: var(--text-3);
+  /* 덩어리(--raised) 안의 구분선: --line은 --raised 위 1.3:1이라 거의 안 보여서 --line-strong 쪽으로 반 걸음 밝힌 것(2:1 안팎). 새 색이 아니라 있는 두 값을 섞었다 */
+  --line-inner: color-mix(in srgb, var(--line) 50%, var(--line-strong));
 
   /* 떠 있는 것의 면(C-27). 가장 밝은 면을 새로 만들지 않는다 */
   --float-bg: var(--raised); /* 풍선, 펼침 목록 */
   --float-panel: var(--surface); /* 창, 선수 정보 창 */
   --float-edge: var(--line-strong);
-  --shadow-float: 0 12px 32px color-mix(in srgb, var(--bg) 78%, transparent); /* 풍선, 펼침 목록, 창, 얹히는 선수 정보 창이 함께 쓴다. 지금 셋을 B가 이 하나로 모은다 */
+  --shadow-float: 0 12px 32px color-mix(in srgb, var(--bg) 78%, transparent); /* 풍선, 펼침 목록, 창, 얹히는 선수 정보 창이 함께 쓴다(예전의 서랍·점수 풀이 그림자 셋을 이 하나로 모았다) */
 
-  /* 흐름 안의 겹침만. 풍선, 펼침 목록, 창은 맨 위 층이라 z-index가 없다 */
+  /* 흐름 안의 겹침만. 풍선, 펼침 목록, 창은 맨 위 층이라 z-index가 없다. 다른 CSS는 z-index에 이 이름만 쓴다(tests/designRules.test.ts) */
   --z-sticky-col: 1;
   --z-sticky-head: 2;
   --z-sticky-corner: 3;
+  --z-lift: 1; /* 전술판·뎁스의 줄을 경기장 선 위로 올린다(표의 고정 칸과 따로 적어 두면 서로 값을 바꿔도 된다) */
   --z-raise: 5;
   --z-overlay: 10; /* 얹히는 선수 정보 창 */
   --z-overlay-top: 20; /* 지금 대시보드 서랍의 값. C가 .dash-drawer를 지우면 LF가 지운다 */
 
   --dur-fast: 120ms;
+
+  /* 날 색의 이름(B): 여러 CSS에 흩어져 있던 값을 그대로 옮겨 이름을 붙였다. tokens.css 밖에는 날 색 글자(#, rgb(, rgba()가 없다(tests/designRules.test.ts) */
+  --accent-hover: #ffffff; /* 주 단추 위에 마우스를 올린 바탕(--accent보다 한 단계 더 흰색) */
+  --selection: rgba(124, 199, 255, 0.35); /* 끌어서 고른 글자의 바탕(초점 하늘색 --focus의 옅은 것) */
+  --series-1: #3987e5; /* 비교 그림의 선수 색 셋. 레이더가 두 모양(실선, 점선)이 되면 쓰지 않는다(E가 그림을 바꾼 뒤 LF가 지운다) */
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --pm-main-edge: #ffffff; /* 포지션 그림: 가장 맞는 자리의 테두리 */
+  --pm-ink-good: #07271a; /* 포지션 그림: 좋은 자리 동그라미 안의 글자 */
+  --pm-ink-fair: #d8f5e6; /* 포지션 그림: 괜찮은 자리 동그라미 안의 글자 */
+  --pm-good-soft: rgba(99, 214, 157, 0.2); /* 포지션 목록의 '좋음' 태그 바탕 */
 }
 

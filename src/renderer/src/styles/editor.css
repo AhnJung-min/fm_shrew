@@ -20,7 +20,7 @@
 .editor-list-note {
   margin: 12px 4px 8px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--fw-strong);
 }
 .editor-players {
   flex: 1;
@@ -56,7 +56,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-weight: 600;
+  font-weight: var(--fw-strong);
 }
 .editor-player span.muted {
   font-size: 13px;
@@ -74,7 +74,7 @@
 }
 .editor-who h2 {
   font-size: 24px;
-  font-weight: 700;
+  font-weight: var(--fw-title);
   letter-spacing: -0.01em;
 }
 .editor-group {
@@ -86,7 +86,7 @@
 }
 .editor-group h3 {
   font-size: 16px;
-  font-weight: 700;
+  font-weight: var(--fw-title);
   color: var(--text);
 }
 .editor-group > p.faint {
@@ -133,22 +133,22 @@
 .edit-cell.banded.a3 input {
   background: var(--a3-bg);
   color: var(--a3-ink);
-  font-weight: 650;
+  font-weight: var(--fw-strong);
 }
 .edit-cell.banded.a4 input {
   background: var(--a4-bg);
   color: var(--a4-ink);
-  font-weight: 800;
+  font-weight: var(--fw-heavy);
 }
 /* 바뀐 값: 색만이 아니라 굵기와 테두리로도 드러낸다 */
 .edit-cell.changed {
   color: var(--text);
-  font-weight: 600;
+  font-weight: var(--fw-strong);
 }
 .edit-cell.changed input,
 .edit-cell.changed.banded input {
   border: 2px solid var(--gold);
-  font-weight: 800;
+  font-weight: var(--fw-title);
 }
 
 @media (max-width: 860px) {

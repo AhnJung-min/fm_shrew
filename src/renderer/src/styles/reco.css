@@ -28,7 +28,7 @@
   flex: none;
 }
 .reco-toggle-name {
-  font-weight: 650;
+  font-weight: var(--fw-strong);
 }
 .reco-toggle-hint {
   margin-left: auto;
@@ -46,13 +46,13 @@
   top: 100%;
   left: 0;
   right: 0;
-  z-index: 5;
+  z-index: var(--z-raise);
   max-height: 58vh;
   overflow: auto;
   padding: 8px 28px 14px;
   border-bottom: 1px solid var(--line-strong);
   background: var(--surface);
-  box-shadow: 0 10px 24px color-mix(in srgb, var(--bg) 70%, transparent);
+  box-shadow: var(--shadow-float);
 }
 .reco-sum {
   margin: 0 0 4px;
@@ -94,7 +94,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 12px;
   font-size: 12.5px;
-  font-weight: 650;
+  font-weight: var(--fw-strong);
 }
 .reco-list {
   display: grid;
@@ -112,7 +112,7 @@
   font-size: 13.5px;
 }
 .reco-label {
-  font-weight: 650;
+  font-weight: var(--fw-strong);
 }
 .reco-track {
   height: 9px;
@@ -177,26 +177,10 @@
   white-space: nowrap;
 }
 .reco-weights tr.off {
-  color: var(--text-3);
-}
-
-/* 좁은 창: 표에 줄을 더 보이려고 덜 급한 안내 한 줄씩을 접는다(세이브 이름은 사이드바에, 게임 꺼짐 안내는 "자세히"에 있다) */
-@media (max-width: 1180px) {
-  .page-head .head-sub,
-  .toolbar .note-idle {
-    display: none;
-  }
-  .slot-picker {
-    gap: 4px;
-  }
-  .slot-chip {
-    gap: 6px;
-    padding: 0 8px;
-  }
+  color: var(--text-2);
 }
 
 @media (max-width: 860px) {
-  .slot-bar,
   .reco {
     padding-left: 14px;
     padding-right: 14px;

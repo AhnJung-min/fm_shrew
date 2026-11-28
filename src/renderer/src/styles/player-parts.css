@@ -18,11 +18,11 @@
 .pl-score-label {
   color: var(--text-2);
   font-size: var(--fs-small);
-  font-weight: 600;
+  font-weight: var(--fw-strong);
 }
 .pl-score-num {
   font-size: var(--fs-score-xl);
-  font-weight: 800;
+  font-weight: var(--fw-heavy);
   line-height: 1.02;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
@@ -50,7 +50,7 @@
 }
 .pl-scale {
   grid-column: 1 / -1;
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: 12.5px;
 }
 .pl-room {
@@ -62,7 +62,7 @@
   border-radius: 999px;
   color: var(--good);
   font-size: 14px;
-  font-weight: 700;
+  font-weight: var(--fw-title);
 }
 .ed-ability + .pl-room {
   margin-top: 10px;
@@ -76,7 +76,7 @@
   gap: 1px;
   margin: 0;
   border-radius: var(--radius-m);
-  background: var(--line);
+  background: var(--line-inner);
   overflow: hidden;
 }
 .pl-info > div {
@@ -87,14 +87,14 @@
   min-width: 0;
 }
 .pl-info dt {
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: 12.5px;
 }
 .pl-info dd {
   margin: 0;
   color: var(--text);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   overflow-wrap: anywhere;
 }
 
@@ -118,7 +118,7 @@
   border-bottom: 1px solid var(--line-strong);
   color: var(--text);
   font-size: 14px;
-  font-weight: 700;
+  font-weight: var(--fw-title);
 }
 .pl-col ul {
   margin: 0;
@@ -150,7 +150,7 @@
   flex-wrap: wrap;
   gap: 6px 16px;
   margin-top: 10px;
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: 12.5px;
 }
 .pl-legend .attr-chip {
@@ -193,6 +193,7 @@
   font-size: 14px;
 }
 .pl-hidden li .faint {
+  color: var(--text-2);
   font-size: 12.5px;
 }
 .pl-hidden-val {
@@ -205,7 +206,7 @@
   min-width: 3.4em;
   color: var(--text-2);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--fw-strong);
 }
 
 /* ---------- 포지션 그림 ---------- */
@@ -243,15 +244,15 @@
 }
 .pm-code {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: var(--fw-title);
 }
 .pm-rate {
   font-size: 14px;
-  font-weight: 800;
+  font-weight: var(--fw-title);
 }
 .pm-spot.main circle {
   fill: var(--gold);
-  stroke: #fff;
+  stroke: var(--pm-main-edge);
   stroke-width: 3;
 }
 .pm-spot.main text {
@@ -262,14 +263,14 @@
   stroke: var(--good);
 }
 .pm-spot.good text {
-  fill: #07271a;
+  fill: var(--pm-ink-good);
 }
 .pm-spot.fair circle {
   fill: color-mix(in srgb, var(--good) 24%, var(--bg));
   stroke: var(--good);
 }
 .pm-spot.fair text {
-  fill: #d8f5e6;
+  fill: var(--pm-ink-fair);
 }
 .pm-spot.poor circle {
   fill: var(--bg);
@@ -291,7 +292,7 @@
   margin: 12px 0 6px;
   color: var(--text-2);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: var(--fw-title);
 }
 .pm-legend {
   display: grid;
@@ -316,7 +317,7 @@
 }
 .pm-swatch.main {
   background: var(--gold);
-  border-color: #fff;
+  border-color: var(--pm-main-edge);
 }
 .pm-swatch.good {
   background: var(--good);
@@ -349,14 +350,14 @@
   padding: 1px 8px;
   border-radius: 999px;
   font-size: 12.5px;
-  font-weight: 700;
+  font-weight: var(--fw-strong);
 }
 .pm-tag.main {
   background: var(--gold);
   color: var(--gold-ink);
 }
 .pm-tag.good {
-  background: rgba(99, 214, 157, 0.2);
+  background: var(--pm-good-soft);
   color: var(--good);
 }
 .pm-tag.fair {

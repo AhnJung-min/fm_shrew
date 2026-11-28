@@ -49,7 +49,7 @@
     position: fixed;
     inset: 0 0 0 56px;
     width: auto;
-    z-index: 10;
+    z-index: var(--z-overlay);
   }
 }
 

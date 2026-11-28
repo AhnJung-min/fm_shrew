@@ -23,7 +23,7 @@
 }
 .tp-need em {
   font-style: normal;
-  font-weight: 600;
+  font-weight: var(--fw-strong);
 }
 .tp-need:hover {
   color: var(--text);
@@ -32,7 +32,7 @@
 }
 .tp-need[aria-pressed='true'] {
   color: var(--text);
-  font-weight: 700;
+  font-weight: var(--fw-title);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -73,7 +73,7 @@
 }
 .need-badge em {
   font-style: normal;
-  font-weight: 600;
+  font-weight: var(--fw-strong);
 }
 
 .tactic-panel {
@@ -115,7 +115,7 @@
 .need-title {
   margin: 0 0 4px;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: var(--fw-title);
 }
 .need-help {
   margin: 0 0 8px;
@@ -157,7 +157,7 @@
   width: 100%;
 }
 .need-row-name {
-  font-weight: 650;
+  font-weight: var(--fw-strong);
   font-size: 14px;
 }
 .need-row-role {
@@ -269,11 +269,11 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-weight: 650;
+  font-weight: var(--fw-strong);
 }
 .option-role {
   flex: none;
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: var(--fs-micro);
 }
 .option-score {

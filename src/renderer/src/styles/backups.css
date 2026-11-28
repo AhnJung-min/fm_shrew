@@ -23,7 +23,7 @@
 .backup-notice {
   margin: 12px 0;
   padding: 10px 14px;
-  border: 1px solid rgba(95, 220, 160, 0.4);
+  border: 1px solid var(--good-edge);
   border-radius: var(--radius-s);
   background: var(--good-soft);
 }
@@ -38,7 +38,7 @@
   padding: 10px 20px;
   text-align: left;
   font-size: var(--fs-small);
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   color: var(--text-2);
   border-bottom: 1px solid var(--line-strong);
 }
