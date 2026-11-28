@@ -107,10 +107,10 @@ export function groupQuery(group: Pick<SlotGroup, 'roleId' | 'slots'>, formation
 
 export interface SlotCapture {
   index: number
-  /** 점유 시 포지션과 역할 */
+  /** 공 소유 시 포지션과 역할 */
   position: string
   role: string
-  /** 비점유 시 포지션과 역할(옛 14역할은 점유 시와 같다) */
+  /** 공 미소유 시 포지션과 역할(옛 14역할은 공 소유 시와 같다) */
   oopPosition: string
   oopRole: string
   /** 주전의 선수 번호(idx). 없으면 null */
@@ -123,9 +123,9 @@ export interface SlotCapture {
 
 export interface GroupCapture {
   id: string
-  /** 점유 시 포지션 */
+  /** 공 소유 시 포지션 */
   position: string
-  /** 점유 시 역할 */
+  /** 공 소유 시 역할 */
   roleId: string
   /** 묶음에 든 자리 순번들 */
   slots: number[]
@@ -222,7 +222,7 @@ export async function captureWorld(world: BaselineWorld, top = CAPTURE_TOP): Pro
 
 // ---------- 1자리 기준 결과의 모양 ----------
 
-/** 두 모드가 함께 쓰는 1자리 기준 결과의 몸통(포메이션별 자리, 묶음 × 탭 상위 인원, 대시보드 목록). withOop이 참이면 자리마다 비점유 시 역할도 적는다(FM26) */
+/** 두 모드가 함께 쓰는 1자리 기준 결과의 몸통(포메이션별 자리, 묶음 × 탭 상위 인원, 대시보드 목록). withOop이 참이면 자리마다 공 미소유 시 역할도 적는다(FM26) */
 function snapshotBody(capture: Capture, withOop: boolean): { formations: Json; tabs: Json; dashboard: Json } {
   const formations: Record<string, Json> = {}
   for (const [id, formation] of Object.entries(capture.formations)) {
@@ -268,7 +268,7 @@ export function legacySnapshot(team: number, capture: Capture): Record<string, J
   return { team, ...snapshotBody(capture, false) }
 }
 
-/** FM26의 1자리 기준 결과(FMB_BASELINE_FM26). 옛 모양에 카탈로그, 공 소유 시 비중, 자리마다 비점유 시 역할을 더했다 */
+/** FM26의 1자리 기준 결과(FMB_BASELINE_FM26). 옛 모양에 카탈로그, 공 소유 시 비중, 자리마다 공 미소유 시 역할을 더했다 */
 export function fm26Snapshot(team: number, capture: Capture, sharePct: number): Record<string, Json> {
   return { team, catalog: 'fm26', share: sharePct, ...snapshotBody(capture, true) }
 }

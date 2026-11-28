@@ -3,9 +3,9 @@
  * 다섯 단계를 한 칸씩 걸어 가며 한 번에 하나만 바꾸므로, 이웃한 두 단계의 차이가 곧 그 원인의 몫이다.
  *
  *   R0  옛 14역할, 옛 풀 규칙(지금)                                 → 옛 기준 결과(FMB_BASELINE)와 같아야 한다
- *   R1  옛 14역할, 기준 분포의 풀만 FM26 규칙(점유 시 포지션과 그 좌우 짝)   기준 분포의 풀
- *   R2  옛 자리 역할을 대응 표로 바꾼 FM26 점유 시 역할, 비중 100          역할 가중치(게임의 핵심 능력치 + 앱 추가)
- *   R3  칸 종류의 기본 점유 시 역할(대응 역할을 고를 수 없는 칸만 다름), 비중 100   자리별 기본 역할
+ *   R1  옛 14역할, 기준 분포의 풀만 FM26 규칙(공 소유 시 포지션과 그 좌우 짝)   기준 분포의 풀
+ *   R2  옛 자리 역할을 대응 표로 바꾼 FM26 공 소유 시 역할, 비중 100          역할 가중치(게임의 핵심 능력치 + 앱 추가)
+ *   R3  칸 종류의 기본 공 소유 시 역할(대응 역할을 고를 수 없는 칸만 다름), 비중 100   자리별 기본 역할
  *   R4  FM26 프리셋 그대로(기본 공 미소유 시 역할, 비중 기본)              공 미소유 시 역할 섞기 → FM26 기준 결과(FMB_BASELINE_FM26)와 같아야 한다
  *
  * 단계마다 세계를 따로 열고(tests/helpers/baselineWorld.ts) 같은 재료(Capture)를 모아 견준다. 견주는 것은 이웃한 두 단계의 차이다:
@@ -13,7 +13,7 @@
  * 결과에는 선수를 번호로만 적는다(이름 없음). 이 파일은 세이브를 읽지 않는 순수한 부분이라 늘 시험한다(tests/ladder.test.ts).
  *
  * 단계마다 바꾸는 것(카탈로그와 전술)은 아래 ladderRungs()에 있다. 두 가지는 사다리만의 장치다.
- * - R1은 옛 카탈로그에서 풀과 기준 분포 열쇠만 FM26 규칙으로 바꾼 것이다. 세계가 점유 시·비점유 시 프로파일 길로 기준 분포를 구하도록 id는 'fm26'이다.
+ * - R1은 옛 카탈로그에서 풀과 기준 분포 열쇠만 FM26 규칙으로 바꾼 것이다. 세계가 공 소유 시·공 미소유 시 프로파일 길로 기준 분포를 구하도록 id는 'fm26'이다.
  * - R2는 옛 박스 투 박스(대응: 수비형 미드 줄의 박스 투 박스 미드필더)를 중앙 미드 자리에 그대로 놓는다. 게임에서는 그 칸에서 고를 수 없는 역할이라
  *   FM26 카탈로그 그대로는 후보 찾기가 그 전술을 거절한다. 그래서 그 역할을 그 칸에서 고를 수 있게 허락한 카탈로그(permissiveCatalog)를 쓴다.
  *   R3이 그 칸을 기본 역할(중앙 미드필더)로 바꾸는 것이 R2에서 R3으로 가는 차이다.
@@ -42,15 +42,15 @@ export interface Rung {
 
 /** 이웃한 단계로 걸어갈 때 바꾸는 것(원인) 한 줄. 원인은 단계의 정의로 이미 정해져 있다 */
 export const STEP_CAUSE: Record<Exclude<RungId, 'R0'>, string> = {
-  R1: '기준 분포의 풀 규칙: 역할을 고를 수 있는 포지션 전부에서 모으던 것을, 점유 시 포지션과 그 좌우 짝에서 숙련 15 이상인 선수만 모으도록 바꿈',
-  R2: '역할 가중치: 앱이 짠 옛 14역할의 능력치 목록을, 대응하는 FM26 점유 시 역할의 목록(게임이 보여 주는 핵심 능력치 가중치 4, 앱이 더한 가속도·민첩성 가중치 2)으로 바꿈',
+  R1: '기준 분포의 풀 규칙: 역할을 고를 수 있는 포지션 전부에서 모으던 것을, 공 소유 시 포지션과 그 좌우 짝에서 숙련 15 이상인 선수만 모으도록 바꿈',
+  R2: '역할 가중치: 앱이 짠 옛 14역할의 능력치 목록을, 대응하는 FM26 공 소유 시 역할의 목록(게임이 보여 주는 핵심 능력치 가중치 4, 앱이 더한 가속도·민첩성 가중치 2)으로 바꿈',
   R3: '자리별 역할: 대응 역할을 그 칸에서 고를 수 없는 중앙 미드 두 자리(옛 박스 투 박스)를 칸 종류의 기본 역할(중앙 미드필더)로 바꿈',
-  R4: '공 미소유 시 역할 섞기: 점유 시 역할 하나만 보던 것을, 칸 종류의 기본 공 미소유 시 역할과 공 소유 시 60 : 공 미소유 시 40으로 섞어 봄'
+  R4: '공 미소유 시 역할 섞기: 공 소유 시 역할 하나만 보던 것을, 칸 종류의 기본 공 미소유 시 역할과 공 소유 시 60 : 공 미소유 시 40으로 섞어 봄'
 }
 
 // ---------- 단계마다 카탈로그와 전술 ----------
 
-/** FM26의 풀 규칙: 점유 시 포지션과 그 좌우 짝(카탈로그의 poolOf가 이것 하나다) */
+/** FM26의 풀 규칙: 공 소유 시 포지션과 그 좌우 짝(카탈로그의 poolOf가 이것 하나다) */
 const poolRule = (profile: SlotProfile): readonly PositionKey[] => FM26_CATALOG.poolOf(profile)
 
 /**
@@ -69,7 +69,7 @@ export function poolTactic(formation: string): Tactic {
   return { ...legacyTactic(formation, {}), id: `ladder:R1:${formation}`, catalog: POOL_CATALOG.id }
 }
 
-/** 프리셋의 점유 시 역할을, 옛 기본 역할(DEFAULT_ROLE)의 대응 역할로 바꾼 전술. 공 소유 시 비중은 100(공 미소유 시 역할은 보지 않는다) */
+/** 프리셋의 공 소유 시 역할을, 옛 기본 역할(DEFAULT_ROLE)의 대응 역할로 바꾼 전술. 공 소유 시 비중은 100(공 미소유 시 역할은 보지 않는다) */
 export function mappedTactic(formation: string): Tactic {
   const map = FM26_CATALOG.legacyMap()
   const base = presetTactic(formation, FM26_CATALOG, `ladder:R2:${formation}`)
@@ -77,7 +77,7 @@ export function mappedTactic(formation: string): Tactic {
   return { ...base, slots, sharePct: SHARE_SCALE }
 }
 
-/** 프리셋의 기본 점유 시 역할 그대로, 공 소유 시 비중 100 */
+/** 프리셋의 기본 공 소유 시 역할 그대로, 공 소유 시 비중 100 */
 export function defaultIpTactic(formation: string): Tactic {
   return { ...presetTactic(formation, FM26_CATALOG, `ladder:R3:${formation}`), sharePct: SHARE_SCALE }
 }
@@ -124,8 +124,8 @@ export function ladderRungs(): Rung[] {
   return [
     { id: 'R0', label: '지금: 옛 14역할, 옛 풀 규칙', setup: { catalog: LEGACY_CATALOG, tacticOf: (formation) => legacyTactic(formation, {}) } },
     { id: 'R1', label: '옛 14역할, 기준 분포의 풀만 FM26 규칙', setup: { catalog: POOL_CATALOG, tacticOf: poolTactic } },
-    { id: 'R2', label: 'FM26 점유 시 역할(옛 기본 역할의 대응 역할), 비중 100', setup: { catalog: mappedCatalog, tacticOf: mappedTactic } },
-    { id: 'R3', label: 'FM26 칸 종류의 기본 점유 시 역할, 비중 100', setup: { catalog: FM26_CATALOG, tacticOf: defaultIpTactic } },
+    { id: 'R2', label: 'FM26 공 소유 시 역할(옛 기본 역할의 대응 역할), 비중 100', setup: { catalog: mappedCatalog, tacticOf: mappedTactic } },
+    { id: 'R3', label: 'FM26 칸 종류의 기본 공 소유 시 역할, 비중 100', setup: { catalog: FM26_CATALOG, tacticOf: defaultIpTactic } },
     { id: 'R4', label: 'FM26 프리셋 그대로: 기본 공 미소유 시 역할, 비중 기본', setup: FM26_SETUP }
   ]
 }

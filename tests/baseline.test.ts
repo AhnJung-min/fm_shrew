@@ -416,7 +416,7 @@ describe.skipIf(!SAVE || !Number.isInteger(TEAM) || TEAM <= 0)('고정 세이브
       const share = defaultSharePct()
       const snapshot = fm26Snapshot(TEAM, capture, share)
 
-      // 파일이 없어도 모양은 본다: 프리셋 5개의 자리 11개가 모두 점유 시·공 미소유 시 역할을 갖고, 묶음마다 탭 5개의 목록이 있다
+      // 파일이 없어도 모양은 본다: 프리셋 5개의 자리 11개가 모두 공 소유 시·공 미소유 시 역할을 갖고, 묶음마다 탭 5개의 목록이 있다
       expect(Object.keys(capture.formations)).toEqual(PRESET_IDS)
       for (const [id, formation] of Object.entries(capture.formations)) {
         expect(formation.slots, id).toHaveLength(11)
@@ -459,7 +459,7 @@ describe.skipIf(!SAVE || !Number.isInteger(TEAM) || TEAM <= 0 || !BASELINE_FM26_
         Object.assign(norms, profileNorms)
         const analysis = analyseTactic({ rows: squad.rows, columns: squad.columns, today: squad.today, tactic, catalog: setup.catalog, roleWeights: {}, norms: profileNorms })!
         formations[formation.id] = exactAnalysis(analysis)
-        // exactAnalysis는 점유 시 칸만 적는다: 공 소유 시·공 미소유 시 두 칸의 포지션·역할과 주전의 공 미소유 시 숙련도 따로 적는다
+        // exactAnalysis는 공 소유 시 칸만 적는다: 공 소유 시·공 미소유 시 두 칸의 포지션·역할과 주전의 공 미소유 시 숙련도 따로 적는다
         phases[formation.id] = Object.fromEntries(
           analysis.slots.map((each) => [
             String(each.slot.index),
@@ -520,13 +520,13 @@ describe.skipIf(!SAVE || !Number.isInteger(TEAM) || TEAM <= 0)('고정 세이브
       }, 3)
       report.push(`FM26 주 전술(4-2-3-1) 기준 분포 계산 중앙값 ${Math.round(norms.median)}ms (예산 ${BUDGET_MS.norms}ms)`)
 
-      // ---- 참조 프로파일(점유 시 40개. 자리 없는 선수의 가장 맞는 역할과 역할만 고른 찾기가 쓴다) ----
+      // ---- 참조 프로파일(공 소유 시 40개. 자리 없는 선수의 가장 맞는 역할과 역할만 고른 찾기가 쓴다) ----
       const references = timeIt(() => {
         ws.clearScoringCaches()
         return ws.referenceNorms('ip')
       }, 3)
       report.push(`FM26 참조 프로파일 40개 기준 분포(빈 캐시) 중앙값 ${Math.round(references.median)}ms (찍기만 함)`)
-      // ---- 프로파일 많이 묻기: 전술 추천이 바탕으로 쓰는 일(점유 시·비점유 시 역할을 짝지은 서로 다른 프로파일 200개) ----
+      // ---- 프로파일 많이 묻기: 전술 추천이 바탕으로 쓰는 일(공 소유 시·공 미소유 시 역할을 짝지은 서로 다른 프로파일 200개) ----
       const profiles = []
       for (const ip of FM26_CATALOG.references('ip')) {
         for (const oop of FM26_CATALOG.references('oop')) {

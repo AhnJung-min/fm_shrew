@@ -72,7 +72,7 @@ describe('사다리의 단계 정의(tests/helpers/ladder.ts)', () => {
   })
 
   it('R1: 옛 역할과 가중치 그대로이고 기준 분포의 풀과 열쇠만 FM26 규칙이다', () => {
-    // 옛 풀은 윙어를 고를 수 있는 포지션 넷(ML, MR, AML, AMR)이지만, R1은 자리의 점유 시 포지션과 그 좌우 짝이다
+    // 옛 풀은 윙어를 고를 수 있는 포지션 넷(ML, MR, AML, AMR)이지만, R1은 자리의 공 소유 시 포지션과 그 좌우 짝이다
     expect(LEGACY_CATALOG.poolOf(winger('ML'))).toEqual(['ML', 'MR', 'AML', 'AMR'])
     expect(POOL_CATALOG.poolOf(winger('ML'))).toEqual(['ML', 'MR'])
     expect(POOL_CATALOG.poolOf(winger('AML'))).toEqual(['AML', 'AMR'])
@@ -88,7 +88,7 @@ describe('사다리의 단계 정의(tests/helpers/ladder.ts)', () => {
     for (const id of PRESET_IDS) expect(validateTactic(poolTactic(id), POOL_CATALOG)).toEqual([])
   })
 
-  it('R2: 점유 시 역할은 옛 기본 역할의 대응 역할이고 비중은 100이다. 대응 역할을 고를 수 없는 칸은 사다리의 카탈로그만 허락한다', () => {
+  it('R2: 공 소유 시 역할은 옛 기본 역할의 대응 역할이고 비중은 100이다. 대응 역할을 고를 수 없는 칸은 사다리의 카탈로그만 허락한다', () => {
     const map = FM26_CATALOG.legacyMap()
     for (const formation of FORMATIONS) {
       const tactic = mappedTactic(formation.id)
@@ -109,7 +109,7 @@ describe('사다리의 단계 정의(tests/helpers/ladder.ts)', () => {
     expect(only.baseWeights('ip.BoxToBoxMidfielder')).toEqual(FM26_CATALOG.baseWeights('ip.BoxToBoxMidfielder'))
   })
 
-  it('R3: 칸 종류의 기본 점유 시 역할에 비중 100이다. R2와 다른 자리는 중앙 미드 두 자리(옛 박스 투 박스)뿐이고 공 미소유 시 칸과 역할은 같다', () => {
+  it('R3: 칸 종류의 기본 공 소유 시 역할에 비중 100이다. R2와 다른 자리는 중앙 미드 두 자리(옛 박스 투 박스)뿐이고 공 미소유 시 칸과 역할은 같다', () => {
     let different = 0
     for (const formation of FORMATIONS) {
       const r2 = mappedTactic(formation.id)
