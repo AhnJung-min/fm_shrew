@@ -1,5 +1,6 @@
 import { CircleAlert } from 'lucide-react'
 import type { SaveCheck } from '@shared/connect'
+import { PageHead } from '@/components/shell/PageHead'
 
 /**
  * 세이브 형식 점검(A-16)에 걸렸을 때 점수 화면(대시보드·스쿼드·영입 후보·선수 비교) 대신 보여 주는 안내.
@@ -9,9 +10,9 @@ export function SaveProblem(props: { title: string; check: SaveCheck; onGoHome: 
   const { title, check, onGoHome } = props
   return (
     <>
-      <header className="page-head">
+      <PageHead>
         <h1>{title}</h1>
-      </header>
+      </PageHead>
       <div className="page-body">
         <div className="empty guide" role="alert">
           <strong>
@@ -25,7 +26,7 @@ export function SaveProblem(props: { title: string; check: SaveCheck; onGoHome: 
             ))}
           </ul>
           <button className="btn" onClick={onGoHome}>
-            시작 화면으로
+            연결 화면 열기
           </button>
         </div>
       </div>

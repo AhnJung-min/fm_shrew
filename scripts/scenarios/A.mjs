@@ -234,13 +234,16 @@ const keys = [
     steps: [
       { goto: '/#dashboard', fresh: true },
       { assert: "document.querySelector('.sidebar') !== null && document.querySelectorAll('.nav-item[title]').length === 0", message: '메뉴 항목에 기본 풍선(title)이 남아 있지 않다' },
+      // 사이드바는 접기 단추와 선수 찾기 칸 다음에 메뉴가 온다(껍데기 단위 S가 더했다): Tab 세 번이 첫 메뉴 항목이다
       { key: 'Tab' },
-      { assert: "document.activeElement.classList.contains('nav-item')", message: '첫 Tab이 사이드바의 첫 메뉴 항목에 닿는다' },
+      { key: 'Tab' },
+      { key: 'Tab' },
+      { assert: "document.activeElement.classList.contains('nav-item')", message: '세 번째 Tab이 사이드바의 첫 메뉴 항목에 닿는다' },
       { assert: `${BUBBLE_OPEN} !== null && ${BUBBLE_OPEN}.textContent === document.activeElement.getAttribute('data-tip')`, message: '키보드 초점이 닿으면 기다리지 않고 메뉴 이름 풍선이 뜬다' },
       { assert: `document.activeElement.getAttribute('aria-describedby') === ${BUBBLE_OPEN}.id`, message: '메뉴 항목의 aria-describedby가 풍선을 가리킨다' },
       { assert: `${BUBBLE_OPEN}.textContent.startsWith('대시보드: ')`, message: "풍선 글이 '이름: 한 줄 설명' 꼴이다" },
       { key: 'Tab' },
-      { assert: `${BUBBLE_OPEN} !== null && ${BUBBLE_OPEN}.textContent.startsWith('시작: ')`, message: '다음 메뉴 항목으로 옮기면 바로 그 풍선으로 바뀐다' },
+      { assert: `${BUBBLE_OPEN} !== null && ${BUBBLE_OPEN}.textContent.startsWith('스쿼드: ')`, message: '다음 메뉴 항목으로 옮기면 바로 그 풍선으로 바뀐다' },
       { key: 'Escape' },
       { assert: `${BUBBLE_OPEN} === null`, message: 'Esc로 닫힌다' },
       { assert: "document.activeElement.classList.contains('nav-item')", message: '풍선을 닫아도 초점은 그대로다' },

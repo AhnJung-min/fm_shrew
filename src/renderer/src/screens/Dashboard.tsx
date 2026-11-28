@@ -23,6 +23,7 @@ import { GameCards } from '@/components/GameCards'
 import { MetaLine } from '@/components/MetaLine'
 import { PlayerDrawer } from '@/components/PlayerDrawer'
 import { PlayerFace } from '@/components/PlayerFace'
+import { PageHead } from '@/components/shell/PageHead'
 import { SeasonCenter } from '@/components/SeasonCenter'
 import { formatTime } from '@/lib/format'
 import '@/styles/season.css'
@@ -152,10 +153,10 @@ export function Dashboard(props: {
   if (!applied) {
     return (
       <>
-        <header className="page-head">
+        <PageHead>
           <h1>대시보드</h1>
           <span className="page-sub">구단 현황과 할 일을 한눈에 봅니다.</span>
-        </header>
+        </PageHead>
         <div className="page-body">
           <div className="empty guide">
             <strong>세이브를 적용하면 대시보드가 채워집니다</strong>
@@ -205,7 +206,7 @@ export function Dashboard(props: {
 
   return (
     <>
-      <header className="page-head">
+      <PageHead>
         <h1>대시보드</h1>
         <span className="page-sub">구단 현황과 할 일을 한눈에 봅니다.</span>
         <div className="spacer" />
@@ -214,7 +215,7 @@ export function Dashboard(props: {
             <MetaLine items={[info.club, info.saveName, saveSource]} />
           </span>
         )}
-      </header>
+      </PageHead>
       <div className="page-body dash">{body}</div>
       {selected && squad?.ok && (
         <div className="dash-drawer">
