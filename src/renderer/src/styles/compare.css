@@ -82,7 +82,7 @@
   stroke: var(--text-2);
 }
 .radar-tick {
-  fill: var(--text-3);
+  fill: var(--text-2);
   font-size: var(--fs-micro);
 }
 .radar-label {

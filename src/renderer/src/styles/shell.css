@@ -125,7 +125,7 @@
 .nav-hint {
   font-size: var(--fs-micro);
   line-height: 1.35;
-  color: var(--text-3);
+  color: var(--text-2);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -133,7 +133,7 @@
 
 .nav-later {
   font-size: var(--fs-micro);
-  color: var(--text-3);
+  color: var(--text-2);
 }
 
 .nav-mark {
@@ -182,7 +182,7 @@
 }
 .status-sub {
   display: block;
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: var(--fs-micro);
 }
 

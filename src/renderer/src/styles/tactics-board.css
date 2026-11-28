@@ -67,11 +67,12 @@
   pointer-events: none;
   border: 1.5px solid var(--pitch-line);
 }
-.tp-half {
+/* 선택자의 힘을 .tp-lines i보다 한 단계 올려 !important 없이 이기게 한다 */
+.tp-lines .tp-half {
   left: 0;
   right: 0;
   top: 50%;
-  border-width: 1.5px 0 0 !important;
+  border-width: 1.5px 0 0;
 }
 .tp-circle {
   left: 50%;
@@ -276,7 +277,7 @@ button.tp-card:hover {
 }
 .tp-brank {
   flex: none;
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: var(--fs-micro);
 }
 .tactic-more summary {

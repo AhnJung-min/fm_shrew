@@ -53,6 +53,83 @@ export default {
       ]
     },
     {
+      // 고대비(forced-colors) 흉내: 초점 링이 시스템 글자색(CanvasText) 2px로 남는다
+      name: 'forced-colors-focus-ring',
+      viewport: '1304x800',
+      steps: [
+        { media: { 'forced-colors': 'active' } },
+        { goto: '/#dashboard' },
+        { key: 'Tab' },
+        { key: 'Tab' },
+        { key: 'Tab' },
+        { assert: FOCUS_RING_VISIBLE, message: '고대비에서도 초점 링이 보인다' },
+        {
+          assert: `(() => {
+            const probe = document.createElement('span')
+            probe.style.color = 'CanvasText'
+            document.body.appendChild(probe)
+            const expected = getComputedStyle(probe).color
+            probe.remove()
+            return getComputedStyle(document.activeElement).outlineColor === expected
+          })()`,
+          message: '초점 링의 색이 시스템 글자색(CanvasText)이다'
+        },
+        { shot: 'ring' }
+      ]
+    },
+    {
+      // 움직임 줄이기 흉내: 전환과 애니메이션이 모두 꺼진다
+      name: 'reduced-motion-off',
+      viewport: '1304x800',
+      steps: [
+        { media: { 'prefers-reduced-motion': 'reduce' } },
+        { goto: '/#dashboard' },
+        { hover: '.btn' },
+        {
+          assert: `(() => {
+            const buttons = [...document.querySelectorAll('.btn, .nav-item, .chip, .segmented button')]
+            const durations = buttons.flatMap((el) => getComputedStyle(el).transitionDuration.split(',').map((text) => text.trim()))
+            return buttons.length > 0 && durations.every((text) => text === '0s')
+          })()`,
+          message: '단추·메뉴·칩의 전환 시간이 모두 0초다'
+        },
+        { assert: 'document.getAnimations().length === 0', message: '돌고 있는 애니메이션이 없다' },
+        {
+          // 앱에는 애니메이션이 없으므로 하나를 일부러 만들어 꺼지는지 본다(앞으로 생길 것에 대한 보험)
+          assert: `(() => {
+            const el = document.createElement('div')
+            el.style.animation = 'fmb-probe 1s infinite'
+            document.body.appendChild(el)
+            const name = getComputedStyle(el).animationName
+            el.remove()
+            return name === 'none'
+          })()`,
+          message: '애니메이션을 단 요소도 움직임 줄이기에서는 애니메이션이 꺼진다'
+        }
+      ]
+    },
+    {
+      // 마우스를 올린 ghost 단추의 경계가 --line-hover(--hover 위에서 3:1 이상)로 바뀐다
+      name: 'ghost-hover-border',
+      viewport: '1304x800',
+      steps: [
+        { goto: '/#dashboard' },
+        { hover: '.btn.ghost' },
+        {
+          assert: `(() => {
+            const probe = document.createElement('span')
+            probe.style.color = 'var(--line-hover)'
+            document.body.appendChild(probe)
+            const expected = getComputedStyle(probe).color
+            probe.remove()
+            const hovered = [...document.querySelectorAll('.btn.ghost')].find((el) => el.matches(':hover'))
+            return !!hovered && getComputedStyle(hovered).borderTopColor === expected
+          })()`,
+          message: '올린 ghost 단추의 테두리가 --line-hover다'
+        }
+      ]
+    },
+    {
       name: 'targets-row-opens-panel',
       viewport: '1304x800',
       steps: [

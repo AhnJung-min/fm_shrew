@@ -18,7 +18,7 @@
 }
 .btn:hover:not(:disabled) {
   background: var(--hover);
-  border-color: var(--text-3);
+  border-color: var(--line-hover);
 }
 .btn:disabled {
   color: var(--text-3);
@@ -48,7 +48,7 @@
 }
 .btn.ghost:hover:not(:disabled) {
   background: var(--hover);
-  border-color: var(--line-strong);
+  border-color: var(--line-hover);
   color: var(--text);
 }
 .btn.ghost:disabled {

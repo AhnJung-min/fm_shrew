@@ -60,6 +60,7 @@
   font-size: 15px;
 }
 .slot-title .faint {
+  color: var(--text-2);
   font-size: var(--fs-micro);
 }
 .slot-chip {
@@ -171,7 +172,7 @@
 .reco-word {
   flex: none;
   width: 3.7em;
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: var(--fs-micro);
   text-align: left;
 }

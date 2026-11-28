@@ -177,7 +177,7 @@
   white-space: nowrap;
 }
 .reco-weights tr.off {
-  color: var(--text-3);
+  color: var(--text-2);
 }
 
 @media (max-width: 860px) {

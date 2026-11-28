@@ -50,7 +50,7 @@
 }
 .pl-scale {
   grid-column: 1 / -1;
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: 12.5px;
 }
 .pl-room {
@@ -76,7 +76,7 @@
   gap: 1px;
   margin: 0;
   border-radius: var(--radius-m);
-  background: var(--line);
+  background: var(--line-inner);
   overflow: hidden;
 }
 .pl-info > div {
@@ -87,7 +87,7 @@
   min-width: 0;
 }
 .pl-info dt {
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: 12.5px;
 }
 .pl-info dd {
@@ -150,7 +150,7 @@
   flex-wrap: wrap;
   gap: 6px 16px;
   margin-top: 10px;
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: 12.5px;
 }
 .pl-legend .attr-chip {
@@ -193,6 +193,7 @@
   font-size: 14px;
 }
 .pl-hidden li .faint {
+  color: var(--text-2);
   font-size: 12.5px;
 }
 .pl-hidden-val {
