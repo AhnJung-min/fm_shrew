@@ -21,8 +21,9 @@ import { FM26_CATALOG } from '../src/shared/catalogFm26'
 import { FORMATIONS } from '../src/shared/formations'
 import { LEGACY_CATALOG } from '../src/shared/roleCatalog'
 import { DEFAULT_ROLE } from '../src/shared/roles'
-import { defaultSharePct } from '../src/shared/slotProfile'
-import { blockingProblems, cellPosition, PRESET_IDS, presetTactic, validateTactic } from '../src/shared/tacticModel'
+import { posPenaltySigma } from '../src/shared/positions'
+import { defaultSharePct, mixedPenaltySigma } from '../src/shared/slotProfile'
+import { blockingProblems, cellPosition, PRESET_IDS, presetTactic, profileOf, validateTactic } from '../src/shared/tacticModel'
 import { diffJson, formatDiff, type Json } from './helpers/baselineDiff'
 import { captureWorld, FM26_SETUP, fm26Snapshot, LEGACY_SETUP, legacySnapshot, openBaselineWorld, type Capture, type SlotCapture } from './helpers/baselineWorld'
 import {
@@ -137,6 +138,18 @@ describe('사다리의 단계 정의(tests/helpers/ladder.ts)', () => {
       expect(tactic.sharePct).toBeNull()
     }
     expect(defaultSharePct()).toBe(60)
+  })
+
+  it('프리셋은 모든 자리에서 두 국면의 포지션이 같아 숙련 감점을 섞지 않는다(R4에서 섞기를 꺼도 R4와 같다)', () => {
+    for (const id of PRESET_IDS) {
+      const tactic = rung('R4').setup.tacticOf!(id)
+      tactic.slots.forEach((_, index) => {
+        const profile = profileOf(tactic, index)
+        expect(profile.oop.position, `${id} ${index}`).toBe(profile.ip.position)
+      })
+    }
+    // 두 포지션이 같으면 두 숙련도 같아서 섞은 감점이 공 소유 시 숙련의 감점 그대로다
+    expect(mixedPenaltySigma(16, 16, 60)).toBe(posPenaltySigma(16))
   })
 })
 
