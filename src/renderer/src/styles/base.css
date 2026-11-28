@@ -70,6 +70,34 @@ textarea:focus-visible {
   background: transparent;
 }
 
+/* ---------- 숫자와 능력치 이름(디자인 적용 1차, C-03·C-04) ----------
+   숫자가 든 칸은 TSX에서 이 클래스를 받는다. 흩어져 있는 폭 같은 숫자 선언은 그 칸이 클래스를 받을 때 지운다. */
+
+/* 견주는 숫자: 폭이 같은 숫자(자릿수가 줄을 맞춘다)(옛 controls.css에서 옮겼다) */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+/* 금액과 단위(46.1억 원, 주급 960만 원): 글자는 그대로 두고 '억 원'이 다음 줄로 떨어지지 않게 한다 */
+.money {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* 점수 칸의 숫자: 가장 굵은 글자는 숫자에 모은다 */
+.score-num {
+  font-weight: var(--fw-heavy);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--lh-num);
+}
+/* 능력치 이름: 그 역할의 핵심은 굵게, 도움은 보통 굵기로 나눈다(색이 아니라 굵기로) */
+.attr-core {
+  color: var(--text);
+  font-weight: var(--fw-strong);
+}
+.attr-support {
+  color: var(--text);
+  font-weight: var(--fw-regular);
+}
+
 /* 움직임 줄이기(운영 체제 설정): 앱의 모든 전환과 애니메이션을 끈다. !important는 이 블록 안에서만 쓴다(tests/designRules.test.ts) */
 @media (prefers-reduced-motion: reduce) {
   *,
