@@ -279,6 +279,14 @@ export function ladderSteps(captures: Record<RungId, Capture>): StepReport[] {
   return steps
 }
 
+/** 이웃한 단계가 아니라 처음(R0)과 끝(R4)을 바로 견준 보고의 원인 글 */
+export const OVERALL_CAUSE = '전체: 옛 14역할(지금)에서 FM26 프리셋 그대로까지 한꺼번에(위 네 원인을 모두 합친 차이)'
+
+/** 처음(R0)과 끝(R4)을 바로 견준다: 전환 한 번에 사용자가 보게 되는 차이 */
+export function ladderOverall(captures: Record<RungId, Capture>): StepReport {
+  return { from: 'R0', to: 'R4', cause: OVERALL_CAUSE, ...compareCaptures(captures.R0, captures.R4) }
+}
+
 // ---------- 글과 JSON ----------
 
 const fixed = (value: number | null, digits: number): string => (value === null ? '-' : value.toFixed(digits))
@@ -300,7 +308,7 @@ export function formatSteps(steps: readonly StepReport[], rungs: readonly Rung[]
 }
 
 /** FMB_LADDER_OUT에 쓰는 JSON. 선수는 번호로만 담는다 */
-export function ladderJson(team: number, rungs: readonly Rung[], steps: readonly StepReport[]): Json {
+export function ladderJson(team: number, rungs: readonly Rung[], steps: readonly StepReport[], overall: StepReport | null = null): Json {
   const slotJson = (each: SlotStep): Json => ({
     slots: each.slots,
     starters: each.starters,
@@ -310,20 +318,22 @@ export function ladderJson(team: number, rungs: readonly Rung[], steps: readonly
     fitMax: round3(each.fitMax),
     fitShift: round3(each.fitShift)
   })
+  const stepJson = (step: StepReport): Json => ({
+    from: step.from,
+    to: step.to,
+    cause: step.cause,
+    groupsSame: step.groupsSame,
+    total: slotJson(step.total),
+    formations: Object.fromEntries(Object.entries(step.formations).map(([id, each]) => [id, slotJson(each)])),
+    tabs: Object.fromEntries(TABS.map((tab) => [tab, { compared: step.tabs[tab].compared, mean: round3(step.tabs[tab].mean), min: round3(step.tabs[tab].min) }])),
+    board: step.board,
+    boardChanged: step.boardChanged,
+    changes: step.changes.map((change) => ({ ...change }))
+  })
   return {
     team,
     rungs: Object.fromEntries(rungs.map((rung) => [rung.id, rung.label])),
-    steps: steps.map((step) => ({
-      from: step.from,
-      to: step.to,
-      cause: step.cause,
-      groupsSame: step.groupsSame,
-      total: slotJson(step.total),
-      formations: Object.fromEntries(Object.entries(step.formations).map(([id, each]) => [id, slotJson(each)])),
-      tabs: Object.fromEntries(TABS.map((tab) => [tab, { compared: step.tabs[tab].compared, mean: round3(step.tabs[tab].mean), min: round3(step.tabs[tab].min) }])),
-      board: step.board,
-      boardChanged: step.boardChanged,
-      changes: step.changes.map((change) => ({ ...change }))
-    }))
+    steps: steps.map(stepJson),
+    overall: overall ? stepJson(overall) : null
   }
 }

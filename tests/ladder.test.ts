@@ -30,6 +30,7 @@ import {
   defaultIpTactic,
   formatSteps,
   ladderJson,
+  ladderOverall,
   ladderRungs,
   ladderSteps,
   mappedTactic,
@@ -216,10 +217,15 @@ describe('이웃한 두 단계의 견주기와 결과 글·JSON', () => {
     const steps = ladderSteps(captures)
     expect(steps.map((step) => `${step.from}>${step.to}`)).toEqual(['R0>R1', 'R1>R2', 'R2>R3', 'R3>R4'])
     expect(steps[0].cause).toBe(STEP_CAUSE.R1)
-    const text = formatSteps(steps, ladderRungs()).join('\n')
+    // 처음과 끝을 바로 견준 보고는 이웃한 단계와 따로 있다
+    const overall = ladderOverall(captures)
+    expect([overall.from, overall.to]).toEqual(['R0', 'R4'])
+    expect(overall.total).toEqual(compareCaptures(captures.R0, captures.R4).total)
+    const text = formatSteps([...steps, overall], ladderRungs()).join('\n')
     expect(text).toContain('R0 -> R1')
+    expect(text).toContain('R0 -> R4')
     expect(text).toContain('주전이 바뀐 자리 1/2')
-    const json = JSON.stringify(ladderJson(533, ladderRungs(), steps))
+    const json = JSON.stringify(ladderJson(533, ladderRungs(), steps, overall))
     expect(json).not.toMatch(/"name"|이름/)
     expect(JSON.parse(json).steps[0].changes).toEqual([{ formation: '4-4-2', slot: 1, from: 9000002, to: 9000003 }])
     expect(JSON.parse(json).steps[0].total.fitMean).toBe(1.5)
@@ -256,13 +262,14 @@ describe.skipIf(!SAVE || !Number.isInteger(TEAM) || TEAM <= 0)('고정 세이브
       }
 
       const steps = ladderSteps(captures)
-      console.log(`\n[사다리] 이웃한 단계의 차이(포메이션 5개 × 자리 11개 = 55자리)\n${formatSteps(steps, rungs).join('\n')}\n`)
+      const overall = ladderOverall(captures)
+      console.log(`\n[사다리] 이웃한 단계의 차이와 처음과 끝의 차이(포메이션 5개 × 자리 11개 = 55자리)\n${formatSteps([...steps, overall], rungs).join('\n')}\n`)
       for (const step of steps) expect(step.groupsSame, `${step.from} -> ${step.to}: 프리셋의 자리 묶음이 달라졌습니다`).toBe(true)
       for (const step of steps) expect(step.total.slots, `${step.from} -> ${step.to}`).toBe(55)
 
       if (OUT) {
         mkdirSync(dirname(OUT), { recursive: true })
-        writeFileSync(OUT, `${JSON.stringify(ladderJson(TEAM, rungs, steps), null, 2)}\n`)
+        writeFileSync(OUT, `${JSON.stringify(ladderJson(TEAM, rungs, steps, overall), null, 2)}\n`)
         console.log(`[사다리] 결과를 썼습니다: ${OUT}`)
       }
     },
