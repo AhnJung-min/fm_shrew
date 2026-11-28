@@ -98,7 +98,9 @@ export function Sidebar(props: { route: Route; onNavigate: (route: Route) => voi
               className="nav-item"
               disabled={entry.id === null}
               aria-current={entry.id === route ? 'page' : undefined}
-              title={entry.later ? `${entry.label}: ${entry.later}에서 추가됩니다` : entry.label}
+              aria-label={entry.label}
+              data-tip={entry.later ? `${entry.label}: ${entry.later}에서 추가됩니다` : `${entry.label}: ${entry.hint}`}
+              data-tip-side="right"
               onClick={() => entry.id && onNavigate(entry.id)}
             >
               <Icon size={19} />
@@ -119,7 +121,9 @@ export function Sidebar(props: { route: Route; onNavigate: (route: Route) => voi
         <button
           className="nav-item"
           aria-current={route === 'settings' ? 'page' : undefined}
-          title="설정"
+          aria-label="설정"
+          data-tip="설정: AI 키, 역할 가중치"
+          data-tip-side="right"
           onClick={() => onNavigate('settings')}
         >
           <SettingsIcon size={19} />

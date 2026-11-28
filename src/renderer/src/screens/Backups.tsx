@@ -1,9 +1,12 @@
 import { CircleAlert, FolderOpen, History, RotateCcw, Trash2 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BackupEntry, BackupList, Settings } from '@shared/types'
 import { api } from '@/api'
+import { confirmDialog } from '@/components/float/Dialog'
 import { MetaLine } from '@/components/MetaLine'
+import { PageHead } from '@/components/shell/PageHead'
 import { formatBytes, formatTime } from '@/lib/format'
+import { sceneParam } from '@/lib/preview'
 
 const KEEP_CHOICES = [3, 5, 10, 20, 30]
 
@@ -30,11 +33,11 @@ export function Backups(props: { settings: Settings; onChange: (patch: Partial<S
   }
 
   const restore = async (entry: BackupEntry): Promise<void> => {
-    const ok = window.confirm(
-      `“${entry.saveName}”을 ${formatTime(entry.savedAt)}에 저장된 상태로 되돌릴까요?\n\n` +
-        '지금 세이브 폴더에 있는 파일은 먼저 사본으로 남긴 뒤에 바꿉니다.\n' +
-        '게임이 켜져 있으면 게임에서 이 세이브를 다시 불러와야 반영됩니다.'
-    )
+    const ok = await confirmDialog({
+      title: `“${entry.saveName}”을 ${formatTime(entry.savedAt)}에 저장된 상태로 되돌릴까요?`,
+      body: '지금 세이브 폴더에 있는 파일은 먼저 사본으로 남긴 뒤에 바꿉니다.\n게임이 켜져 있으면 게임에서 이 세이브를 다시 불러와야 반영됩니다.',
+      confirm: '되돌리기'
+    })
     if (!ok) return
     setBusy(entry.id)
     const result = await api.backupRestore(entry.id)
@@ -48,7 +51,13 @@ export function Backups(props: { settings: Settings; onChange: (patch: Partial<S
   }
 
   const remove = async (entry: BackupEntry): Promise<void> => {
-    if (!window.confirm(`${formatTime(entry.savedAt)}에 저장된 “${entry.saveName}” 사본을 지울까요? 되돌릴 수 없습니다.`)) return
+    const ok = await confirmDialog({
+      title: `${formatTime(entry.savedAt)}에 저장된 “${entry.saveName}” 사본을 지울까요?`,
+      body: '되돌릴 수 없습니다.',
+      confirm: '사본 지우기',
+      danger: true
+    })
+    if (!ok) return
     setBusy(entry.id)
     await api.backupDelete(entry.id)
     setBusy(null)
@@ -57,9 +66,17 @@ export function Backups(props: { settings: Settings; onChange: (patch: Partial<S
 
   const entries = list?.entries ?? []
 
+  // 미리보기 장면 ?scene=confirm: 사본이 보이면 첫 사본의 '지우기' 확인창을 연다(사진용. 답하지 않으면 아무것도 지워지지 않는다)
+  const sceneOpened = useRef(false)
+  useEffect(() => {
+    if (sceneParam('scene') !== 'confirm' || sceneOpened.current || entries.length === 0) return
+    sceneOpened.current = true
+    void remove(entries[0])
+  }, [entries.length])
+
   return (
     <>
-      <header className="page-head">
+      <PageHead>
         <h1>백업</h1>
         <span className="page-sub">게임이 저장할 때마다 세이브 사본을 남깁니다.</span>
         <div className="spacer" />
@@ -67,7 +84,7 @@ export function Backups(props: { settings: Settings; onChange: (patch: Partial<S
           <History size={16} />
           지금 사본 남기기
         </button>
-      </header>
+      </PageHead>
 
       <div className="page-body backups-body">
         <section className="panel">

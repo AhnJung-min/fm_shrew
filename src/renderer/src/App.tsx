@@ -3,9 +3,15 @@ import { extrasOf } from '@shared/connect'
 import { NO_DATA, NO_GAME, type LinkStatus } from '@shared/game'
 import type { AppStatus, Settings as SettingsData } from '@shared/types'
 import { api } from './api'
+import { PlayerPanelHost } from './components/drawer/PlayerPanelHost'
+import { SearchDialog } from './components/search/SearchDialog'
 import { SaveProblem } from './components/SaveProblem'
 import { Sidebar, type Route } from './components/Sidebar'
+import { onAction } from './lib/actions'
 import { editorStore } from './lib/editorStore'
+import { nextScale, useGlobalKeys } from './lib/keymap'
+import { isPreview } from './lib/preview'
+import { settingsBus, useSettings } from './lib/settingsBus'
 import { Backups } from './screens/Backups'
 import { Compare, MAX_COMPARE } from './screens/Compare'
 import { Dashboard } from './screens/Dashboard'
@@ -50,7 +56,8 @@ export function App() {
     setRoute(next)
   }, [])
   const [status, setStatus] = useState<AppStatus | null>(null)
-  const [settings, setSettings] = useState<SettingsData | null>(null)
+  /** 설정은 화면 전체가 하나로 본다(settingsBus). 본체가 바꾼 설정(알림 영역 메뉴의 '항상 위에 두기')도 여기로 들어온다 */
+  const settings = useSettings()
   const [link, setLink] = useState<LinkStatus>({ game: NO_GAME, data: NO_DATA, busy: false })
   /** 선수 비교에 담은 선수들(고유 번호) */
   const [compare, setCompare] = useState<number[]>([])
@@ -60,16 +67,31 @@ export function App() {
   const [targetSlot, setTargetSlot] = useState<{ formation: string; index: number; at: number } | null>(null)
 
   useEffect(() => {
-    void api.getSettings().then(setSettings)
+    const stopSettings = settingsBus.start()
     void api.getStatus().then(setStatus)
     void api.linkStatus().then(setLink)
-    return api.onLinkChanged(setLink)
+    const stopLink = api.onLinkChanged(setLink)
+    return () => {
+      stopSettings()
+      stopLink()
+    }
+  }, [])
+
+  // 글쇠(Ctrl+K, Ctrl+=, Alt+←…)와 마우스 옆 단추를 듣고 동작 이름으로 알린다
+  useGlobalKeys()
+  // 글자 크기: Ctrl+=, Ctrl+-, Ctrl+0이 세 단계 안에서 바꾼다. 본체가 창 배율을 걸고, 알림으로 설정이 되돌아온다
+  useEffect(() => {
+    const step = (kind: 'in' | 'out' | 'reset') => () => void settingsBus.update({ uiScale: nextScale(settingsBus.get()?.uiScale, kind) })
+    const stops = [onAction('zoom.in', step('in')), onAction('zoom.out', step('out')), onAction('zoom.reset', step('reset'))]
+    return () => stops.forEach((stop) => stop())
   }, [])
 
   useEffect(() => {
     if (!settings) return
     document.documentElement.dataset.density = settings.density
     document.documentElement.dataset.theme = settings.theme
+    // 미리보기에는 본체가 없어 창 배율(setZoomFactor)을 쓸 수 없다. 화면 전체의 CSS zoom으로 비슷하게만 보인다(앱에서는 쓰지 않는다)
+    if (isPreview()) document.documentElement.style.zoom = String(settings.uiScale ?? 1)
   }, [settings])
 
   useEffect(() => {
@@ -104,7 +126,7 @@ export function App() {
   }
 
   const changeSettings = useCallback(async (patch: Partial<SettingsData>): Promise<void> => {
-    setSettings(await api.setSettings(patch))
+    await settingsBus.update(patch)
     setStatus(await api.getStatus())
   }, [])
 
@@ -171,6 +193,9 @@ export function App() {
         {route === 'backups' && <Backups settings={settings} onChange={changeSettings} />}
         {route === 'settings' && <Settings status={status} settings={settings} onChange={changeSettings} />}
       </main>
+      {/* 붙는 자리가 없는 화면에서 오른쪽에 얹는 선수 정보 창, 그리고 Ctrl+K·사이드바 찾기 칸으로 열리는 선수 찾기 창(둘 다 틀이고 몸은 뒤 단위가 채운다) */}
+      <PlayerPanelHost route={route} dataKey={dataKey} />
+      <SearchDialog route={route} />
     </div>
   )
 }

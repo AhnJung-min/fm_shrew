@@ -27,6 +27,7 @@ import {
 import { api } from '@/api'
 import { AttributeColumns } from '@/components/AttributeColumns'
 import { EditNumber } from '@/components/EditNumber'
+import { confirmDialog } from '@/components/float/Dialog'
 import { ClubLogo } from '@/components/ClubLogo'
 import { MetaLine } from '@/components/MetaLine'
 import { PlayerFace } from '@/components/PlayerFace'
@@ -440,8 +441,14 @@ export function Editor(props: {
     if (player) editorStore.revert(player.uid)
   }
 
-  const discardAll = (): void => {
-    if (window.confirm(`고친 선수 ${pending.size}명의 값을 모두 버릴까요? 게임에는 아무것도 넣지 않습니다.`)) {
+  const discardAll = async (): Promise<void> => {
+    const ok = await confirmDialog({
+      title: `고친 선수 ${pending.size}명의 값을 모두 버릴까요?`,
+      body: '게임에는 아무것도 넣지 않습니다.',
+      confirm: '모두 버리기',
+      danger: true
+    })
+    if (ok) {
       editorStore.discardAll()
       setNotice(null)
     }
@@ -453,12 +460,14 @@ export function Editor(props: {
   const apply = async (): Promise<void> => {
     const edits = editsOf(editorStore.get())
     const names = [...pending.values()].map((each) => each.player.name).join(', ')
-    const ok = window.confirm(
-      `${names}의 값을 지금 켜져 있는 게임에 바로 넣을까요?\n\n` +
+    const ok = await confirmDialog({
+      title: `${names}의 값을 지금 켜져 있는 게임에 바로 넣을까요?`,
+      body:
         '세이브 파일은 건드리지 않습니다. 게임에서 저장해야 남고, 저장하지 않고 끄면 사라집니다.\n' +
         '처음이라면 게임에서 그 선수 화면을 다시 열어 값이 맞는지 확인해 주세요.' +
-        (cannotTellOnline ? '\n\n네트워크 게임에서는 쓰지 마세요.' : '')
-    )
+        (cannotTellOnline ? '\n네트워크 게임에서는 쓰지 마세요.' : ''),
+      confirm: '게임에 반영'
+    })
     if (!ok) return
     setBusy(true)
     setNotice(null)
@@ -488,7 +497,7 @@ export function Editor(props: {
         <div className="spacer" />
         {pending.size > 0 && <span className="page-sub num">고친 선수 {pending.size}명</span>}
         {pending.size > 0 && (
-          <button className="btn ghost" disabled={busy} onClick={discardAll}>
+          <button className="btn ghost" disabled={busy} onClick={() => void discardAll()}>
             <Trash2 size={15} />
             모두 버리기
           </button>
