@@ -22,7 +22,7 @@ export function appMenuTemplate(dev: boolean): MenuItemConstructorOptions[] | nu
 /**
  * 메뉴를 없앴더니 입력 칸의 복사·붙여넣기가 안 될 때 물러서는 틀: 역할만 든 편집 메뉴 하나.
  * 지금은 쓰지 않는다(Windows는 입력 칸의 편집 글쇠를 Chromium이 스스로 처리한다). 안 되는 것이 확인되면
- * `Menu.setApplicationMenu(Menu.buildFromTemplate(editMenuFallback()))`로 켠다(창은 autoHideMenuBar라 막대는 보이지 않는다).
+ * `Menu.setApplicationMenu(Menu.buildFromTemplate(editMenuFallback()))`로 켠다(창이 autoHideMenuBar면 막대는 숨어 있다가 Alt를 누르면 나온다).
  */
 export function editMenuFallback(): MenuItemConstructorOptions[] {
   return [
