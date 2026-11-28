@@ -8,7 +8,8 @@
  *   FMB_BASELINE_EXACT       옛 14역할 정밀 기준 결과 JSON의 경로(2단계). 있으면 반올림하지 않은 값으로 따로 대조한다(두 번째 시험)
  *   FMB_BASELINE_FM26        FM26 기준 결과 JSON의 경로(2단계 전환). 있으면 FM26 프리셋 5개의 결과를 대조한다(세 번째 시험)
  *   FMB_BASELINE_FM26_EXACT  FM26 정밀 기준 결과 JSON의 경로. 있으면 반올림하지 않은 값으로 따로 대조한다(네 번째 시험)
- *   FMB_UPDATE_BASELINE      1이면 대조하지 않고 기준 결과를 새로 쓴다(위 경로를 준 파일 모두. 리드만 쓰고, 개발자는 자기 사본에만 쓴다)
+ *   FMB_UPDATE_BASELINE      1이면 대조하지 않고 기준 결과를 새로 쓴다(위 경로를 준 파일 모두. 리드만 쓰고, 개발자는 자기 사본에만 쓴다.
+ *                            저장소 안에서 git이 무시하지 않는 경로면 시작하자마자 멈춘다: 선수 번호가 든 파일이 커밋에 섞이지 않게)
  *
  * 기준 결과는 선수 고유 번호로만 적는다(이름 없음). 역할 가중치는 언제나 기본값이고 사용자 설정은 읽지 않는다.
  * 시간은 항상 찍고, 예산(후보 찾기 일반 50ms·가장 넓은 100ms, 기준 분포 0.5초)을 넘을 때만 실패한다. 세이브 읽기 시간은 찍기만 한다.
@@ -31,6 +32,7 @@
  * 프로파일 많이 묻기(전술 추천의 바탕)의 시간은 찍기만 한다.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { FM26_CATALOG } from '../src/shared/catalogFm26'
@@ -48,14 +50,17 @@ import { BUDGET_MS, diffJson, formatDiff, r1, timeIt, type Json } from './helper
 import {
   CAPTURE_TABS as TABS,
   CAPTURE_TOP as TOP,
+  assertNotCommittable,
   captureWorld,
   fm26Snapshot,
   FM26_SETUP,
+  gitCheckIgnore,
   groupQuery,
   LEGACY_SETUP,
   legacySnapshot,
   openBaselineWorld,
-  type Capture
+  type Capture,
+  type IgnoreCheck
 } from './helpers/baselineWorld'
 import { alternativeRoleVariants, exact, exactAnalysis, exactCandidates, exactDashboard, exactNorms } from './helpers/exactSnapshot'
 
@@ -66,6 +71,8 @@ const BASELINE_EXACT = process.env.FMB_BASELINE_EXACT
 const BASELINE_FM26 = process.env.FMB_BASELINE_FM26
 const BASELINE_FM26_EXACT = process.env.FMB_BASELINE_FM26_EXACT
 const UPDATE = process.env.FMB_UPDATE_BASELINE === '1'
+// 쓰는 길이면 시작하자마자 경로를 본다(오래 돌린 뒤에야 멈추지 않게)
+if (UPDATE) for (const path of [BASELINE, BASELINE_EXACT, BASELINE_FM26, BASELINE_FM26_EXACT]) if (path) assertNotCommittable(path)
 
 describe('기준 결과 대조 도구', () => {
   it('차이를 늘어남·없어짐·바뀜으로 모으고 읽기 쉽게 적는다', () => {
@@ -280,6 +287,28 @@ describe('기준 결과의 두 모드(tests/helpers/baselineWorld.ts)', () => {
     // 가장 넓은 조건은 자격 없는 선수와 소속 모르는 구단 선수도 넣는다
     expect(groupQuery(group, '4-2-3-1', 'all', true)).toMatchObject({ onlyEligible: false, includeUnknownClub: true })
     expect(groupQuery(group, '4-2-3-1', 'all')).toMatchObject({ onlyEligible: true, includeUnknownClub: false })
+  })
+
+  it('결과 파일을 쓰기 전의 경로 검사: 저장소 안에서 git이 무시하지 않는 곳이면 멈추고, 밖이거나 git이 무시하는 곳이거나 git이 답하지 못하면 통과한다', () => {
+    const asked: string[] = []
+    const answer = (code: number | null): IgnoreCheck => (path) => {
+      asked.push(path)
+      return code
+    }
+    // 저장소 밖(임시 폴더)은 git에 묻지 않고 통과한다
+    expect(() => assertNotCommittable(join(tmpdir(), 'fmb-out', 'a.json'), answer(1))).not.toThrow()
+    expect(asked).toEqual([])
+    // 저장소 안: git이 무시하지 않으면(1) 멈춘다. 절대 경로와 상대 경로가 같은 곳을 가리킨다
+    expect(() => assertNotCommittable(join(process.cwd(), 'docs', 'a.json'), answer(1))).toThrow(/저장소 안에 쓰려/)
+    expect(() => assertNotCommittable('docs/a.json', answer(1))).toThrow(/저장소 안에 쓰려/)
+    expect(asked).toEqual(['docs/a.json', 'docs/a.json'])
+    // 무시하는 곳(0)이거나 git이 답하지 못하면(null, 128) 통과한다
+    for (const code of [0, null, 128]) expect(() => assertNotCommittable('review-notes/a.json', answer(code))).not.toThrow()
+  })
+
+  it.skipIf(gitCheckIgnore('node_modules/a.json', process.cwd()) !== 0)('진짜 git으로: 문서 폴더는 막고 git이 무시하는 node_modules 밑은 통과한다', () => {
+    expect(() => assertNotCommittable(join(process.cwd(), 'docs', 'fmb-out.json'))).toThrow(/저장소 안에 쓰려/)
+    expect(() => assertNotCommittable(join('node_modules', 'fmb-out.json'))).not.toThrow()
   })
 
   it('옛 14역할 기준 결과는 기본 카탈로그(DEFAULT_CATALOG)를 읽지 않는다: 세계 도우미와 이 시험이 카탈로그 고르는 곳을 불러오지 않는다', () => {

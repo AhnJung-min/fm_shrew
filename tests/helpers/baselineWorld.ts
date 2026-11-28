@@ -8,10 +8,12 @@
  *   이 파일은 catalogs.ts의 기본값을 읽지 않는다. 분석과 후보 찾기는 옛 꼴(포메이션과 자리별 역할)로 묻는다.
  * - FM26(FM26_SETUP): FM26 카탈로그와, 포메이션마다 프리셋 전술(칸 종류의 기본 역할, 공 소유 시 비중은 대장의 기본값). { tactic, index } 꼴로 묻는다.
  * 사다리(tests/helpers/ladder.ts)는 같은 틀로 단계마다 카탈로그와 전술을 바꿔 연다.
+ * 선수 번호가 든 결과 파일(기준 결과, 사다리)을 쓰기 전에는 assertNotCommittable로 경로를 본다(저장소 안에서 git이 무시하지 않는 곳이면 멈춘다).
  */
+import { spawnSync } from 'node:child_process'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { DashboardService } from '../../src/main/dashboardService'
 import { SeasonService } from '../../src/main/seasonService'
 import { WorldService } from '../../src/main/worldService'
@@ -271,4 +273,20 @@ export function legacySnapshot(team: number, capture: Capture): Record<string, J
 /** FM26의 1자리 기준 결과(FMB_BASELINE_FM26). 옛 모양에 카탈로그, 공 소유 시 비중, 자리마다 공 미소유 시 역할을 더했다 */
 export function fm26Snapshot(team: number, capture: Capture, sharePct: number): Record<string, Json> {
   return { team, catalog: 'fm26', share: sharePct, ...snapshotBody(capture, true) }
+}
+
+/** 저장소 안의 한 경로를 git에 묻는다(git check-ignore): 0이면 git이 무시하는 곳, 1이면 무시하지 않는 곳이다. git이 없거나 저장소가 아니면 null이나 다른 숫자가 나온다 */
+export type IgnoreCheck = (relativePath: string, cwd: string) => number | null
+
+export const gitCheckIgnore: IgnoreCheck = (relativePath, cwd) => spawnSync('git', ['check-ignore', '-q', '--', relativePath], { cwd, windowsHide: true }).status
+
+/**
+ * 선수 번호가 든 결과 파일(기준 결과, 사다리)을 쓰기 전에 부른다. 현재 폴더(저장소) 안에서 git이 무시하지 않는 곳이면 멈춘다: 공개 저장소의 커밋에 섞이지 않게.
+ * 저장소 밖이면 git에 묻지 않고 통과한다. 안이어도 git이 무시하는 곳(리드의 review-notes, node_modules, out 등)이면 통과하고, git이 답하지 못해도(없거나 저장소가 아님) 통과한다.
+ */
+export function assertNotCommittable(path: string, ask: IgnoreCheck = gitCheckIgnore, cwd: string = process.cwd()): void {
+  const inside = relative(cwd, resolve(cwd, path))
+  if (inside === '' || inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside)) return
+  if (ask(inside.split(sep).join('/'), cwd) !== 1) return
+  throw new Error(`결과 파일을 저장소 안에 쓰려 합니다(git이 무시하지 않는 곳): ${path}. 선수 번호가 든 파일이 커밋에 섞이지 않게 저장소 밖의 경로를 주세요.`)
 }

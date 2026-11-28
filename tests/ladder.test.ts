@@ -4,7 +4,7 @@
  * 위쪽 시험은 세이브 없이 늘 돈다(단계의 정의, 견주기 규칙, 결과 JSON의 모양). 아래 시험은 환경 변수가 있을 때만 돈다(저장소에는 세이브를 두지 않는다).
  *   FMB_TEST_SAVE        고정해 둔 세이브 사본의 경로
  *   FMB_TEST_TEAM        그 세이브에서 내 팀 번호
- *   FMB_LADDER_OUT       결과 JSON을 쓸 경로(저장소 밖). 선수는 번호로만 적는다. 없으면 쓰지 않는다
+ *   FMB_LADDER_OUT       결과 JSON을 쓸 경로(저장소 밖). 선수는 번호로만 적는다. 없으면 쓰지 않는다. 저장소 안에서 git이 무시하지 않는 경로면 시작하자마자 멈춘다
  *   FMB_BASELINE         옛 14역할 기준 결과 JSON의 경로. 있으면 R0이 이 파일과 같은지도 본다
  *   FMB_BASELINE_FM26    FM26 기준 결과 JSON의 경로. 있으면 R4가 이 파일과 같은지도 본다
  *
@@ -25,7 +25,7 @@ import { posPenaltySigma } from '../src/shared/positions'
 import { defaultSharePct, mixedPenaltySigma } from '../src/shared/slotProfile'
 import { blockingProblems, cellPosition, PRESET_IDS, presetTactic, profileOf, validateTactic } from '../src/shared/tacticModel'
 import { diffJson, formatDiff, type Json } from './helpers/baselineDiff'
-import { captureWorld, FM26_SETUP, fm26Snapshot, LEGACY_SETUP, legacySnapshot, openBaselineWorld, type Capture, type SlotCapture } from './helpers/baselineWorld'
+import { assertNotCommittable, captureWorld, FM26_SETUP, fm26Snapshot, LEGACY_SETUP, legacySnapshot, openBaselineWorld, type Capture, type SlotCapture } from './helpers/baselineWorld'
 import {
   compareCaptures,
   defaultIpTactic,
@@ -49,6 +49,8 @@ const TEAM = Number(process.env.FMB_TEST_TEAM)
 const OUT = process.env.FMB_LADDER_OUT
 const BASELINE = process.env.FMB_BASELINE
 const BASELINE_FM26 = process.env.FMB_BASELINE_FM26
+// 결과를 쓰는 경로는 시작하자마자 본다(오래 돌린 뒤에야 멈추지 않게)
+if (OUT) assertNotCommittable(OUT)
 
 describe('사다리의 단계 정의(tests/helpers/ladder.ts)', () => {
   const rungs = ladderRungs()
