@@ -136,54 +136,7 @@
 
 /* ---------- 표 칸 ---------- */
 
-.reco-cell {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  width: 100%;
-}
-.reco-num {
-  min-width: 28px;
-  text-align: right;
-  font-weight: var(--fw-heavy);
-}
-.reco-bar {
-  flex: none;
-  width: 40px;
-  height: 8px;
-  border-radius: 4px;
-  background: var(--raised);
-  overflow: hidden;
-}
-.reco-bar i {
-  display: block;
-  height: 100%;
-  border-radius: 4px;
-  background: var(--text-3);
-}
-/* 등급은 막대 색과 글자를 함께 쓴다. 최고 등급은 금색, 고려·보류는 경고처럼 보이지 않게 흐린 글자색 */
-.reco-bar.top i {
-  background: var(--gold);
-}
-.reco-bar.good i {
-  background: var(--good);
-}
-.reco-word {
-  flex: none;
-  width: 3.7em;
-  color: var(--text-2);
-  font-size: var(--fs-micro);
-  text-align: left;
-}
-.reco-word.top {
-  color: var(--gold);
-  font-weight: var(--fw-title);
-}
-.reco-word.good {
-  color: var(--good);
-  font-weight: var(--fw-strong);
-}
+/* 추천 점수 칸은 공용 점수 칸(ScoreCell, 굵은 숫자와 등급 태그)이다. 막대는 점수 풀이 안에서만 쓴다 */
 .club-cell {
   display: flex;
   align-items: center;

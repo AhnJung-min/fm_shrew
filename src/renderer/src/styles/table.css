@@ -15,6 +15,7 @@
   display: flex;
 }
 
+/* 표 틀: Tab이 멈추는 한 곳(tabindex=0). 초점 링은 틀이 아니라 지금 줄에 그린다(.current) */
 .table-scroll {
   flex: 1;
   min-width: 0;
@@ -58,6 +59,15 @@
   color: var(--text-3);
   font-size: 13px;
   font-weight: var(--fw-strong);
+  /* 묶음 이름(.band-label)이 가로로 밀어도 따라오려면 칸이 스크롤 칸이 아니어야 한다(overflow가 있으면 그 칸 안에서만 붙는다) */
+  overflow: visible;
+}
+/* 묶음 이름: 묶음이 고정 칸 밑으로 밀려 들어가도 고정 칸 바로 오른쪽에 붙어 따라온다(묶음 칸 안에서만) */
+.band-label {
+  position: sticky;
+  left: calc(var(--pin-width) + 10px);
+  display: inline-block;
+  white-space: nowrap;
 }
 .ptable .band th.group-start,
 .ptable .heads th.group-start,
@@ -96,12 +106,20 @@
   flex: none;
 }
 
+/* 고정 칸: 이름과 대표 점수 두 칸(좁은 표에서는 이름만). 진한 선은 마지막 고정 칸의 오른쪽에만 긋는다 */
 .ptable th.sticky-col,
 .ptable td.sticky-col {
   position: sticky;
   left: 0;
   z-index: var(--z-sticky-col);
   background: var(--bg);
+}
+.ptable th.pin-score,
+.ptable td.pin-score {
+  left: var(--pin-name);
+}
+.ptable th.sticky-end,
+.ptable td.sticky-end {
   border-right: 1px solid var(--line-strong);
 }
 .ptable thead th.sticky-col {
@@ -121,8 +139,8 @@
 .ptable tbody tr.row {
   cursor: pointer;
 }
-/* 줄무늬: 긴 줄을 따라 읽을 때 눈이 다른 줄로 넘어가지 않게 */
-.ptable tbody tr.row:nth-child(even) td {
+/* 줄무늬: 긴 줄을 따라 읽을 때 눈이 다른 줄로 넘어가지 않게(보이는 줄만 그려서 DOM 자리가 아니라 줄 순번의 홀수 줄에 단다) */
+.ptable tbody tr.row.zebra td {
   background-image: linear-gradient(var(--zebra), var(--zebra));
 }
 .ptable tbody tr.row:hover td {
@@ -133,10 +151,9 @@
 }
 .ptable tbody tr.row.selected td.sticky-col {
   background: color-mix(in srgb, var(--accent) 12%, var(--bg));
-  box-shadow: inset 3px 0 0 var(--accent);
 }
-.ptable tbody tr.row:focus-visible td {
-  background: var(--hover);
+.ptable tbody tr.row.selected td.name {
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 .ptable td.name {
   font-weight: var(--fw-strong);
@@ -149,6 +166,51 @@
   height: auto;
   padding: 0;
   border: 0;
+}
+
+/* 지금 줄(키보드): 고정 칸 위에서도 보이는 하늘색 링 2px. 칸마다 위아래 선을 긋고 첫 칸에 왼쪽, 끝 칸에 오른쪽 마개를 단다 */
+.ptable tbody tr.row.current td {
+  box-shadow: inset 0 2px 0 var(--focus), inset 0 -2px 0 var(--focus);
+}
+.ptable tbody tr.row.current td:first-child {
+  box-shadow: inset 2px 0 0 var(--focus), inset 0 2px 0 var(--focus), inset 0 -2px 0 var(--focus);
+}
+.ptable tbody tr.row.current td:last-child {
+  box-shadow: inset -2px 0 0 var(--focus), inset 0 2px 0 var(--focus), inset 0 -2px 0 var(--focus);
+}
+/* 고대비 테마(forced-colors)에서는 그림자가 사라지므로 시스템 글자색의 윤곽선을 칸마다 긋는다 */
+@media (forced-colors: active) {
+  .ptable tbody tr.row.current td {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+}
+
+/* 이름 칸: 넘치면 성(마지막 낱말)을 다 보이고 앞쪽(이름)을 줄인다. 성 하나가 칸보다 길면 그 끝을 줄인다 */
+.name-cell {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  white-space: nowrap;
+}
+.name-cell-head {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-right: 0.3em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.name-cell-tail {
+  flex: 0 0 auto;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 값을 받지 못한 칸('정보 없음', 좁은 칸은 '모름'): 값과 구별되게 보조 글자색 */
+.cell-empty {
+  color: var(--text-2);
+  font-weight: var(--fw-regular);
 }
 
 /* 능력치 칩: 게임과 같은 네 단계. 색과 함께 굵기와 윤곽이 올라가서, 색을 구분하기 어려워도 읽힌다. */
