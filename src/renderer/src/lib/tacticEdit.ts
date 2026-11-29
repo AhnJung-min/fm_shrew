@@ -41,9 +41,9 @@ import {
  * - 저장은 막는 문제가 하나도 없을 때만이다. 필드 10 + 골키퍼 1(A-02)은 validateTactic이 지키고(자리 11개, 국면마다 골키퍼 칸 하나, 골키퍼 자리는 두 국면 모두
  *   골키퍼 칸), 세이브마다 전술 3개(A-03)는 validateTacticSet이 지킨다. 막는 까닭은 번호·국면이 붙은 자료(TacticProblem)로 돌려주어 화면이 그 자리에 보인다.
  *   게임에서 확인 전인 칸의 알림(level 'note')은 막지 않고 notes에 따로 둔다.
- * - 저장할 전술은 finalTactic이 만든다: 이름 앞뒤 공백을 떼고, 고쳤으면 출처를 user로 하고, canonicalOrder로 자리를 다시 놓는다
- *   (고치지 않은 프리셋·옛 전술만 옛 FORMATIONS 순서 그대로 둔다. 그 순서가 배정의 동점 처리 순서라서). 고치는 동안에는 자리 번호가 바뀌지 않는다.
- *   저장소(tacticsSave)는 자리 순서를 정하지 않으므로 이 순서가 저장된 순서다.
+ * - 저장할 전술은 finalTactic이 만든다: 이름 앞뒤 공백을 떼고, 고쳤으면 출처를 user로 하고 canonicalOrder로 자리를 다시 놓는다.
+ *   고치지 않았으면 출처도 자리 순서도 그대로다(출처와 상관없이. 자리 순서가 배정의 동점 처리 순서라서 고치지 않고 저장해도 전술이 바뀌면 안 된다).
+ *   고치는 동안에는 자리 번호가 바뀌지 않는다. 저장소(tacticsSave)는 자리 순서를 정하지 않으므로 이 순서가 저장된 순서다.
  * - 묶음에 이미 3개가 있으면 새 전술(4번째)은 저장할 수 없다(저장된 전술을 고치는 것은 된다). 바꿀 전술을 지우려면 화면이 removeTactic(묶음, 번호)으로
  *   먼저 지운 묶음을 saveDraft에 준다.
  *
@@ -461,14 +461,15 @@ export function checkDraft(draft: TacticDraft, catalog: RoleCatalog, set?: Tacti
 }
 
 /**
- * 저장할 전술: 이름 앞뒤 공백을 떼고, 시작할 때와 다르게 고쳤으면 출처를 user로 바꾸고, 자리를 정한 순서(canonicalOrder)로 다시 놓는다.
- * 다만 고치지 않은 프리셋과 옛 전술(출처가 preset, legacy로 남은 것)은 옛 FORMATIONS 순서 그대로 둔다(그 순서가 곧 배정의 동점 처리 순서라서,
- * 고치지 않고 저장해도 전술이 바뀌지 않게). 초안과 객체를 나눠 쓰지 않는 복사본이다.
+ * 저장할 전술: 이름 앞뒤 공백을 뗀다. 시작할 때와 다르게 고쳤으면 출처를 user로 바꾸고 자리를 정한 순서(canonicalOrder)로 다시 놓는다.
+ * 고치지 않았으면 출처도 자리 순서도 그대로다. 출처가 무엇이든(프리셋, 옛 전술, 게임에서 가져온 것, 설정 이전이나 전술 추천이 옛 FORMATIONS 순서 그대로 만든 user 전술)
+ * 자리 순서가 곧 배정의 동점 처리 순서이고 {tacticId, index} 참조의 번호라서, 고치지 않고 저장해도 전술이 바뀌지 않게 한다.
+ * 초안과 객체를 나눠 쓰지 않는 복사본이다.
  */
 export function finalTactic(draft: TacticDraft): Tactic {
   const tactic: Tactic = { ...structuredClone(draft.tactic), name: draft.tactic.name.trim() }
-  if (isDirty(draft)) tactic.source = 'user'
-  return tactic.source === 'preset' || tactic.source === 'legacy' ? tactic : canonicalOrder(tactic)
+  if (!isDirty(draft)) return tactic
+  return canonicalOrder({ ...tactic, source: 'user' })
 }
 
 /**

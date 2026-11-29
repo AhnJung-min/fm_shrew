@@ -7,11 +7,13 @@ import { describe, expect, it } from 'vitest'
 import { createFm26Catalog, FM26_CATALOG, type Fm26Data } from '../src/shared/catalogFm26'
 import raw from '../src/shared/data/fm26-roles.json'
 import { TACTIC_NAME_MAX, TACTICS_PER_SAVE } from '../src/shared/limits'
+import { migrateSettings } from '../src/shared/migration'
 import { LEGACY_CATALOG, withCustomRoles, type CustomRole } from '../src/shared/roleCatalog'
 import {
   canonicalOrder,
   cellPosition,
   currentSet,
+  legacyTactic,
   presetTactic,
   PRESET_IDS,
   removeTactic,
@@ -871,6 +873,49 @@ describe('저장: 세이브마다 전술 3개(A-03)와 저장 전 자리 놓기'
     const imported = draftFromTactic(canonicalOrder({ ...original, id: 'game:1', preset: null, source: 'game' }))
     expect(finalTactic(imported)).toEqual(imported.tactic)
     expect(finalTactic(imported).source).toBe('game')
+  })
+
+  it('고치지 않았으면 출처가 무엇이든 그대로 저장한다: 출처가 user이고 옛 순서인 3-4-3(설정 이전, 전술 추천)도 순서와 묶음이 바뀌지 않는다', () => {
+    // 설정 이전: 자리 역할을 고친 적이 있는 옛 3-4-3은 출처가 user이고 자리 순서는 옛 FORMATIONS 그대로다
+    const migrated = migrateSettings(settingsOf({ formation: '3-4-3', slotRoles: { '3-4-3:7': 'bpd' } }), { fm26: catalog, legacy: LEGACY_CATALOG, now: new Date('2026-12-01T09:30:00.000Z') })
+    const set = migrated.settings.tacticsDefault!
+    const kept = set.tactics[0]
+    expect(kept).toMatchObject({ preset: '3-4-3', source: 'user' })
+    expect(kept.slots.slice(0, 3).map((slot) => text(slot.ip.cell))).toEqual(['AM/L', 'ST/C', 'AM/R'])
+    expect(kept.slots).not.toEqual(canonicalOrder(kept).slots)
+    const reopened = draftFromTactic(kept)
+    expect(isDirty(reopened)).toBe(false)
+    expect(finalTactic(reopened)).toEqual(kept)
+    const same = saveDraft(reopened, catalog, set)
+    expect(same).toMatchObject({ ok: true, mode: 'replace' })
+    expect(same.set).toEqual(set)
+    expect(same.tactic!.slots.slice(0, 3).map((slot) => text(slot.ip.cell))).toEqual(['AM/L', 'ST/C', 'AM/R'])
+    // 고쳤다가 되돌려 같아져도 마찬가지다
+    expect(saveDraft(accepted(setShare(accepted(setShare(reopened, 70)), null)), catalog, set).set).toEqual(set)
+    // 고치면 출처는 user이고 정한 순서로 놓는다
+    const edited = saveDraft(accepted(setShare(reopened, 70)), catalog, set)
+    expect(edited.tactic).toEqual({ ...canonicalOrder(kept), sharePct: 70, source: 'user' })
+    expect(edited.tactic!.slots.slice(0, 3).map((slot) => text(slot.ip.cell))).toEqual(['ST/C', 'AM/L', 'AM/R'])
+
+    // 전술 추천: tacticSearch가 내는 후보는 프리셋 모양에 출처만 user이고 자리 순서는 옛 그대로다. "이 전술로 편집"(복사)을 그대로 저장해도 같다
+    const recommended: Tactic = { ...structuredClone(presetTactic('3-4-3', catalog, 'search:3-4-3')), name: '3-4-3', source: 'user' }
+    const room = setOf(['a'])
+    const added = saveDraft(draftFromCopy(recommended, uniqueTacticId(room, 'e1'), '추천 3-4-3'), catalog, room)
+    expect(added).toMatchObject({ ok: true, mode: 'add' })
+    expect(added.tactic).toEqual({ ...recommended, id: 'user:e1', name: '추천 3-4-3' })
+    expect(added.tactic!.slots).toEqual(recommended.slots)
+
+    // 어느 출처든, 어느 프리셋이든: 고치지 않으면 그대로이고, 고치면 출처가 user이고 정한 순서다
+    for (const id of PRESET_IDS) {
+      for (const source of ['legacy', 'preset', 'game', 'user'] as const) {
+        const tactic: Tactic = { ...presetTactic(id, catalog, 'user:o'), source }
+        expect(finalTactic(draftFromTactic(tactic)), `${id} ${source}`).toEqual(tactic)
+        expect(finalTactic(accepted(setShare(draftFromTactic(tactic), 70))), `${id} ${source} 고침`).toEqual({ ...canonicalOrder(tactic), sharePct: 70, source: 'user' })
+      }
+    }
+    // 옛 전술(legacyTactic)도 고치지 않으면 그대로이다
+    const old = legacyTactic('3-4-3', {})
+    expect(finalTactic(draftFromTactic(old))).toEqual(old)
   })
 
   it('프리셋 → 고침 → 저장 → 다시 읽기가 같다(저장소처럼 JSON을 거쳐도, 다시 열어 고치지 않고 저장해도)', () => {
