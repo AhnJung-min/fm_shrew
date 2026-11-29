@@ -92,6 +92,35 @@ const keys = [
     ]
   },
   {
+    // 리드(물결 3 경계 점검 keys-2): 숫자 칸에 범위 밖 값을 치는 중에 마우스 옆 단추로 화면을 옮기면, 칸이 화면과 함께 지워져
+    // 끝맺음(끝값으로 맞춤)이 돌지 않고 치는 중이던 앞자리 값이 고친 값으로 남았다. 옆 단추가 화면을 바꾸기 전에 글 칸을 놓는지 본다
+    name: 'keys-side-button-settles',
+    viewport: '1304x800',
+    steps: [
+      { goto: '/#dashboard', fresh: true },
+      { wait: { until: "document.querySelector('.nav-item[data-route=\"editor\"]') !== null" } },
+      { click: '.nav-item[data-route="editor"]' },
+      { wait: { until: "document.querySelector('.editor-player') !== null" } },
+      { click: '.editor-player' },
+      { wait: { until: "document.querySelectorAll('.pl-cols .pl-input').length > 10" } },
+      { eval: "window.__e = { index: [...document.querySelectorAll('.pl-cols .pl-input')].findIndex((input) => Number(input.value) >= 1 && Number(input.value) <= 19) }" },
+      { eval: "document.querySelectorAll('.pl-cols .pl-input')[window.__e.index].focus(); document.activeElement.select()" },
+      { type: '25' },
+      { assert: "document.activeElement.value === '25'", message: '능력치 칸(1~20)에 25를 쳤고 초점은 아직 그 칸에 있다' },
+      { eval: "window.dispatchEvent(new MouseEvent('mouseup', { button: 3, bubbles: true, cancelable: true }))" },
+      { wait: { until: "document.querySelector('.editor-player') === null" } },
+      { eval: "window.dispatchEvent(new MouseEvent('mouseup', { button: 4, bubbles: true, cancelable: true }))" },
+      { wait: { until: "document.querySelector('.editor-player') !== null" } },
+      { click: '.editor-player' },
+      { wait: { until: "document.querySelectorAll('.pl-cols .pl-input').length > 10" } },
+      {
+        assert: "document.querySelectorAll('.pl-cols .pl-input')[window.__e.index].value === '20'",
+        message: '치는 중에 마우스 옆 단추로 화면을 옮겨도 칸을 놓을 때처럼 끝값 20으로 맞춘다(치는 중이던 2가 고친 값으로 남지 않는다)'
+      },
+      { shot: 'end' }
+    ]
+  },
+  {
     name: 'keys-editor-edits',
     viewport: '1304x800',
     steps: [

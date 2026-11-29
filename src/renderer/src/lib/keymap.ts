@@ -124,6 +124,11 @@ export function useGlobalKeys(): void {
     const onMouseUp = (event: MouseEvent): void => {
       const action = POINTER_MAP[event.button]
       if (!action || modalOpen()) return
+      // 옆 단추는 초점이 글 칸에 있어도 화면을 바꾼다. 칸이 화면과 함께 지워지면 그 뒤의 blur는 React가 이미 떼어 낸 뒤라
+      // 칸의 끝맺음(범위 밖 값을 끝값으로 맞춤)이 돌지 않아, 치는 중이던 앞자리 값('25'를 치다 남은 '2')이 고친 값으로 남는다.
+      // 그래서 화면을 바꾸기 전에 글 칸을 먼저 놓아 끝맺음이 지금 돌게 한다(시나리오 E keys-side-button-settles)
+      const active = document.activeElement
+      if (active instanceof HTMLElement && isTextTarget(active)) active.blur()
       if (runAction(action as PlainAction)) event.preventDefault()
     }
     window.addEventListener('keydown', onKeyDown)
