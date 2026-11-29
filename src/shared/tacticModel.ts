@@ -232,9 +232,9 @@ export function presetTactic(presetId: string, catalog: RoleCatalog, id?: string
 const cellRank = (cell: Cell | undefined): number => (cell ? LINE_ORDER.indexOf(cell.line) * LANE_ORDER.length + LANE_ORDER.indexOf(cell.lane) : -1)
 
 /**
- * 사용자 전술과 가져온 전술을 저장할 때 놓는 순서: 점유 시 칸의 줄 위(공격) → 아래(골키퍼), 줄 안은 왼쪽 → 오른쪽.
- * 같은 칸이면 비점유 시 칸, 그래도 같으면 원래 순서. 프리셋과 옛 전술은 옛 FORMATIONS 순서 그대로라서 이 함수를 거치지 않는다
- * (순서가 곧 배정의 동점 처리 순서이고, 기준 결과의 열쇠이기 때문이다).
+ * 편집기에서 고쳐 저장하는 전술(출처 user)과 게임에서 가져온 전술을 놓는 순서: 공 소유 시 칸의 줄 위(공격) → 아래(골키퍼), 줄 안은 왼쪽 → 오른쪽.
+ * 같은 칸이면 공 미소유 시 칸, 그래도 같으면 원래 순서. 고치지 않고 저장하는 전술은 출처와 상관없이 받은 순서 그대로라서 이 함수를 거치지 않는다
+ * (프리셋과 옛 전술은 옛 FORMATIONS 순서이고, 설정 이전과 전술 추천이 만든 출처 user 전술도 그 순서다. 순서가 곧 배정의 동점 처리 순서이고, 기준 결과의 열쇠이기 때문이다).
  */
 export function canonicalOrder(tactic: Tactic): Tactic {
   const order = tactic.slots.map((slot, at) => ({ slot, at }))
