@@ -11,13 +11,6 @@
   text-align: center;
   font-size: 15px;
   font-variant-numeric: tabular-nums;
-  -moz-appearance: textfield;
-  appearance: textfield;
-}
-.pl-input::-webkit-inner-spin-button,
-.pl-input::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
 }
 .pl-input.a1 {
   background: var(--a1-bg);

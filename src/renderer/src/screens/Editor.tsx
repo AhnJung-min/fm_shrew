@@ -1,6 +1,6 @@
 import { CircleAlert, RotateCcw, Search, Trash2, Zap } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { EDITOR_FIELD_LABEL, type EditorApplyReport, type EditorPlayerResult } from '@shared/connect'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { EditorApplyReport, EditorPlayerResult } from '@shared/connect'
 import { versionOlder, type LinkStatus } from '@shared/game'
 import { EDITOR_SAFE_PLUGIN } from '@shared/pluginGates'
 import {
@@ -13,6 +13,7 @@ import {
   hiddenAttributes,
   hiddenBand,
   isGoalkeeper,
+  shortRange,
   visibleAttributes
 } from '@shared/playerView'
 import { GOALKEEPER_AXES, OUTFIELD_AXES, profileOf } from '@shared/profile'
@@ -33,8 +34,14 @@ import { MetaLine } from '@/components/MetaLine'
 import { PlayerFace } from '@/components/PlayerFace'
 import { PositionMap } from '@/components/PositionMap'
 import { RadarChart } from '@/components/RadarChart'
-import { draftOf, editorStore, editsOf, useEditorState, type Draft } from '@/lib/editorStore'
+import { PageHead } from '@/components/shell/PageHead'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { Loading } from '@/components/ui/Loading'
+import { Tag } from '@/components/ui/Tag'
+import { draftOf, editorStore, editsOf, pendingCounts, playerResultLine, saveStatusLine, useEditorState, type Draft } from '@/lib/editorStore'
 import { attrBand } from '@/lib/format'
+import { sceneParam } from '@/lib/preview'
+import { TRUST } from '@/lib/trust'
 import '@/styles/player.css'
 
 const INDEX = new Map<string, number>(SAVE_ATTRIBUTE_ORDER.map((id, i) => [id, i]))
@@ -74,6 +81,7 @@ function PlayerCard(props: {
     update((d) => (d.attributes[index] = value === shownValue(player.attributes[index]) ? player.attributes[index] : value * 5))
   }
 
+  /** 성향 그림: 고친 값은 실선 면, 원래 값은 점선 윤곽(C-22). 고치지 않았으면 지금 값 하나만 실선으로 그린다 */
   const radar = useMemo(() => {
     const axes = goalkeeper ? GOALKEEPER_AXES : OUTFIELD_AXES
     const toRecord = (values: number[]): Record<string, AttributeValue> =>
@@ -83,12 +91,8 @@ function PlayerCard(props: {
     const differs = now.some((value, i) => value !== before[i])
     return {
       axes: axes.map((axis) => axis.label),
-      series: differs
-        ? [
-            { name: '고친 값', color: '--series-1', values: now },
-            { name: '원래 값', color: '--series-3', values: before }
-          ]
-        : [{ name: '지금 값', color: '--series-1', values: now }]
+      subject: { name: differs ? '고친 값' : '지금 값', values: now },
+      basis: differs ? { name: '원래 값', values: before } : undefined
     }
   }, [shown, originalShown, goalkeeper])
 
@@ -108,8 +112,8 @@ function PlayerCard(props: {
       )
     ],
     ['국적', info?.nation || unknown],
-    ['몸값', info?.value || unknown],
-    ['주급', info?.wage || unknown],
+    ['몸값', info?.value ? <span className="money">{shortRange(info.value)}</span> : unknown],
+    ['주급', info?.wage ? <span className="money">{info.wage}</span> : unknown],
     ['계약 만료', info?.contractEnd ? formatDate(info.contractEnd) : unknown],
     ['계약상 입지', info?.squadStatus || unknown],
     ['주발', `${foot.main} (${foot.mainNote})`],
@@ -143,8 +147,9 @@ function PlayerCard(props: {
       </header>
 
       {player.source === 'game' ? (
-        <p className="backup-notice" role="status">
-          켜져 있는 게임에서 읽은 지금 값입니다. 숫자 칸에서 위·아래 화살표 키를 누르면 1씩 바뀝니다.
+        <p className="note-idle" role="status">
+          <span className="dot on" aria-hidden="true" />
+          켜져 있는 게임에서 읽은 지금 값입니다.
         </p>
       ) : (
         <p className="note-idle" role="status">
@@ -313,15 +318,13 @@ function PlayerCard(props: {
         </section>
         <section className="ed-panel" aria-label="성향 그림">
           <h3 className="pl-h">성향</h3>
-          <RadarChart axes={radar.axes} series={radar.series} />
-          <p className="pl-note">각 축은 관련 능력치의 평균입니다. 능력치를 고치면 바로 따라 움직입니다.</p>
+          <RadarChart axes={radar.axes} subject={radar.subject} basis={radar.basis} />
+          <p className="pl-note">각 축은 관련 능력치의 평균입니다. 능력치를 고치면 실선이 바로 따라 움직이고, 점선은 원래 값입니다.</p>
         </section>
       </div>
     </article>
   )
 }
-
-const fieldNames = (fields: EditorPlayerResult['written']): string => fields.map((field) => EDITOR_FIELD_LABEL[field]).join(', ')
 
 /** "게임에 반영" 결과: 선수마다 들어간 항목과 들어가지 않은 항목. 못 들어간 선수의 고친 값은 그대로 남아 있다 */
 function ApplyReport(props: { report: EditorApplyReport; onClose: () => void }) {
@@ -337,17 +340,8 @@ function ApplyReport(props: { report: EditorApplyReport; onClose: () => void }) 
           <ul>
             {players.map((player) => (
               <li key={player.uid}>
-                <strong>{player.name}</strong>{' '}
-                {player.status === 'skipped' ? (
-                  '보내지 않음(게임의 값 그대로)'
-                ) : player.status === 'written' ? (
-                  '모두 반영함'
-                ) : (
-                  <>
-                    반영 {player.written.length > 0 ? fieldNames(player.written) : '없음'} · 미반영 {fieldNames(player.failed)}
-                    {player.note && <span className="faint"> {player.note}</span>}
-                  </>
-                )}
+                <strong>{player.name}</strong> {playerResultLine(player)}
+                {player.status !== 'written' && player.status !== 'skipped' && player.note && <span className="faint"> {player.note}</span>}
               </li>
             ))}
           </ul>
@@ -362,6 +356,12 @@ function ApplyReport(props: { report: EditorApplyReport; onClose: () => void }) 
     </div>
   )
 }
+
+/** 미리보기에서 고친 값을 미리 채워 두는 장면 열쇠(?scene=) */
+const SCENES = ['editor-edits', 'editor-applied', 'editor-failed']
+
+/** 고쳐 둔 값이 보이는 장면용: 값을 delta만큼 올리고, 끝값을 넘으면 그만큼 내린다 */
+const nudge = (value: number, delta: number, min: number, max: number): number => (value + delta <= max && value + delta >= min ? value + delta : value - delta)
 
 /**
  * 선수의 능력치·포지션 숙련도·현재/잠재 능력을 고쳐 켜져 있는 게임에 바로 반영한다.
@@ -384,7 +384,8 @@ export function Editor(props: {
   /** 고르는 선수의 나이·국적·몸값 같은 고치지 않는 정보(못 읽으면 없다) */
   const [info, setInfo] = useState<{ uid: number; profile: PlayerProfile | null } | null>(null)
   /** 선수 고유 번호 → 원래 값과 고치는 중인 값. 화면 밖의 저장소에 있어서 다른 화면에 갔다 와도 남는다 */
-  const { pending, report } = useEditorState()
+  const editorState = useEditorState()
+  const { pending, report, lastApply } = editorState
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null)
 
@@ -412,6 +413,56 @@ export function Editor(props: {
     void open(openUid)
     onOpened()
   }, [openUid, items, open, onOpened])
+
+  // 미리보기 장면 ?scene=editor-edits, ?scene=editor-applied, ?scene=editor-failed: 사진용으로 선수 셋의 값을 고쳐 두고
+  // (뒤의 둘은 게임에 반영까지 한 상태로: 모두 들어갔거나, 일부만 들어간 결과 줄까지) 시작한다.
+  // 필드 플레이어 셋을 골라 현재와 잠재 능력, 능력치, 포지션 숙련도를 모두 12칸 고친다. 앱에서는 sceneParam이 늘 null이다.
+  const sceneName = sceneParam('scene')
+  const sceneRan = useRef(false)
+  useEffect(() => {
+    if (sceneRan.current || !SCENES.includes(sceneName ?? '') || items === null || items.length === 0) return
+    sceneRan.current = true
+    void (async () => {
+      const picked = items.filter((item) => !item.position.startsWith('GK')).slice(0, 3)
+      const loaded = (await Promise.all(picked.map((item) => api.editorPlayer(item.uid)))).filter((each): each is EditorPlayer => each !== null)
+      const bump = (draft: Draft, ids: string[]): void => {
+        for (const id of ids) {
+          const at = INDEX.get(id)
+          if (at !== undefined) draft.attributes[at] = nudge(draft.attributes[at], 20, 5, 100)
+        }
+      }
+      loaded.forEach((each, order) => {
+        const draft = draftOf(each)
+        if (order === 0) {
+          draft.ca = nudge(draft.ca, 4, 1, draft.pa)
+          bump(draft, ['finishing', 'dribbling', 'passing'])
+        } else if (order === 1) {
+          draft.pa = nudge(draft.pa, 8, draft.ca, 200)
+          draft.positions[1] = nudge(draft.positions[1], 2, 1, 20)
+          draft.positions[2] = nudge(draft.positions[2], 2, 1, 20)
+        } else {
+          bump(draft, ['tackling', 'marking', 'heading', 'strength', 'pace'])
+        }
+        editorStore.setDraft(each, draft)
+      })
+      if (loaded[0]) setPlayer(loaded[0])
+      if (sceneName === 'editor-applied') {
+        editorStore.applied(await api.editorApplyReport(editsOf(editorStore.get())))
+      } else if (sceneName === 'editor-failed') {
+        // 일부만 들어간 결과: 첫째는 일부, 둘째는 모두, 셋째는 하나도 못 들어갔다(못 들어간 선수의 고친 값은 그대로 남는다)
+        const outcome: Array<Pick<EditorPlayerResult, 'status' | 'written' | 'failed' | 'note'>> = [
+          { status: 'partial', written: ['ca'], failed: ['attributes'] },
+          { status: 'written', written: ['pa', 'positions'], failed: [] },
+          { status: 'failed', written: [], failed: ['attributes'], note: '게임이 값을 돌려주지 않았습니다.' }
+        ]
+        editorStore.applied({
+          ok: false,
+          message: '일부만 반영했습니다.',
+          players: loaded.map((each, order) => ({ uid: each.uid, name: each.name, ...outcome[order] }))
+        })
+      }
+    })()
+  }, [items, sceneName])
 
   const openedUid = player?.uid ?? null
   useEffect(() => {
@@ -483,19 +534,17 @@ export function Editor(props: {
     draft && draft.ca > draft.pa ? '현재 능력이 잠재 능력보다 큽니다. 저장하려면 잠재 능력을 올리거나 현재 능력을 낮춰 주세요.' : null
   const anyProblem = [...pending.values()].some((each) => each.draft.ca > each.draft.pa)
 
+  // 반영한 뒤 단추 옆 한 줄: 이 세이브에서 반영한 일만 따라간다(다른 세이브를 적용하면 비워진다)
+  const savePath = link.data.save?.path ?? ''
+  const statusLine = saveStatusLine(lastApply && lastApply.savePath === savePath ? lastApply : null, link.data.save?.savedAt ?? null)
+  const counts = pendingCounts(editorState)
+  const searching = search.trim() !== ''
+
   return (
     <>
-      <header className="page-head">
+      <PageHead>
         <h1>에디터</h1>
-        <span className="page-sub">
-          {!saveName
-            ? ''
-            : link.game.loaded
-              ? '고친 값을 켜져 있는 게임에 바로 반영합니다.'
-              : 'FM을 켜고 세이브를 불러와야 값을 고칠 수 있습니다. 지금은 보기만 됩니다.'}
-        </span>
         <div className="spacer" />
-        {pending.size > 0 && <span className="page-sub num">고친 선수 {pending.size}명</span>}
         {pending.size > 0 && (
           <button className="btn ghost" disabled={busy} onClick={() => void discardAll()}>
             <Trash2 size={15} />
@@ -504,9 +553,26 @@ export function Editor(props: {
         )}
         <button className="btn primary" disabled={pending.size === 0 || busy || anyProblem} onClick={() => void apply()}>
           <Zap size={16} />
-          {busy ? '게임에 넣는 중…' : '게임에 반영'}
+          {busy ? (
+            '게임에 넣는 중…'
+          ) : (
+            <>
+              게임에 반영
+              {pending.size > 0 && (
+                <span className="num">
+                  {' '}
+                  {counts.players}명, {counts.cells}칸
+                </span>
+              )}
+            </>
+          )}
         </button>
-      </header>
+        {statusLine && (
+          <span className="ed-save-line" role="status">
+            {statusLine}
+          </span>
+        )}
+      </PageHead>
 
       <div className="editor">
         <aside className="editor-list" aria-label="선수 목록">
@@ -520,21 +586,24 @@ export function Editor(props: {
               onChange={(event) => setSearch(event.target.value)}
             />
           </label>
-          <p className="faint editor-list-note">{search.trim() ? '찾은 선수(현재 능력 순)' : '내 팀 선수'}</p>
+          <p className="faint editor-list-note">{searching ? '찾은 선수(현재 능력 순)' : '내 팀 선수'}</p>
           <div className="editor-players">
             {items === null ? (
-              <p className="muted">세이브를 읽는 중입니다.</p>
+              <Loading busy what="선수 목록" />
             ) : items.length === 0 ? (
-              <div className="list-empty">
-                <p className="muted">
-                  {problem ?? (search.trim() ? '그런 이름의 선수가 없습니다.' : '내 팀을 찾지 못했습니다. 이름으로 찾아 주세요.')}
-                </p>
-                {problem && !saveName && (
-                  <button className="btn primary" onClick={onGoHome}>
-                    시작 화면에서 세이브 고르기
-                  </button>
-                )}
-              </div>
+              problem ? (
+                <EmptyState
+                  compact
+                  reason={saveName ? 'problem' : 'first'}
+                  title="선수 목록을 볼 수 없습니다"
+                  body={problem}
+                  action={saveName ? undefined : { label: '세이브 고르기', onClick: onGoHome, primary: true }}
+                />
+              ) : searching ? (
+                <EmptyState compact reason="filtered" title="그런 이름의 선수가 없습니다" />
+              ) : (
+                <EmptyState compact reason="first" title="내 팀을 찾지 못했습니다" body="위 칸에 이름을 쳐서 선수를 찾아 주세요." />
+              )
             ) : (
               items.map((item) => (
                 <button
@@ -546,7 +615,7 @@ export function Editor(props: {
                   <strong>
                     <PlayerFace uid={item.uid} name={item.name} size={26} className="small" />
                     {item.name}
-                    {pending.has(item.uid) && <span className="tag edited">고침</span>}
+                    {pending.has(item.uid) && <Tag tone="edited">고침</Tag>}
                   </strong>
                   <span className="muted">
                     <MetaLine items={[item.position, item.age !== null && `${item.age}세`, item.club]} />
@@ -558,6 +627,26 @@ export function Editor(props: {
         </aside>
 
         <section className="editor-form">
+          {saveName && (
+            <>
+              {/* 위쪽 안내는 믿음 문장(둘째 줄) 하나이고, 나머지는 '자세히'에 접어 둔다(C-61). 머리 줄이 길어지지 않게 머리 밑 첫 줄에 둔다 */}
+              <p className="ed-trust">{TRUST.game}</p>
+              <details className="ed-info">
+                <summary>에디터 안내 자세히</summary>
+                <ul>
+                  <li>고친 값을 켜져 있는 게임에 바로 반영합니다. 값은 게임의 지금 값에서 읽고, 세이브 파일은 건드리지 않습니다.</li>
+                  <li>숫자 칸에서 위아래 화살표 키를 누르면 1씩 바뀝니다. 마우스 휠로는 바뀌지 않습니다.</li>
+                  <li>고친 값은 다른 화면에 다녀와도 남고, 앱을 끄면 사라집니다.</li>
+                </ul>
+              </details>
+              {!link.game.loaded && (
+                <p className="note-idle" role="status">
+                  <span className="dot idle" aria-hidden="true" />
+                  FM을 켜고 세이브를 불러와야 값을 고칠 수 있습니다. 지금은 보기만 됩니다.
+                </p>
+              )}
+            </>
+          )}
           {notice && (
             <p className={notice.error ? 'chat-caution' : 'backup-notice'} role={notice.error ? 'alert' : 'status'}>
               {notice.error && <CircleAlert size={15} />}
@@ -566,14 +655,17 @@ export function Editor(props: {
           )}
           {report && <ApplyReport report={report} onClose={() => editorStore.dismissReport()} />}
           {!player || !draft || !shownPlayer ? (
-            <div className="empty guide">
-              <strong>고칠 선수를 왼쪽에서 고르세요</strong>
-              <ol className="guide-steps">
-                <li>왼쪽 목록에서 선수를 고릅니다. 다른 구단 선수는 위 칸에 이름을 쳐서 찾습니다.</li>
-                <li>능력치, 포지션 숙련도, 현재·잠재 능력을 고칩니다. 고친 칸은 노랗게 표시됩니다.</li>
-                <li>오른쪽 위 “게임에 반영”을 누르면 켜져 있는 게임에 바로 들어갑니다. 게임에서 저장해야 세이브에 남습니다.</li>
-              </ol>
-            </div>
+            <EmptyState
+              reason="first"
+              title="고칠 선수를 왼쪽에서 고르세요"
+              body={
+                <ol className="guide-steps ed-guide-steps">
+                  <li>왼쪽 목록에서 선수를 고릅니다. 다른 구단 선수는 위 칸에 이름을 쳐서 찾습니다.</li>
+                  <li>능력치, 포지션 숙련도, 현재 능력과 잠재 능력을 고칩니다. 고친 칸은 노랗게 표시됩니다.</li>
+                  <li>오른쪽 위 “게임에 반영”을 누르면 켜져 있는 게임에 바로 들어갑니다. 게임에서 저장해야 세이브에 남습니다.</li>
+                </ol>
+              }
+            />
           ) : (
             <PlayerCard
               player={shownPlayer}

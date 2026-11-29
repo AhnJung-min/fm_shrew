@@ -49,6 +49,11 @@ a {
 .setting-row p {
   font-size: 13px;
 }
+/* 이 PC 밖으로 나가는 것(믿음 문장): Claude 키 바로 아래에 한 문장 */
+.setting-trust {
+  margin-top: var(--sp-2);
+  line-height: var(--lh-para);
+}
 .setting-control {
   display: flex;
   align-items: center;

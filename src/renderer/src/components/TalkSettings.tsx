@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { estimateCostUsd, TALK_EFFORTS, TALK_MODELS, type TalkEffort, type TalkStatus } from '@shared/talk'
 import type { Settings } from '@shared/types'
 import { api } from '@/api'
+import { TRUST } from '@/lib/trust'
 
 /** 게임 안 직접 답변이 쓰는 AI 설정: API 키, 모델, 누적 사용량 */
 export function TalkSettings(props: { settings: Settings; onChange: (patch: Partial<Settings>) => Promise<void> }) {
@@ -37,6 +38,7 @@ export function TalkSettings(props: { settings: Settings; onChange: (patch: Part
               ? '저장돼 있습니다. 이 PC에 암호화해 보관하며 화면에 다시 보여 주지 않습니다.'
               : '아직 없습니다. platform.claude.com에서 발급한 키를 넣어 주세요.'}
           </p>
+          <p className="muted setting-trust">{TRUST.outbound}</p>
         </div>
         <div className="setting-control">
           <input
