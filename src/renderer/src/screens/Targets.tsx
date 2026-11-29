@@ -25,8 +25,15 @@ import { api } from '@/api'
 import { ClubLogo } from '@/components/ClubLogo'
 import { MetaLine } from '@/components/MetaLine'
 import { PlayerDrawer } from '@/components/PlayerDrawer'
-import { PlayerTable, sortRows, type SortState } from '@/components/PlayerTable'
+import { PlayerTable, sortRows } from '@/components/PlayerTable'
 import { RecommendPanel } from '@/components/RecommendPanel'
+import { PageHead } from '@/components/shell/PageHead'
+import { ScoreCell } from '@/components/table/ScoreCell'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { Loading } from '@/components/ui/Loading'
+import { TIER_TONE } from '@/components/ui/Tag'
+import { readPref, writePref } from '@/lib/localPref'
+import { targetsScreen, useScreen } from '@/lib/screenState'
 import '@/styles/targets.css'
 
 const CATEGORIES: CandidateCategory[] = ['all', 'starter', 'rotation', 'prospect', 'free']
@@ -37,7 +44,8 @@ const info = (header: string, field: string, label: string, numeric: boolean): C
 
 const NAME = info('이름', 'name', '이름', false)
 const KIND: ColumnInfo = { ...info('유형', 'candidateKind', '이 선수가 드는 유형(즉시 전력, 로테이션 자원, 유망주, 자유 계약)', false), width: 170 }
-const RECO: ColumnInfo = { ...info('추천 점수', 'recommend', TERM_HELP.recommend, true), width: 160 }
+/** 이름 다음에 고정하는 대표 점수 칸: 굵은 숫자와 등급 태그(막대 없음)라 지금보다 좁다 */
+const RECO: ColumnInfo = { ...info('추천 점수', 'recommend', TERM_HELP.recommend, true), width: 104 }
 const SCORE = info('적합도', 'roleScore', TERM_HELP.fit, true)
 const GAP = info(
   '주전 대비',
@@ -101,21 +109,8 @@ function keyColumns(roleId: string, overrides: Settings['roleWeights']): ColumnI
 /** "주요 능력치만" 보기를 이 PC에 기억해 두는 이름(브라우저 저장소. 못 읽으면 켠 채로 시작한다) */
 const KEY_ONLY_STORE = 'fmb.targets.keyOnly'
 
-function readKeyOnly(): boolean {
-  try {
-    return window.localStorage.getItem(KEY_ONLY_STORE) !== 'false'
-  } catch {
-    return true
-  }
-}
-
-function writeKeyOnly(on: boolean): void {
-  try {
-    window.localStorage.setItem(KEY_ONLY_STORE, on ? 'true' : 'false')
-  } catch {
-    // 기억하지 못해도 이번에는 고른 대로 보인다
-  }
-}
+const readKeyOnly = (): boolean => readPref(KEY_ONLY_STORE, (raw) => raw !== 'false', true)
+const writeKeyOnly = (on: boolean): void => writePref(KEY_ONLY_STORE, on ? 'true' : 'false')
 
 /** "계약 만료 임박"으로 보는 기간 */
 const EXPIRING_MONTHS = 12
@@ -128,7 +123,11 @@ const number = (value: number | null, raw?: string): CellValue => (value === nul
 /** 정렬할 수가 있는 글자 칸. 수를 모르면 글자만 */
 const sortable = (raw: string | undefined, num: number | undefined): CellValue => ({ raw: raw ?? '', num: raw && num !== undefined ? num : null })
 
-function toRow(row: CandidateRow, idx: number, market: PlayerMarket | undefined): PlayerRow {
+/** 소속 구단이 없는 자유 계약 선수의 소속 글(세이브와 게임이 이 글로 알려 준다) */
+const FREE_AGENT = CATEGORY_LABEL.free
+
+/** 줄은 선수 고유 번호(uid)로 가리킨다(idx 칸이 그 번호다). 결과를 다시 받아 순서가 바뀌어도 같은 선수의 줄이다 */
+function toRow(row: CandidateRow, market: PlayerMarket | undefined): PlayerRow {
   const end = row.contractEnd ?? market?.contractEnd
   const cells: Record<string, CellValue> = {
     [NAME.header]: text(row.name),
@@ -139,7 +138,8 @@ function toRow(row: CandidateRow, idx: number, market: PlayerMarket | undefined)
     [GAP.header]: number(row.gapEff, row.gapEff === null ? '' : `${row.gapEff > 0 ? '+' : ''}${row.gapEff.toFixed(1)}`),
     [AGE.header]: number(row.age),
     [POSITION.header]: text(row.position),
-    [CLUB.header]: text(row.club || market?.club || '알 수 없음'),
+    // 소속을 모르면 빈 칸이고 표가 '정보 없음'으로 그린다(자유 계약 선수의 '없음'은 칸을 그릴 때 가른다)
+    [CLUB.header]: text(row.club || market?.club || ''),
     // 정렬은 어느 쪽이든 같은 기준 몸값(파운드)으로 한다
     [VALUE.header]: market?.value
       ? sortable(shortRange(market.value), market.valueSort ?? row.value ?? undefined)
@@ -158,9 +158,14 @@ function toRow(row: CandidateRow, idx: number, market: PlayerMarket | undefined)
     [POTENTIAL.header]: number(row.pa)
   }
   for (const { column, index } of ATTRIBUTE_COLUMNS) cells[column.header] = number(row.attributes[index] ?? null)
-  return { idx, name: row.name, cells }
+  return { idx: row.uid, name: row.name, cells }
 }
 
+/** 값이 원래 없는 자유 계약 선수의 칸(소속, 주급, 계약 만료, 입지)에 쓰는 낱말 '없음' */
+const NONE_FOR_FREE: ReadonlySet<string> = new Set(['club', 'wage', 'contractEnd', 'squadStatus'])
+
+/** 이 화면이 이미 적용한 전술판의 자리 요청(화면을 옮겼다 돌아와도 같은 요청을 다시 적용해 고른 자리를 덮지 않는다) */
+let appliedSlotRequest = 0
 
 /**
  * 세이브에 든 모든 구단의 선수를 고른 역할의 점수로 줄 세우고, 내 팀 주전과 견주어 유형별로 보여 준다.
@@ -177,28 +182,26 @@ export function Targets(props: {
   slotRequest?: { formation: string; index: number; at: number } | null
 }) {
   const { dataKey, link, settings, onEdit, onGoHome, slotRequest } = props
-  const [roleId, setRoleId] = useState('cb')
-  /** 보강할 자리: 번호, 직접 고르기(manual), 가장 급한 자리(auto) */
-  const [slotChoice, setSlotChoice] = useState<number | 'manual' | 'auto'>('auto')
+  // 고른 유형·조건·정렬·열린 선수는 화면 밖 저장소가 가진다: 다른 화면에 갔다 와도, 게임이 3분마다 값을 다시 보내도 그대로다
+  const [screen, patch] = useScreen(targetsScreen)
+  const { roleId, slotChoice, category, maxAge, onlyEligible, includeUnknownClub, expiringSoon, search, sort, openUid } = screen
+  const setRoleId = (value: string): void => patch({ roleId: value })
+  const setSlotChoice = (value: number | 'manual' | 'auto'): void => patch({ slotChoice: value })
   /** 전술 분석에 쓰는 내 선수 표 */
   const [squadSnap, setSquadSnap] = useState<SquadResult | null>(null)
   const [squadLoaded, setSquadLoaded] = useState(false)
-  const [category, setCategory] = useState<CandidateCategory>('starter')
-  const [maxAge, setMaxAge] = useState('')
-  const [onlyEligible, setOnlyEligible] = useState(true)
-  const [includeUnknownClub, setIncludeUnknownClub] = useState(false)
-  const [expiringSoon, setExpiringSoon] = useState(false)
-  const [search, setSearch] = useState('')
   const [result, setResult] = useState<CandidateResult | null>(null)
   const [loading, setLoading] = useState(true)
-  const [sort, setSort] = useState<SortState | null>(null)
-  const [selectedIdx, setSelectedIdx] = useState<number | null>(null)
   /** 고른 역할의 주요 능력치만 볼지(끄면 모든 능력치) */
   const [keyOnly, setKeyOnly] = useState(readKeyOnly)
   /** 게임에서 받은 몸값·주급·계약(선수 번호별). 받는 대로 채워진다 */
   const [market, setMarket] = useState<Map<number, PlayerMarket>>(new Map())
   const [marketNote, setMarketNote] = useState('')
   const asked = useRef(new Set<number>())
+
+  // 다른 세이브를 적용했으면 기억해 둔 선택을 비운다(선수 번호가 다른 사람을 가리킬 수 있다)
+  const savePath = link.data.save?.path ?? ''
+  useEffect(() => targetsScreen.scope(savePath), [savePath])
 
   // 내 선수 표를 받아 전술 분석을 만든다(스쿼드 전술판과 같은 계산)
   useEffect(() => {
@@ -229,9 +232,11 @@ export function Targets(props: {
     [squadSnap, settings.formation, settings.slotRoles, settings.roleWeights]
   )
 
-  // 전술판에서 "이 자리 영입 후보 보기"로 왔으면 그 자리를 연다
+  // 전술판에서 "이 자리 영입 후보 보기"로 왔으면 그 자리를 연다(새 요청만: 다른 화면에 갔다 와서 같은 요청을 다시 적용하면 고른 자리가 덮인다)
   useEffect(() => {
-    if (slotRequest && slotRequest.formation === settings.formation) setSlotChoice(slotRequest.index)
+    if (!slotRequest || slotRequest.at <= appliedSlotRequest) return
+    appliedSlotRequest = slotRequest.at
+    if (slotRequest.formation === settings.formation) setSlotChoice(slotRequest.index)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slotRequest?.at])
 
@@ -252,8 +257,8 @@ export function Targets(props: {
   )
   // 보이지 않게 된 열로 정렬해 두었으면 정렬을 푼다(안 보이는 기준으로 줄이 섞여 보이지 않게)
   useEffect(() => {
-    if (sort && !tableColumns.some((column) => column.header === sort.header)) setSort(null)
-  }, [sort, tableColumns])
+    if (sort && !tableColumns.some((column) => column.header === sort.header)) patch({ sort: null })
+  }, [sort, tableColumns, patch])
 
   const query: CandidateQuery = useMemo(
     () => ({
@@ -280,7 +285,9 @@ export function Targets(props: {
         if (!alive) return
         setResult(next)
         setLoading(false)
-        setSelectedIdx(null)
+        // 열어 둔 선수가 새 결과에도 있으면 그대로 둔다(3분마다 값을 다시 받아도 창이 닫히지 않는다). 걸러져 없어졌으면 닫는다
+        const open = targetsScreen.get().openUid
+        if (open !== null && !next.rows.some((row) => row.uid === open)) targetsScreen.set({ openUid: null })
       })
     }, 180)
     return () => {
@@ -327,20 +334,22 @@ export function Targets(props: {
 
   // 게임이 여자 선수라고 알려 준 줄은 뺀다(세이브에서는 성별을 가려내지 못한다)
   const rows = useMemo(
-    () =>
-      (result?.rows ?? [])
-        .map((row, idx) => (market.get(row.uid)?.female ? null : toRow(row, idx, market.get(row.uid))))
-        .filter((row): row is PlayerRow => row !== null),
+    () => (result?.rows ?? []).filter((row) => !market.get(row.uid)?.female).map((row) => toRow(row, market.get(row.uid))),
     [result, market]
   )
   const sorted = useMemo(() => sortRows(rows, sort), [rows, sort])
-  const selected = selectedIdx === null ? null : (rows.find((row) => row.idx === selectedIdx) ?? null)
-  const selectedUid = selectedIdx === null ? null : (result?.rows[selectedIdx]?.uid ?? null)
-  const selectedCandidate = selectedIdx === null ? null : (result?.rows[selectedIdx] ?? null)
+  /** 결과의 줄을 선수 고유 번호로 찾는다(표의 줄은 이 번호로 가리킨다) */
+  const candidateOf = useMemo(() => new Map((result?.rows ?? []).map((row) => [row.uid, row])), [result])
+  const selected = openUid === null ? null : (rows.find((row) => row.idx === openUid) ?? null)
+  const selectedCandidate = openUid === null ? null : (candidateOf.get(openUid) ?? null)
+  const close = (): void => patch({ openUid: null })
 
-  /** 추천 점수 칸(숫자와 막대)과 구단 엠블럼 칸을 직접 그린다 */
+  /** 사용자가 정렬이나 조건을 바꿨을 때만 바뀌는 열쇠: 바뀌면 표가 맨 위로 간다(게임이 값을 다시 보내서는 바뀌지 않는다) */
+  const resetKey = JSON.stringify([category, maxAge, onlyEligible, includeUnknownClub, expiringSoon, search, slotChoice, roleId, sort])
+
+  /** 추천 점수 칸(굵은 숫자와 등급 태그), 구단 엠블럼 칸, 값이 원래 없는 칸을 직접 그린다 */
   const renderCell = (col: ColumnInfo, row: PlayerRow): ReactNode | null => {
-    const candidate = result?.rows[row.idx]
+    const candidate = candidateOf.get(row.idx)
     if (!candidate) return null
     if (col.field === 'recommend') {
       const tier = { id: candidate.tier, label: RECOMMEND_TIER_LABEL[candidate.tier] }
@@ -349,29 +358,44 @@ export function Targets(props: {
         ? ` ${REALISM_LABEL}: ${candidate.recommend.realism.reasons.join(' / ')}. 그래서 등급은 고려까지로 제한했습니다.`
         : ''
       return (
-        <span className="reco-cell" title={`${tier.label}(${candidate.recommend.total}점).${realism} ${TERM_HELP.recommend}`}>
-          <span className="reco-num num">{Math.round(candidate.recommend.total)}</span>
-          <span className={`reco-bar ${tier.id}`} aria-hidden="true">
-            <i style={{ width: `${candidate.recommend.total}%` }} />
-          </span>
-          <span className={`reco-word ${tier.id}`}>{tier.label}</span>
+        <ScoreCell
+          value={Math.round(candidate.recommend.total)}
+          tag={{ text: tier.label, tone: TIER_TONE[tier.id] }}
+          tip={`${tier.label}(${candidate.recommend.total}점).${realism} ${TERM_HELP.recommend}`}
+        />
+      )
+    }
+    const free = candidate.club === FREE_AGENT
+    // 자유 계약 선수는 소속과 주급, 계약, 입지가 원래 없다: 값을 못 읽은 '정보 없음'과 달리 '없음'이다
+    if (free && col.field && NONE_FOR_FREE.has(col.field) && (col.field === 'club' || !row.cells[col.header]?.raw)) {
+      return (
+        <span className="cell-empty" data-tip={`자유 계약 선수라 ${col.short} 값이 원래 없습니다`}>
+          없음
         </span>
       )
     }
     if (col.field === 'club' && (candidate.clubUid || candidate.loanedTo)) {
       const name = row.cells[col.header]?.raw ?? candidate.club
       return (
-        <span className="club-cell" title={candidate.loanedTo ? `${name}(원 소속). 지금은 ${candidate.loanedTo}에서 임대로 뛰고 있습니다.` : name}>
+        <span className="club-cell" data-tip={candidate.loanedTo ? `${name}(원 소속). 지금은 ${candidate.loanedTo}에서 임대로 뛰고 있습니다.` : name}>
           {candidate.clubUid ? <ClubLogo uid={candidate.clubUid} size={18} /> : null}
           <span>{name}</span>
           {candidate.loanedTo && <span className="tag">임대 중: {candidate.loanedTo}</span>}
         </span>
       )
     }
-    if (col.field === 'starterGap' && candidate.gapEff !== null && candidate.gap !== null) {
+    if (col.field === 'starterGap') {
+      // 내 팀에 이 자리 주전이 없으면 견줄 상대가 원래 없다('없음'). 있으면 풍선에 화면의 적합도끼리의 차이를 보인다
+      if (candidate.gapEff === null || candidate.gap === null) {
+        return (
+          <span className="cell-empty" data-tip="내 팀에 이 자리 주전이 없어 견줄 수 없습니다">
+            없음
+          </span>
+        )
+      }
       const shown = candidate.gap
       return (
-        <span title={`화면에 보이는 적합도끼리는 ${shown > 0 ? '+' : shown < 0 ? '−' : ''}${Math.abs(shown).toFixed(1)}`}>
+        <span data-tip={`화면에 보이는 적합도끼리는 ${shown > 0 ? '+' : shown < 0 ? '−' : ''}${Math.abs(shown).toFixed(1)}`}>
           {row.cells[col.header]?.raw}
         </span>
       )
@@ -387,19 +411,11 @@ export function Targets(props: {
   if (result && !result.ok) {
     return (
       <>
-        <header className="page-head">
+        <PageHead>
           <h1>영입 후보</h1>
-        </header>
+        </PageHead>
         <div className="page-body">
-          <div className="empty" style={{ maxWidth: 560, margin: '0 auto' }}>
-            <strong>아직 보여 줄 선수가 없습니다</strong>
-            <p style={{ marginTop: 8 }}>{result.message}</p>
-            <div style={{ marginTop: 14 }}>
-              <button className="btn primary" onClick={onGoHome}>
-                홈으로 가기
-              </button>
-            </div>
-          </div>
+          <EmptyState reason="first" title="아직 보여 줄 선수가 없습니다" body={result.message} action={{ label: '세이브 고르기', onClick: onGoHome, primary: true }} />
         </div>
       </>
     )
@@ -417,14 +433,14 @@ export function Targets(props: {
 
   return (
     <>
-      <header className="page-head">
+      <PageHead>
         <h1>영입 후보</h1>
         <span className="page-sub head-sub">
           {result?.saveName ? <MetaLine items={[`“${result.saveName}”의 모든 구단 선수`, sourceLabel]} /> : ''}
         </span>
         <div className="spacer" />
         {result?.ok && <span className="page-sub num">{benchLine(result.bench, result.group?.slots ?? 1)}</span>}
-      </header>
+      </PageHead>
 
       <div className="targets-scroll">
         {analysis && (
@@ -510,7 +526,7 @@ export function Targets(props: {
                 className="chip"
                 aria-pressed={category === each}
                 title={CATEGORY_HELP[each]}
-                onClick={() => setCategory(each)}
+                onClick={() => patch({ category: each })}
               >
                 {CATEGORY_LABEL[each]}
                 {result?.ok && <span className="num faint"> {result.counts[each].toLocaleString()}</span>}
@@ -526,7 +542,7 @@ export function Targets(props: {
               placeholder="나이"
               aria-label="나이 상한"
               value={maxAge}
-              onChange={(event) => setMaxAge(event.target.value)}
+              onChange={(event) => patch({ maxAge: event.target.value })}
               style={{ width: 76 }}
             />
             <span className="muted">세 이하</span>
@@ -538,21 +554,21 @@ export function Targets(props: {
               placeholder="이름으로 찾기"
               aria-label="이름으로 찾기"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => patch({ search: event.target.value })}
             />
           </label>
         </div>
         <div className="toolbar compact">
           <label className="inline-field" title={activeSlot ? '이 자리(포지션)를 뛸 수 있는 선수만 봅니다.' : '이 역할의 자리에서 뛸 수 있는 선수만 봅니다.'}>
-            <input type="checkbox" checked={onlyEligible} onChange={(event) => setOnlyEligible(event.target.checked)} />
+            <input type="checkbox" checked={onlyEligible} onChange={(event) => patch({ onlyEligible: event.target.checked })} />
             <span>{activeSlot ? '이 자리를 뛸 수 있는 선수만' : '이 역할의 자리에서 뛸 수 있는 선수만'}</span>
           </label>
           <label className="inline-field" title="세이브에서 소속 구단을 알아내지 못한 선수들입니다.">
-            <input type="checkbox" checked={includeUnknownClub} onChange={(event) => setIncludeUnknownClub(event.target.checked)} />
+            <input type="checkbox" checked={includeUnknownClub} onChange={(event) => patch({ includeUnknownClub: event.target.checked })} />
             <span>구단 모르는 선수도</span>
           </label>
           <label className="inline-field" title="계약이 1년 안에 끝나는 선수만 봅니다. 이적료 없이, 또는 싸게 데려올 수 있는 선수들입니다.">
-            <input type="checkbox" checked={expiringSoon} onChange={(event) => setExpiringSoon(event.target.checked)} />
+            <input type="checkbox" checked={expiringSoon} onChange={(event) => patch({ expiringSoon: event.target.checked })} />
             <span>계약 1년 이내만</span>
           </label>
           <label
@@ -597,25 +613,36 @@ export function Targets(props: {
 
         <div className="table-wrap">
           {result === null || (loading && rows.length === 0) ? (
-            <div className="empty" style={{ flex: 1 }}>
-              <strong>선수를 고르는 중입니다</strong>
+            <div className="table-empty">
+              <Loading busy what="영입 후보 목록" />
             </div>
           ) : sorted.length === 0 ? (
-            <div className="empty" style={{ flex: 1 }}>
-              <strong>조건에 맞는 선수가 없습니다</strong>
-              {category === 'free'
-                ? `이 세이브에는 이 자리에 맞는 소속 없는 선수가 없습니다${caGate !== null ? `(현재 능력 ${Math.round(caGate)} 이상이고 적합도가 주전 수준 근처인 선수가 없음)` : ''}. 유형을 “전체”로 바꾸거나 역할·나이 조건을 풀어 보세요.`
-                : '유형을 “전체”로 바꾸거나 역할·나이 조건을 풀어 보세요. 이름으로 찾으면 유형 자격과 상관없이 보여 줍니다.'}
+            <div className="table-empty">
+              <EmptyState
+                reason="filtered"
+                title="조건에 맞는 선수가 없습니다"
+                body={
+                  category === 'free'
+                    ? `이 세이브에는 이 자리에 맞는 소속 없는 선수가 없습니다${caGate !== null ? `(현재 능력 ${Math.round(caGate)} 이상이고 적합도가 주전 수준 근처인 선수가 없음)` : ''}. 유형을 “전체”로 바꾸거나 역할·나이 조건을 풀어 보세요.`
+                    : '유형을 “전체”로 바꾸거나 역할·나이 조건을 풀어 보세요. 이름으로 찾으면 유형 자격과 상관없이 보여 줍니다.'
+                }
+                action={category === 'all' ? undefined : { label: '유형을 전체로 바꾸기', onClick: () => patch({ category: 'all' }) }}
+              />
             </div>
           ) : (
             <PlayerTable
+              id="targets"
+              label="영입 후보 표"
               columns={tableColumns}
               rows={sorted}
               density={settings.density}
+              pin={{ score: RECO.header }}
               sort={sort}
-              onSort={setSort}
-              selectedIdx={selectedIdx}
-              onSelect={(row) => setSelectedIdx(selectedIdx === row.idx ? null : row.idx)}
+              onSort={(next) => patch({ sort: next })}
+              resetKey={resetKey}
+              openUid={openUid}
+              onOpen={(uid) => patch({ openUid: uid })}
+              onClose={close}
               renderCell={renderCell}
             />
           )}
@@ -623,15 +650,13 @@ export function Targets(props: {
             <PlayerDrawer
               columns={COLUMNS}
               row={selected}
-              uid={selectedUid}
-              onClose={() => setSelectedIdx(null)}
+              uid={selected.idx}
+              onClose={close}
               action={
-                selectedUid !== null && (
-                  <button className="btn" onClick={() => onEdit(selectedUid)}>
-                    <PencilRuler size={15} />
-                    에디터에서 열기
-                  </button>
-                )
+                <button className="btn" onClick={() => onEdit(selected.idx)}>
+                  <PencilRuler size={15} />
+                  에디터에서 열기
+                </button>
               }
             />
           )}
