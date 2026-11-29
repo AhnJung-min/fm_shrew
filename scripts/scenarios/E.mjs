@@ -4,7 +4,8 @@
   이름이 keys-로 시작하는 것은 단언이고, photo-로 시작하는 것은 증거 사진이다(1304×800과 960×700, 블루와 블랙).
   단언이 하나라도 틀리면 이 명령은 0이 아닌 값으로 끝난다.
   미리보기의 장면 열쇠: ?scene=editor-edits, ?scene=editor-applied, ?compare=번호,번호,번호(에디터의 고친 값, 반영 뒤 상태 줄, 비교 세 명).
-  이 단위가 더한 장면: ?scene=editor-failed(일부만 반영된 결과 줄), ?scene=apply-failed(연결 화면의 적용 실패와 다음 할 일 단추).
+  이 단위가 더한 장면: ?scene=editor-failed(일부만 반영된 결과 줄), ?scene=apply-failed(연결 화면의 적용 실패와 다음 할 일 단추),
+  ?scene=apply-fails(연결 화면에서 적용이 늘 실패한다: 실패한 뒤의 길을 따라 해 본다), ?scene=no-saves(세이브 폴더가 비어 있다).
   연결 화면의 여섯 상태(기본, ?empty, ?off, ?off&seen, ?old, ?noteam)와 백업 화면은 shoot의 core·states 묶음으로 찍는다.
   레이더 글자의 그려진 크기(RADAR_TEXT_MIN)는 SVG 글자의 계산된 크기 × 그려진 배율이고, 960×700과 380×520에서 모두 12.5px 이상이어야 한다.
 */
@@ -228,6 +229,25 @@ const keys = [
     ]
   },
   {
+    // 실선으로 볼 선수는 사용자가 고른 사람이다: 담은 선수가 줄었다가 늘어도 새로 담은 선수가 실선을 가로채지 않는다
+    name: 'keys-compare-subject',
+    viewport: '960x700',
+    steps: [
+      { goto: url('compare', COMPARE_SCENE), fresh: true },
+      { wait: { until: "document.querySelector('.radar svg') !== null", timeout: 8000 } },
+      { click: { selector: '.compare-pick .chip', nth: 1 } },
+      { eval: "window.__e = document.querySelector('.compare-legend li:nth-child(3) strong').textContent" },
+      { assert: "document.querySelector('.compare-legend li:nth-child(3)').textContent.includes('실선')", message: '셋째 선수의 이름 칩을 누르면 셋째 선수가 실선이다' },
+      { click: { selector: '.compare-legend li:nth-child(1) .btn' } },
+      { assert: "document.querySelector('.compare-legend li:nth-child(2) strong').textContent === window.__e && document.querySelector('.compare-legend li:nth-child(2)').textContent.includes('실선')", message: '기준을 빼도 고른 선수가 실선으로 남는다(이제 둘째 자리)' },
+      { eval: "(() => { const select = document.querySelector('select[aria-label=\"비교에 넣을 선수\"]'); select.value = select.options[1].value; select.dispatchEvent(new Event('change', { bubbles: true })) })()" },
+      { wait: { until: "document.querySelectorAll('.compare-legend li').length === 3" } },
+      { assert: "document.querySelector('.compare-legend li:nth-child(2) strong').textContent === window.__e && document.querySelector('.compare-legend li:nth-child(2)').textContent.includes('실선')", message: '선수를 다시 담아도 사용자가 고른 선수가 실선이다(새로 담은 선수가 가로채지 않는다)' },
+      { assert: "document.querySelector('.compare-legend li:nth-child(3)').textContent.includes('그림에는 없고')", message: '새로 담은 선수는 그림에 없고 값은 표에 있다' },
+      { shot: 'end' }
+    ]
+  },
+  {
     name: 'keys-compare-empty',
     viewport: '1304x800',
     steps: [
@@ -295,6 +315,47 @@ const keys = [
     ]
   },
   {
+    // 목업은 적용이 늘 성공이라 ?scene=apply-fails로 실패하게 한다: 고른 세이브가 실패한 뒤에도 남고, '다시 읽기'는 그 세이브를 읽는다
+    name: 'keys-connect-retry',
+    viewport: '1304x800',
+    steps: [
+      { goto: url('home', 'scene=apply-fails'), fresh: true },
+      { wait: { until: "document.querySelectorAll('.save-row').length === 3" } },
+      { click: { selector: '.save-row', nth: 1 } },
+      { eval: "window.__e = { picked: document.querySelectorAll('.save-row .save-name')[1].textContent, first: document.querySelectorAll('.save-row .save-name')[0].textContent }" },
+      { assert: "window.__e.picked !== window.__e.first && !window.__e.picked.includes(window.__e.first)", message: '시험용 세이브 이름이 서로 겹치지 않는다(이름으로 어느 세이브를 읽었는지 가른다)' },
+      { click: { selector: '.ui-step-body .btn.primary', text: '적용' } },
+      { wait: { until: "document.querySelector('.ui-step-body .chat-caution') !== null", timeout: 8000 } },
+      { assert: "document.querySelector('.ui-step-body .chat-caution').textContent.includes(window.__e.picked)", message: '둘째 세이브를 골라 적용하다 실패하면 실패 글에 그 세이브의 이름이 나온다' },
+      { assert: "document.querySelectorAll('.save-row input')[1].checked && !document.querySelectorAll('.save-row input')[0].checked", message: '실패한 뒤에도 고른 세이브(둘째)가 그대로 골라져 있다(적용해 둔 첫째로 돌아가지 않는다)' },
+      { assert: "[...document.querySelectorAll('.chat-caution + .start-actions .btn')].map((b) => b.textContent.trim()).join('|') === '다시 읽기|세이브 폴더'", message: '실패 아래에 다음 할 일 단추 둘이 있다' },
+      { eval: "document.querySelector('.ui-step-body .chat-caution').setAttribute('data-old', '1')" },
+      { click: { selector: '.chat-caution + .start-actions .btn', text: '다시 읽기' } },
+      { wait: { until: "document.querySelector('.ui-step-body .chat-caution') !== null && document.querySelector('.ui-step-body .chat-caution[data-old]') === null" } },
+      { assert: "document.querySelector('.ui-step-body .chat-caution').textContent.includes(window.__e.picked) && !document.querySelector('.ui-step-body .chat-caution').textContent.includes(window.__e.first)", message: '다시 읽기는 실패한 그 세이브(둘째)를 다시 읽는다(적용해 둔 첫째를 읽지 않는다)' },
+      { assert: "document.querySelectorAll('.save-row input')[1].checked", message: '다시 읽기가 또 실패해도 고른 세이브는 그대로다' },
+      { click: { selector: '.save-row', nth: 2 } },
+      { assert: "document.querySelector('.ui-step-body .chat-caution') === null", message: '실패한 뒤 다른 세이브(셋째)를 고르면 실패 글이 걷힌다' },
+      { assert: "[...document.querySelectorAll('.ui-step-body .btn')].some((b) => b.textContent.trim() === '적용' && b.classList.contains('primary'))", message: '보통의 적용 단추 줄이 돌아와 방금 고른 세이브를 적용한다' },
+      { click: { selector: '.save-row', nth: 0 } },
+      { assert: "[...document.querySelectorAll('.ui-step-body .btn')].some((b) => b.textContent.trim() === '다시 읽기' && !b.classList.contains('primary'))", message: '적용해 둔 첫째를 다시 고르면 단추는 다시 읽기다' },
+      { shot: 'end' }
+    ]
+  },
+  {
+    // 세이브 폴더가 비어 있는 첫 화면: 다음 할 일 단추는 세이브 폴더 하나다
+    name: 'keys-connect-nosaves',
+    viewport: '1304x800',
+    steps: [
+      { goto: url('home', 'empty&scene=no-saves'), fresh: true },
+      { wait: { until: "document.querySelector('.ui-step-body .ui-empty') !== null" } },
+      { assert: "document.querySelector('.ui-step-body .ui-empty-title').textContent.includes('세이브 폴더에 세이브가 없습니다')", message: '세이브가 하나도 없으면 빈 화면이 걸음 안에 나온다' },
+      { assert: "[...document.querySelectorAll('.ui-step-body .ui-empty .btn')].map((b) => b.textContent.trim()).join('|') === '세이브 폴더'", message: '빈 화면의 다음 할 일 단추는 하나(세이브 폴더)다: 빈 폴더를 열어 확인할 길이 있다' },
+      { assert: "(() => { const apply = document.querySelector('.ui-step-body .btn.primary'); return apply !== null && apply.textContent.trim() === '적용' && apply.disabled })()", message: '고를 세이브가 없으면 적용 단추는 눌리지 않고 이름도 적용이다(다시 읽을 것이 없다)' },
+      { shot: 'end' }
+    ]
+  },
+  {
     name: 'keys-connect-apply',
     viewport: '1304x800',
     steps: [
@@ -343,6 +404,11 @@ const photos = [
     { wait: { until: "document.querySelector('.ui-step-body .chat-caution') !== null" } },
     { eval: "document.querySelector('.chat-caution').scrollIntoView({ block: 'center' })" },
     { wait: 300 }
+  ]),
+  photo('connect-nosaves', (theme) => [
+    { goto: url('home', 'empty&scene=no-saves', themeQuery(theme)), fresh: true },
+    { wait: { until: "document.querySelector('.ui-step-body .ui-empty') !== null" } },
+    { assert: "document.querySelector('.ui-step-body .ui-empty .btn') !== null", message: '세이브 폴더가 비어 있어도 다음 할 일 단추가 있다' }
   ]),
   photo('compare', (theme) => [
     { goto: url('compare', COMPARE_SCENE, themeQuery(theme)), fresh: true },

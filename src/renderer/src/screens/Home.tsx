@@ -1,7 +1,7 @@
 import { Check, CircleAlert, FolderOpen, Pause, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { extrasOf } from '@shared/connect'
-import type { LinkStatus, SaveFileInfo } from '@shared/game'
+import type { ApplyResult, LinkStatus, SaveFileInfo } from '@shared/game'
 import { oldPluginNotice, pluginUnmetLine } from '@shared/pluginGates'
 import type { AppStatus } from '@shared/types'
 import { api } from '@/api'
@@ -122,7 +122,8 @@ export function Home(props: { status: AppStatus | null; link: LinkStatus; onNavi
   const reading = useDelayedFlag(busy)
   const gameView = gameViewOf(link)
 
-  const loadSaves = useCallback(async (): Promise<void> => setSaves(await api.listSaves()), [])
+  // 미리보기 장면 ?scene=no-saves: 세이브 폴더가 비어 있는 첫 화면(목업 폴더에는 늘 세이브가 있다)
+  const loadSaves = useCallback(async (): Promise<void> => setSaves(sceneParam('scene') === 'no-saves' ? [] : await api.listSaves()), [])
 
   // 미리보기 장면 ?scene=apply-failed: 적용에 실패한 뒤의 글과 다음 할 일 단추(다시 읽기, 세이브 폴더)를 사진으로 본다(앱에서는 sceneParam이 늘 null이다)
   useEffect(() => {
@@ -136,6 +137,8 @@ export function Home(props: { status: AppStatus | null; link: LinkStatus; onNavi
 
   const applied = data.save?.path ?? null
   const chosen = picked ?? applied ?? saves?.[0]?.path ?? null
+  /** 고른 세이브가 이미 적용해 둔 세이브인가(아무것도 고르지 못했으면 다시 읽을 것도 없다) */
+  const rereading = chosen !== null && chosen === applied
   const saveDir = status?.saveDir.exists ? status.saveDir.dir : null
   /** 적용에 실패해서 오류 아래에 '다시 읽기'를 두는가(확인이 필요한 세이브는 다시 읽어도 같다) */
   const retryHere = notice?.error === true && notice.needsConfirm !== true
@@ -143,9 +146,16 @@ export function Home(props: { status: AppStatus | null; link: LinkStatus; onNavi
   const apply = async (): Promise<void> => {
     if (!chosen) return
     setNotice(null)
-    const result = await api.applySave(chosen)
+    // 미리보기 장면 ?scene=apply-fails: 적용이 잠깐 뒤 늘 실패한다(목업은 늘 성공이라 실패한 뒤의 길을 볼 수 없다). 글에 세이브 이름을 적어 '다시 읽기'가 어느 세이브를 읽는지 알 수 있다
+    const result: ApplyResult =
+      sceneParam('scene') === 'apply-fails'
+        ? await new Promise<ApplyResult>((resolve) =>
+            setTimeout(() => resolve({ ok: false, message: `“${saves?.find((save) => save.path === chosen)?.name ?? ''}”을 읽지 못했습니다.` }), 300)
+          )
+        : await api.applySave(chosen)
     setNotice({ text: result.message, error: !result.ok, needsConfirm: result.needsConfirm })
-    setPicked(null)
+    // 실패하면 고른 세이브를 그대로 둔다: 오류 아래의 '다시 읽기'가 실패한 그 세이브를 읽고, 라디오도 거기에 남는다
+    if (result.ok) setPicked(null)
     await loadSaves()
   }
 
@@ -172,6 +182,7 @@ export function Home(props: { status: AppStatus | null; link: LinkStatus; onNavi
               reason="first"
               title="세이브 폴더에 세이브가 없습니다"
               body={`게임에서 한 번 저장해 주세요.${status && !status.saveDir.exists ? ` (${status.saveDir.dir} 폴더가 없습니다)` : ''}`}
+              action={saveDir ? { label: '세이브 폴더', onClick: () => void api.openPath(saveDir) } : undefined}
             />
           ) : (
             <>
@@ -179,7 +190,17 @@ export function Home(props: { status: AppStatus | null; link: LinkStatus; onNavi
                 {saves.map((save) => (
                   <li key={save.path}>
                     <label className={chosen === save.path ? 'save-row on' : 'save-row'}>
-                      <input type="radio" name="save" checked={chosen === save.path} disabled={busy} onChange={() => setPicked(save.path)} />
+                      <input
+                        type="radio"
+                        name="save"
+                        checked={chosen === save.path}
+                        disabled={busy}
+                        onChange={() => {
+                          setPicked(save.path)
+                          // 적용에 실패한 뒤 다른 세이브를 고르면 실패 글을 걷고 보통의 단추 줄로 돌아간다('다시 읽기'는 실패한 세이브를 읽는 단추다)
+                          if (notice?.error) setNotice(null)
+                        }}
+                      />
                       <span className="save-name">{save.name}</span>
                       {applied === save.path && <Tag tone="mine">적용됨</Tag>}
                       <span className="spacer" />
@@ -242,8 +263,8 @@ export function Home(props: { status: AppStatus | null; link: LinkStatus; onNavi
           {/* 적용에 실패하면 이 단추 줄 대신 실패의 글과 다음 할 일(다시 읽기, 세이브 폴더)을 둔다. 확인이 필요한 세이브(needsConfirm)는 다시 읽어도 같으므로 단추 줄을 그대로 둔다 */}
           {!retryHere && (
             <div className="start-actions">
-              <button className={chosen === applied ? 'btn' : 'btn primary'} disabled={busy || !chosen} onClick={() => void apply()}>
-                {reading ? '읽는 중…' : chosen === applied ? '다시 읽기' : '적용'}
+              <button className={rereading ? 'btn' : 'btn primary'} disabled={busy || !chosen} onClick={() => void apply()}>
+                {reading ? '읽는 중…' : rereading ? '다시 읽기' : '적용'}
               </button>
               {reading ? (
                 <Loading busy={busy} what="세이브" />
