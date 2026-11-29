@@ -138,7 +138,15 @@ export function Dashboard(props: {
   const [opened, setOpened] = useState<number | null>(null)
   /** '다시 읽기'를 누를 때마다 하나 올라 자료를 다시 청하게 한다 */
   const [reloadKey, setReloadKey] = useState(0)
-  const reload = useCallback(() => setReloadKey((current) => current + 1), [])
+  /**
+   * 다시 읽기. 읽지 못했던 쪽(구단 자료나 경기 기록)의 결과는 비워 둔다: 그대로 두면 같은 오류 화면이 남아 단추가 듣지 않는 것처럼 보이고,
+   * 또 실패해도 화면이 전혀 바뀌지 않는다. 비우면 읽는 중 표시(0.2초 넘게 걸릴 때)가 보이고 읽은 값이 오면 채워진다. 잘 읽은 쪽은 그대로 둔다.
+   */
+  const reload = useCallback(() => {
+    setData((current) => (current !== null && !current.ok ? null : current))
+    setSeason((current) => (current !== null && !current.ok ? null : current))
+    setReloadKey((current) => current + 1)
+  }, [])
   const seasonRef = useRef<HTMLDivElement>(null)
   /** 세이브를 적용했고 내 팀도 안다: 그때부터 대시보드가 채워진다. 아니면 첫 실행 길잡이 하나만 그린다 */
   const ready = link.data.save !== null && link.data.hasTeam

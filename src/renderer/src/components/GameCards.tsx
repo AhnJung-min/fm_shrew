@@ -309,6 +309,8 @@ export function GameCards(props: { link: LinkStatus }) {
   const load = useCallback(async (force: boolean) => {
     const turn = ++latest.current
     setLoading(true)
+    // '다시 읽기'(force)를 누르면 카드 안에 다시 읽기 단추가 있던 실패 결과는 비운다: 그대로 두면 같은 오류가 남아 단추가 듣지 않는 것처럼 보인다
+    if (force) setSnapshot((current) => (current !== null && retryInside(current, true) ? null : current))
     try {
       const next = await api.worldClub(force)
       if (turn === latest.current) setSnapshot(next)

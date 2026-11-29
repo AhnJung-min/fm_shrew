@@ -353,6 +353,22 @@ const GUIDE_BASICS = (size) => [
   { assert: "document.querySelector('.page-head').textContent.includes('대시보드') && document.querySelector('.page-back') !== null", message: `${size}: 머리는 다른 화면과 같은 틀(뒤로 단추, 제목)이다` }
 ]
 
+/**
+ * 미리보기의 읽기 함수(api.worldDashboard 같은 것)를 같은 모듈 객체에서 바꿔 끼운다. 앱이 쓰는 api와 같은 모듈이라 화면이 바뀐 함수를 부른다(미리보기 전용).
+ * 원래 함수는 window.__fmbApi에 한 번 두고, 주소를 새로 열면(goto fresh) 모두 원래대로 돌아온다.
+ */
+const API_SWAP = (assignments) => ({
+  eval: `import('/src/api.ts').then((m) => {
+    const api = m.api
+    window.__fmbApi ??= { worldDashboard: api.worldDashboard, worldSeason: api.worldSeason, worldClub: api.worldClub }
+    ${assignments}
+  })`
+})
+/** 대시보드를 한 번 떠났다가 돌아와 다시 읽게 한다(화면이 새로 그려지며 바뀐 읽기 함수를 부른다) */
+const REMOUNT_DASHBOARD = [{ click: '.nav-item[data-route="settings"]' }, { click: '.nav-item[data-route="dashboard"]' }]
+/** 게임이 켜져 있는데 구단 값에 답하지 않은 모양(카드 안에 '다시 읽기'가 다음 할 일인 경우) */
+const NO_ANSWER_CLUB = "{ ok: false, reason: 'noAnswer', message: '게임에서 값을 읽지 못했습니다.', readAt: null, profile: null, facilities: [], finances: [], players: [], report: null, paths: {} }"
+
 const firstRun = [
   {
     name: 'first-run-empty',
@@ -492,6 +508,52 @@ const firstRun = [
       { wait: { until: "document.querySelector('#dash-brief') !== null" } },
       { wait: { until: "document.querySelector('.game-cards .gc-grid') !== null", timeout: 8000 } },
       { assert: "document.querySelector('.ui-loading') === null", message: '값이 다 오면 읽는 중 표시가 남아 있지 않다' }
+    ]
+  },
+  {
+    name: 'first-run-retry',
+    viewport: '1304x800',
+    steps: [
+      // 읽지 못한 뒤 '다시 읽기'를 누르면 옛 오류 화면이 그대로 남지 않고(단추가 듣지 않는 것처럼 보인다) 읽는 중 표시가 뜬다.
+      // 값이 오지 않는 상태는 미리보기의 읽기 함수를 같은 모듈 객체에서 바꿔 끼워 만든다(goto로 다시 읽으면 원래대로 돌아온다)
+      ...FRESH(url('dashboard')),
+      { wait: { until: "document.querySelector('#dash-brief') !== null" } },
+      // (1) 구단 자료를 읽지 못했을 때
+      API_SWAP("api.worldDashboard = async () => { throw new Error('probe') }"),
+      ...REMOUNT_DASHBOARD,
+      { wait: { until: "document.querySelector('.dash-wide .ui-empty-problem') !== null" } },
+      { assert: "document.querySelector('.dash-wide .ui-empty .btn').textContent.trim() === '다시 읽기'", message: '구단 자료를 읽지 못하면 이유 한 줄과 다시 읽기 단추가 있다' },
+      API_SWAP("api.worldDashboard = () => new Promise((resolve) => setTimeout(() => resolve(window.__fmbApi.worldDashboard()), 2500))"),
+      { click: '.dash-wide .ui-empty .btn' },
+      { assert: "document.querySelector('.dash-wide .ui-empty') === null", message: "구단 자료: '다시 읽기'를 누르면 옛 오류 화면이 사라진다(눌렀다는 것이 보인다)" },
+      { wait: { until: "document.querySelector('.dash-wide .ui-loading') !== null", timeout: 3000 } },
+      { assert: "document.querySelector('.dash-wide .ui-loading').textContent === '구단 자료 읽는 중입니다'", message: '구단 자료: 오래 걸리면 읽는 중 표시가 뜬다' },
+      { wait: { until: "document.querySelector('#dash-brief') !== null", timeout: 8000 } },
+      { assert: "document.querySelector('.dash-wide .ui-empty') === null && document.querySelector('.dash-wide .ui-loading') === null", message: '구단 자료: 읽기가 끝나면 값으로 채워진다' },
+      // (2) 경기 기록을 읽지 못했을 때(구단 자료는 잘 읽는다)
+      API_SWAP("api.worldDashboard = window.__fmbApi.worldDashboard; api.worldSeason = async () => { throw new Error('probe') }"),
+      ...REMOUNT_DASHBOARD,
+      { wait: { until: "document.querySelector('.dash-season .ui-empty-problem') !== null", timeout: 8000 } },
+      { assert: "document.querySelector('.dash-season .ui-empty .btn').textContent.trim() === '다시 읽기'", message: '경기 기록을 읽지 못하면 이유 한 줄과 다시 읽기 단추가 있다' },
+      API_SWAP("api.worldSeason = () => new Promise((resolve) => setTimeout(() => resolve(window.__fmbApi.worldSeason()), 2500))"),
+      { click: '.dash-season .ui-empty .btn' },
+      { assert: "document.querySelector('.dash-season .ui-empty') === null", message: "경기 기록: '다시 읽기'를 누르면 옛 오류 화면이 사라진다" },
+      { wait: { until: "document.querySelector('.dash-season .ui-loading') !== null", timeout: 3000 } },
+      { assert: "document.querySelector('.dash-season .ui-loading').textContent === '경기 기록 읽는 중입니다'", message: '경기 기록: 오래 걸리면 읽는 중 표시가 뜬다' },
+      { wait: { until: "document.querySelector('.dash-season .next-match') !== null", timeout: 8000 } },
+      { assert: "document.querySelector('.dash-season .ui-empty') === null && document.querySelector('.dash-season .ui-loading') === null", message: '경기 기록: 읽기가 끝나면 값으로 채워진다' },
+      // (3) 구단 카드(게임에서 읽는 값)가 답이 없을 때
+      API_SWAP(`api.worldSeason = window.__fmbApi.worldSeason; api.worldClub = async () => (${NO_ANSWER_CLUB})`),
+      ...REMOUNT_DASHBOARD,
+      { wait: { until: "document.querySelector('.game-cards .ui-empty-problem') !== null", timeout: 8000 } },
+      { assert: "document.querySelector('.game-cards .ui-empty .btn').textContent.trim() === '다시 읽기' && document.querySelector('.gc-refresh') === null", message: '구단 카드: 카드 안에 다시 읽기 단추가 있고 머리에는 같은 단추가 없다' },
+      API_SWAP("api.worldClub = () => new Promise((resolve) => setTimeout(() => resolve(window.__fmbApi.worldClub()), 2500))"),
+      { click: '.game-cards .ui-empty .btn' },
+      { assert: "document.querySelector('.game-cards .ui-empty') === null", message: "구단 카드: '다시 읽기'를 누르면 옛 오류 화면이 사라진다" },
+      { wait: { until: "document.querySelector('.game-cards .ui-loading') !== null", timeout: 3000 } },
+      { assert: "document.querySelector('.game-cards .ui-loading').textContent === '구단 정보 읽는 중입니다'", message: '구단 카드: 오래 걸리면 읽는 중 표시가 뜬다' },
+      { wait: { until: "document.querySelector('.game-cards .gc-grid') !== null", timeout: 8000 } },
+      { assert: "document.querySelector('.game-cards .ui-empty') === null", message: '구단 카드: 읽기가 끝나면 값으로 채워진다' }
     ]
   }
 ]
