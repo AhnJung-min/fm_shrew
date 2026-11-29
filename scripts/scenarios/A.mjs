@@ -32,6 +32,8 @@ const IN_DIALOG = `(${DIALOG} !== null && ${DIALOG}.contains(document.activeElem
 const DELETE_BUTTON = '.backup-table .actions .btn.danger'
 const BUBBLE_OPEN = "document.querySelector('.float-tip:popover-open')"
 const ROWS = "document.querySelectorAll('.backup-table tbody tr').length"
+// 에디터 머리의 주 단추가 반영할 개수('게임에 반영 1명, 1칸')를 보이는지. 고친 값이 없으면 개수가 없다
+const APPLY_COUNT = "[...document.querySelectorAll('.page-head .btn.primary')].some((b) => /\\d+명/.test(b.textContent))"
 
 /** 걸음을 n번 되풀이한다 */
 const repeat = (n, make) => Array.from({ length: n }, (_, i) => make(i)).flat()
@@ -160,17 +162,19 @@ const keys = [
     steps: [
       // 에디터: 게임에 반영(확인 단추가 처음 초점이라 Enter로 확인), 모두 버리기(눌러서 확인)
       ...EDIT_ONE_PLAYER,
+      { assert: APPLY_COUNT, message: '값을 고치면 주 단추에 반영할 개수가 보인다' },
       { click: { selector: 'button.primary', text: '게임에 반영' } },
       { assert: `${DIALOG} !== null`, message: '게임에 반영 확인창이 열렸다' },
       { key: 'Enter' },
-      { wait: { until: `${DIALOG} === null && !document.body.textContent.includes('고친 선수 1명')` } },
-      { assert: "!document.body.textContent.includes('고친 선수 1명')", message: 'Enter로 확인하면 반영되어 고친 선수 표시가 사라진다' },
+      { wait: { until: `${DIALOG} === null && !${APPLY_COUNT}` } },
+      { assert: `!${APPLY_COUNT} && document.querySelector('.ed-save-line') !== null`, message: 'Enter로 확인하면 반영되어 주 단추의 개수가 사라지고 저장 상태 줄이 뜬다' },
       { click: '.pl-input' },
       { key: 'ArrowUp' },
+      { wait: { until: APPLY_COUNT } },
       { click: { selector: 'button', text: '모두 버리기' } },
       { click: { selector: 'dialog[open] .btn.danger' } },
-      { wait: { until: `${DIALOG} === null && !document.body.textContent.includes('고친 선수 1명')` } },
-      { assert: "!document.body.textContent.includes('고친 선수 1명')", message: '모두 버리기를 확인하면 고친 값이 사라진다' },
+      { wait: { until: `${DIALOG} === null && !${APPLY_COUNT}` } },
+      { assert: `!${APPLY_COUNT}`, message: '모두 버리기를 확인하면 고친 값이 사라져 주 단추에 개수가 없다' },
       // 설정의 기록: 휴지통으로 보내기를 확인하면 기록이 하나 줄어든다
       { goto: '/#settings', fresh: true },
       { wait: { until: "document.querySelectorAll('.backup-table .btn.danger').length === 2" } },

@@ -290,7 +290,8 @@
     const after = heads.map((cell) => rectOf(cell).left)
     scroller.scrollLeft = savedLeft
     stickyCols = moved > 0 ? heads.filter((_, i) => Math.abs(after[i] - before[i]) < 0.5).length : null
-    tabStops = [...scroller.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]')].filter(
+    // 표 틀 자신이 Tab 멈춤(tabindex 0)인 표는 틀도 센다(줄마다 멈추지 않고 틀 하나에 한 번 멈추는 표)
+    tabStops = [scroller, ...scroller.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]')].filter(
       (el) => !el.disabled && el.tabIndex >= 0 && visible(el)
     ).length
     table = { found: true, rowHeight: round(rowHeight, 1), renderedRows: rows.length, headBottom: round(headBottom), viewBottom: round(bottom), scrolledBy: round(moved), columns: heads.length }
