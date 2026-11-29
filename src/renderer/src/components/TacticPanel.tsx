@@ -250,7 +250,8 @@ export function TacticPanel(props: {
         )}
       </div>
 
-      {focused && <SlotDetail slot={focused} onPick={onPick} onFindTargets={onFindTargets} />}
+      {/* 자리 번호를 key로 줘서 자리마다 풀이가 새로 시작한다(한 자리의 풀이를 접어도 다른 자리를 누르면 펼쳐진 채 열린다) */}
+      {focused && <SlotDetail key={focused.slot.index} slot={focused} onPick={onPick} onFindTargets={onFindTargets} />}
 
       <h3 className="need-title">보강이 급한 자리 순서</h3>
       <ol className="need-list">

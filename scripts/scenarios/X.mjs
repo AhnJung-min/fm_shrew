@@ -307,6 +307,13 @@ const keys = [
         message: "주전 숙련 감점 설명이 '(포지션 숙련 15에 따라 1.6점 빼면 71.8점)' 꼴이다(숫자 뒤 조사를 붙이지 않는다)"
       },
       { assert: NO_STATS_WORDS, message: '자리 풀이를 펴도 표준편차와 σ가 보이지 않는다' },
+      // 자리마다 풀이가 새로 시작한다: 한 자리의 풀이를 접은 뒤 다른 자리를 누르면 그 자리의 풀이는 접히지 않고 펼쳐진 채 열린다
+      { eval: "window.__firstSlot = document.querySelector('.slot-detail').getAttribute('aria-label')" },
+      { click: '.slot-detail .bd-toggle' },
+      { assert: "document.querySelector('.slot-detail .bd-body') === null && document.querySelector('.slot-detail .bd-toggle').getAttribute('aria-expanded') === 'false'", message: '풀이 머리를 누르면 그 자리의 풀이가 접힌다' },
+      { click: { selector: '.tp-need', nth: 3 } },
+      { wait: { until: "document.querySelector('.slot-detail') !== null && document.querySelector('.slot-detail').getAttribute('aria-label') !== window.__firstSlot" } },
+      { assert: "document.querySelector('.slot-detail .bd-body') !== null && document.querySelectorAll('.slot-detail .bd-row').length === 4", message: '다른 자리를 누르면 그 자리의 풀이는 접힌 채가 아니라 펼쳐진 채로 열린다' },
       { click: '.tactic-head .btn' },
       { wait: { until: `${DIALOG} !== null` } },
       { assert: `${DIALOG}.textContent.includes('표준편차') && ${DIALOG}.textContent.includes('보강 필요도')`, message: '전술 분석의 계산 방법 창에 점수 차이를 재는 눈금(표준편차)과 보강 필요도의 짜임이 있다' },

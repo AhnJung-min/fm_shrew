@@ -565,6 +565,13 @@ describe('starterPenaltyNote: 주전 적합도 풀이 안의 숙련 감점 한 �
   })
 })
 
+describe('전술 분석의 자리 풀이', () => {
+  it('자리마다 풀이가 새로 시작하도록 자리 번호를 key로 준다(한 자리의 풀이를 접어도 다른 자리를 누르면 펼쳐진 채 열린다)', () => {
+    const source = readFileSync(join(__dirname, '..', 'src', 'renderer', 'src', 'components', 'TacticPanel.tsx'), 'utf8')
+    expect(source).toContain('<SlotDetail key={focused.slot.index}')
+  })
+})
+
 describe('화면에 보이는 글에는 어려운 통계 말이 없다', () => {
   const BANNED = ['표준편차', 'σ']
 
