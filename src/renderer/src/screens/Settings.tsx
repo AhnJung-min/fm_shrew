@@ -1,4 +1,5 @@
 import { FolderOpen } from 'lucide-react'
+import { APP_NAME } from '@shared/appInfo'
 import type { AppStatus, Density, Settings as SettingsData, ThemeId, UiScale } from '@shared/types'
 import { api } from '@/api'
 import { RecordsSettings } from '@/components/RecordsSettings'
@@ -7,6 +8,7 @@ import { PageHead } from '@/components/shell/PageHead'
 import { TalkSettings } from '@/components/TalkSettings'
 import { Segmented, type SegmentOption } from '@/components/ui/Segmented'
 import { Toggle } from '@/components/ui/Toggle'
+import { GLOSSARY, SIX_TERMS, type Term } from '@/lib/glossary'
 import '@/styles/app-settings.css'
 
 const THEMES: readonly SegmentOption<ThemeId>[] = [
@@ -25,6 +27,9 @@ const DENSITIES: readonly SegmentOption<Density>[] = [
   { value: 'compact', label: '촘촘하게' },
   { value: 'comfortable', label: '넉넉하게' }
 ]
+
+/** 용어 풀이의 차례: 여섯 낱말을 먼저 보이고, 나머지는 낱말 사전에 적힌 차례대로 잇는다 */
+const GLOSSARY_ORDER: readonly Term[] = [...SIX_TERMS.map((id) => GLOSSARY[id]), ...Object.values(GLOSSARY).filter((term) => !SIX_TERMS.includes(term.id))]
 
 export function Settings(props: {
   status: AppStatus | null
@@ -111,6 +116,31 @@ export function Settings(props: {
             </div>
           </section>
 
+          <section className="panel gloss-panel">
+            <div className="panel-head">
+              <h2>용어 풀이</h2>
+            </div>
+            <div className="panel-body">
+              <p className="muted gloss-lead">화면에 나오는 낱말의 뜻입니다. 공 소유 시와 공 미소유 시 같은 말은 게임 한국어판과 같은 낱말을 씁니다.</p>
+              <dl className="gloss">
+                {GLOSSARY_ORDER.map((term) => (
+                  <div className="gloss-item" key={term.id}>
+                    <dt className="gloss-word">{term.word}</dt>
+                    <dd className="gloss-text">
+                      <p className="gloss-short">{term.short}</p>
+                      {term.long && (
+                        <details className="gloss-more">
+                          <summary>자세히</summary>
+                          <p>{term.long}</p>
+                        </details>
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </section>
+
           <section className="panel">
             <div className="panel-head">
               <h2>데이터 위치</h2>
@@ -133,7 +163,7 @@ export function Settings(props: {
                 </li>
               </ul>
               <p className="faint num" style={{ marginTop: 12 }}>
-                FM 보좌관 {status?.version}
+                {APP_NAME} {status?.version}
               </p>
             </div>
           </section>

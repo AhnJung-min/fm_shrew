@@ -27,6 +27,7 @@ import {
   recommendFormula,
   recommendRows,
   recommendTierLine,
+  starterPenaltyNote,
   unknownLine,
   UNKNOWN_ROW_WORD,
   type BreakdownRow
@@ -435,6 +436,39 @@ describe('needRows: 보강 필요도 항목 네 줄', () => {
   })
 })
 
+describe('starterPenaltyNote: 주전 적합도 풀이 안의 숙련 감점 한 토막', () => {
+  const slot = { starterScore: 73.4, starterEff: 71.8, starterRating: 15, starterOopRating: 15 }
+
+  it('숙련이 하나면 숫자 뒤에 조사를 붙이지 않는 꼴이다', () => {
+    expect(starterPenaltyNote(slot)).toBe('(포지션 숙련 15에 따라 1.6점 빼면 71.8점)')
+    // 15, 16처럼 받침이 다른 숫자에서도 같은 꼴이다
+    expect(starterPenaltyNote({ ...slot, starterRating: 16, starterOopRating: 16 })).toBe('(포지션 숙련 16에 따라 1.6점 빼면 71.8점)')
+  })
+
+  it('두 국면의 숙련이 다르면 게임 낱말(공 소유 시, 공 미소유 시)로 두 숙련을 함께 적는다', () => {
+    expect(starterPenaltyNote({ ...slot, starterOopRating: 12 })).toBe('(포지션 숙련(공 소유 시 15, 공 미소유 시 12)에 따라 1.6점 빼면 71.8점)')
+  })
+
+  it('비점유 시 숙련을 모르면(null) 숙련 하나로 적는다', () => {
+    expect(starterPenaltyNote({ ...slot, starterOopRating: null })).toBe('(포지션 숙련 15에 따라 1.6점 빼면 71.8점)')
+  })
+
+  it('뺀 점수가 없거나(0.05 이하), 점수나 숙련을 모르면 빈 글자다', () => {
+    expect(starterPenaltyNote({ ...slot, starterEff: 73.4 })).toBe('')
+    expect(starterPenaltyNote({ ...slot, starterEff: 73.36 })).toBe('')
+    expect(starterPenaltyNote({ ...slot, starterScore: null })).toBe('')
+    expect(starterPenaltyNote({ ...slot, starterEff: null })).toBe('')
+    expect(starterPenaltyNote({ ...slot, starterRating: null })).toBe('')
+  })
+
+  it("옛 말('점유 시', '점유 시/비점유 시')과 통계 말이 없다", () => {
+    const text = starterPenaltyNote({ ...slot, starterOopRating: 9 })
+    expect(text).not.toContain('점유 시/')
+    expect(text.replace('공 소유 시', '').replace('공 미소유 시', '')).not.toContain('점유')
+    for (const banned of ['표준편차', 'σ']) expect(text).not.toContain(banned)
+  })
+})
+
 describe('화면에 보이는 글에는 어려운 통계 말이 없다', () => {
   const BANNED = ['표준편차', 'σ']
 
@@ -460,5 +494,33 @@ describe('화면에 보이는 글에는 어려운 통계 말이 없다', () => {
       const source = readFileSync(join(base, file), 'utf8')
       for (const banned of BANNED) expect(source, `${file}에 '${banned}'`).not.toContain(banned)
     }
+  })
+
+  it('영입 후보와 전술 분석에서는 그 말이 계산 방법 창의 안쪽(RecommendMethod, TacticMethod)에만 있다', () => {
+    const base = join(__dirname, '..', 'src', 'renderer', 'src', 'components')
+    /** 최상위 함수 하나(바로 앞의 설명 주석까지)를 뺀 나머지 코드 */
+    const without = (source: string, name: string): string => {
+      const start = source.indexOf(`function ${name}(`)
+      expect(start, `${name} 함수가 있다`).toBeGreaterThan(-1)
+      const end = source.indexOf('\n}\n', start) + 3
+      const comment = source.lastIndexOf('/**', start)
+      const gap = comment >= 0 ? source.slice(comment, start) : ''
+      const own = gap.trimEnd().endsWith('*/') && gap.indexOf('*/') === gap.trimEnd().length - 2
+      return source.slice(0, own ? comment : start) + source.slice(end)
+    }
+    for (const [file, name] of [['RecommendPanel.tsx', 'RecommendMethod'], ['TacticPanel.tsx', 'TacticMethod']] as const) {
+      const source = readFileSync(join(base, file), 'utf8')
+      // 창 안쪽에는 그 말이 실제로 있고(점수 차이를 재는 눈금 설명), 그 밖에는 없다
+      expect(source.slice(source.indexOf(`function ${name}(`)), `${file}의 ${name}`).toContain('표준편차')
+      const outside = without(source, name)
+      for (const banned of BANNED) expect(outside, `${file}의 ${name} 밖에 '${banned}'`).not.toContain(banned)
+    }
+  })
+
+  it('설정의 판 표시 줄은 앱 이름 상수(APP_NAME)를 쓴다(이름을 바꾸는 마지막 단계에 한 곳만 고치게)', () => {
+    const source = readFileSync(join(__dirname, '..', 'src', 'renderer', 'src', 'screens', 'Settings.tsx'), 'utf8')
+    expect(source).toContain("from '@shared/appInfo'")
+    expect(source).toContain('{APP_NAME} {status?.version}')
+    expect(source).not.toContain('FM 보좌관')
   })
 })

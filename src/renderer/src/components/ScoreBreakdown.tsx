@@ -34,8 +34,10 @@ export interface ScoreBreakdownProps {
   onToggle(open: boolean): void
   /** 머리의 물음표(HelpTip) 풍선 글 */
   help?: string
-  /** '계산 방법'은 창(MethodDialog)으로 연다. 펼친 안에 또 접이식을 두지 않는다 */
+  /** '계산 방법'은 창(MethodDialog)으로 연다(펼쳤을 때 머리 오른쪽에 단추로 보인다). 펼친 안에 또 접이식을 두지 않는다 */
   more?: { label: string; onOpen(): void }
+  /** 총점의 소수 자릿수. 기본은 1(추천 점수 90.5), 보강 필요도는 0(화면의 다른 곳과 같은 82) */
+  totalDigits?: number
   /** 접힌 줄의 한마디. 없으면 점수를 가장 많이 깎은 항목을 적고, null이면 적지 않는다(보강 필요도처럼 '깎는' 점수가 아닌 풀이) */
   summary?: string | null
   /** 목록 머리의 점수 칸 이름. 기본은 '받은 점수 / 만점' */
@@ -79,7 +81,7 @@ function Formula(props: { formula: BreakdownFormula }) {
 }
 
 export function ScoreBreakdown(props: ScoreBreakdownProps) {
-  const { title, total, tag, rows, formula, tierLine, downgrade, unknownLine, open, onToggle, help, more, summary, pointsHead = '받은 점수 / 만점', badges, children } = props
+  const { title, total, tag, rows, formula, tierLine, downgrade, unknownLine, open, onToggle, help, more, totalDigits = 1, summary, pointsHead = '받은 점수 / 만점', badges, children } = props
   const bodyId = useId()
   const Chevron = open ? ChevronDown : ChevronRight
   const loss = summary === undefined ? lossLine(biggestLoss(rows)) : (summary ?? '')
@@ -89,7 +91,7 @@ export function ScoreBreakdown(props: ScoreBreakdownProps) {
         <button type="button" className="bd-toggle" aria-expanded={open} aria-controls={open ? bodyId : undefined} onClick={() => onToggle(!open)}>
           <Chevron className="bd-chevron" size={16} aria-hidden="true" />
           <span className="bd-title">{title}</span>
-          <b className="bd-total score-num">{total.toFixed(1)}</b>
+          <b className="bd-total score-num">{total.toFixed(totalDigits)}</b>
           {tag && (
             <Tag tone={tag.tone} className="bd-flag">
               {tag.text}
@@ -98,6 +100,11 @@ export function ScoreBreakdown(props: ScoreBreakdownProps) {
           {badges}
           {loss && <span className="bd-loss">{loss}</span>}
         </button>
+        {open && more && (
+          <button type="button" className="btn ghost bd-more" onClick={more.onOpen}>
+            {more.label}
+          </button>
+        )}
         {help && <HelpTip text={help} label="이 점수의 뜻" />}
       </div>
 
@@ -131,13 +138,6 @@ export function ScoreBreakdown(props: ScoreBreakdownProps) {
             )}
             {unknownLine && <p className="bd-line">{unknownLine}</p>}
             {children}
-            {more && (
-              <div className="bd-foot">
-                <button type="button" className="btn" onClick={more.onOpen}>
-                  {more.label}
-                </button>
-              </div>
-            )}
           </div>
         </div>
       )}

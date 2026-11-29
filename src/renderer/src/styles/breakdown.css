@@ -65,6 +65,11 @@
   white-space: nowrap;
 }
 
+/* 펼쳤을 때만 머리 오른쪽에 보이는 '계산 방법' 단추(창으로 연다) */
+.bd-more {
+  flex: none;
+}
+
 /* ---------- 펼친 몸통 ---------- */
 
 .bd-inner {
@@ -218,11 +223,6 @@
   color: var(--text-2);
   font-size: var(--fs-small);
   line-height: var(--lh-para);
-}
-
-.bd-foot {
-  display: flex;
-  justify-content: flex-end;
 }
 
 @container bd (min-width: 640px) {

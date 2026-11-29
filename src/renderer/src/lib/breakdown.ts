@@ -145,3 +145,16 @@ export function needRows(slot: SlotAnalysis): BreakdownRow[] {
     help: NEED_FACTOR_HELP[factor.id]
   }))
 }
+
+/**
+ * 주전 적합도 풀이 안의 숙련 감점 한 토막: '(포지션 숙련 15에 따라 1.6점 빼면 71.8점)'. 두 국면의 숙련이 다르면 두 숙련을 함께 적는다:
+ * '(포지션 숙련(공 소유 시 15, 공 미소유 시 12)에 따라 1.6점 빼면 71.8점)'. 국면 이름은 게임 낱말 그대로이고, 숫자 뒤에 조사를 붙이지 않는다(숫자에 따라 조사가 달라지지 않게).
+ * 뺀 점수가 없거나 숙련을 모르면 빈 글자다.
+ */
+export function starterPenaltyNote(slot: Pick<SlotAnalysis, 'starterScore' | 'starterEff' | 'starterRating' | 'starterOopRating'>): string {
+  const { starterScore: shown, starterEff: effective, starterRating: rating, starterOopRating: oopRating } = slot
+  if (shown === null || effective === null || rating === null || shown - effective <= 0.05) return ''
+  const mixed = oopRating !== null && oopRating !== rating
+  const basis = mixed ? `포지션 숙련(공 소유 시 ${rating}, 공 미소유 시 ${oopRating})에 따라` : `포지션 숙련 ${rating}에 따라`
+  return `(${basis} ${(shown - effective).toFixed(1)}점 빼면 ${effective.toFixed(1)}점)`
+}

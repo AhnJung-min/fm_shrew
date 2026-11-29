@@ -152,8 +152,9 @@
 button.tp-card:hover {
   background: var(--hover);
 }
+/* 뛸 선수가 없는 자리: 위험을 알리는 것은 옆의 낱말 태그('뛸 선수 없음')이고 이 글은 중립색이다 */
 .tp-card.empty {
-  color: var(--bad);
+  color: var(--text-2);
   font-size: 13px;
   font-weight: var(--fw-strong);
   cursor: default;
@@ -174,35 +175,24 @@ button.tp-card:hover {
   gap: 4px 8px;
   max-width: 100%;
 }
+/* 적합도: 색 없는 글자 한 줄(낱말 + 굵은 숫자). 단계 색 알약을 쓰지 않는다 */
 .tp-fit {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 4px;
-  height: 22px;
-  padding: 0 7px;
-  border-radius: 6px;
+  color: var(--text-2);
   font-size: var(--fs-micro);
   white-space: nowrap;
 }
 .tp-fit b {
+  color: var(--text);
   font-size: 14px;
   font-weight: var(--fw-title);
 }
-.tp-fit.a1 {
-  background: var(--a1-bg);
-  color: var(--a1-ink);
-}
-.tp-fit.a2 {
-  background: var(--a2-bg);
-  color: var(--a2-ink);
-}
-.tp-fit.a3 {
-  background: var(--a3-bg);
-  color: var(--a3-ink);
-}
-.tp-fit.a4 {
-  background: var(--a4-bg);
-  color: var(--a4-ink);
+/* 범위로 나온 값(추정)은 숫자에 점선 밑줄. 앞에 물결표를 붙이지 않는다 */
+.tp-est {
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
 }
 .tp-ca {
   color: var(--text-2);
@@ -236,18 +226,16 @@ button.tp-card:hover {
   line-height: 28px;
 }
 
+/* 자리의 표지(낱말 태그): 뛸 선수 없음, 약한 자리, 후보 없음 */
 .tp-flags {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 8px;
-  font-size: var(--fs-micro);
-  font-weight: var(--fw-strong);
+  gap: 4px;
 }
-.tp-flags .bad {
-  color: var(--bad);
-}
-.tp-flags .warn {
-  color: var(--warn);
+/* 좁은 자리 상자 안의 태그는 높이 20px, 안쪽 간격 6px로 줄여 한 줄에 더 들어가게 한다(글자는 12.5px 그대로) */
+.tp-slot .ui-tag {
+  height: 20px;
+  padding: 0 6px;
 }
 
 .tp-backups {
