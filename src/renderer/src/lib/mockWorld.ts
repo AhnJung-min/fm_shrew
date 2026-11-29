@@ -14,6 +14,7 @@ import {
 } from '@shared/dashboard'
 import { buildSnapshot, emptySnapshot, type ClubSnapshot, type GameFields } from '@shared/club'
 import { FIELD_BY_ID, FIELDS } from '@shared/fields'
+import { nameIndexFor, parseNameQuery, rankNames } from '@shared/nameSearch'
 import { footValues, formatPounds, hiddenAttributes, isGoalkeeper, visibleAttributes } from '@shared/playerView'
 import { POSITION_KEYS, positionsLabel } from '@shared/positions'
 import { FALLBACK_NORM, type RoleNorms } from '@shared/norms'
@@ -259,10 +260,23 @@ export function mockCandidates(query: CandidateQuery, empty: boolean): Candidate
 
 const listItem = ({ uid, name, age, position, club, ca, pa }: MockPlayer): EditorListItem => ({ uid, name, age, position, club, ca, pa })
 
+/** 이름 맞추기가 훑는 이름들(세이브 하나의 이름 목록과 같다. 색인은 PLAYERS마다 한 번만 만든다) */
+const MOCK_NAMES = PLAYERS.map((player) => player.name)
+
+/**
+ * 에디터 목록과 선수 찾기 창이 쓰는 목록. 실제 앱의 본체와 같은 함수(shared/nameSearch)로 맞춘다:
+ * 찾는 글이 없으면 내 팀 선수들, 숫자만 4자리 이상이면 그 고유 번호의 선수, 그 밖에는 띄어쓰기·악센트·대소문자를 가리지 않고 초성도 받는 이름 맞추기
+ * (이름의 앞부분이 맞는 선수가 먼저, 같은 무리는 현재 능력 순, 80명까지).
+ */
 export function mockEditorList(search: string, empty: boolean): { ok: boolean; message?: string; saveName?: string; items: EditorListItem[] } {
   if (empty) return { ok: false, message: '세이브 폴더에 세이브가 없습니다. 게임에서 한 번 저장해 주세요.', items: [] }
-  const wanted = search.trim()
-  const found = wanted ? PLAYERS.filter((player) => player.name.includes(wanted)) : PLAYERS.filter((player) => player.mine)
+  const query = parseNameQuery(search)
+  const found =
+    query === null
+      ? PLAYERS.filter((player) => player.mine)
+      : query.kind === 'uid'
+        ? PLAYERS.filter((player) => player.uid === query.uid)
+        : rankNames(nameIndexFor(PLAYERS, MOCK_NAMES), query, (k) => PLAYERS[k].ca, 80).map((k) => PLAYERS[k])
   return { ok: true, saveName: '가온 시티 2025.fm', items: found.map(listItem) }
 }
 

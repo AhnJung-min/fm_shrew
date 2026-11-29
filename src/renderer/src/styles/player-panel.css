@@ -13,27 +13,113 @@
 .drawer.player-drawer {
   width: 460px;
 }
+/*
+  900px 이하에서는 창이 사이드바(56px) 옆의 화면을 모두 덮는다(narrow.css의 .drawer가 inset으로 자리를 잡는다).
+  폭을 460px로 두면 861~900px에서 왼쪽과 오른쪽 자리가 모두 정해져 창이 왼쪽에 붙으므로, 그 폭에서는 폭을 자리에 맡긴다.
+*/
+@media (max-width: 900px) {
+  .drawer.player-drawer {
+    width: auto;
+  }
+}
+/* 창 자신은 초점을 받기만 하는 틀이라(Esc를 듣는다) 초점 링을 그리지 않는다. 안의 단추들은 제 링을 그린다 */
+.drawer.player-drawer:focus-visible {
+  outline: none;
+}
 .player-drawer .drawer-head h2 {
   font-size: 22px;
 }
+.pl-headtext {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 붙는 자리(DrawerDock)가 없는 화면에서 오른쪽에 얹는 창(PlayerPanelHost). 위에 얹히므로 그림자를 쓴다 */
+.pl-host {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-overlay);
+  display: flex;
+}
+.pl-host > .drawer.player-drawer {
+  height: 100%;
+  box-shadow: var(--shadow-float);
+}
+
 .pl-body {
   display: grid;
-  gap: 22px;
+  gap: 18px;
   align-content: start;
   padding-bottom: 28px;
 }
-.pl-wait {
+/* 큰 숫자, 기준 한 줄, 강점·약점은 한 묶음이다(안쪽 간격이 바깥보다 좁다) */
+.pl-top {
+  display: grid;
+  gap: 10px;
+}
+
+/* 큰 숫자 아래 기준 한 줄: 선수 정보 창에서 '무엇을 기준으로 보는지'를 말하는 단 하나의 자리. 색 없이 적는다 */
+.pl-basis {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--text);
   font-size: 14px;
+  line-height: var(--lh-short);
 }
-/* 게임이 꺼져 있어 세이브 값을 보여 주는 것은 평소 상태라 경고색을 쓰지 않는다 */
-.pl-source {
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  background: var(--info-soft);
+.pl-basis > span {
+  min-width: 0;
+}
+
+/* 강점·약점과 눈에 띄는 숨은 능력치: 이름 열과 값 열로 줄을 맞춘다 */
+.pl-sw {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  padding: 2px 2px 0;
+}
+.pl-sw > div {
+  display: contents;
+}
+.pl-sw dt {
   color: var(--text-2);
-  font-size: 13.5px;
+  font-size: var(--fs-micro);
+  font-weight: var(--fw-strong);
+  line-height: 26px;
 }
+.pl-sw dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  min-width: 0;
+  margin: 0;
+}
+.pl-sw-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.pl-sw-item .attr-chip {
+  height: 24px;
+  min-width: 28px;
+  font-size: var(--fs-small);
+}
+.pl-sw-item .attr-chip.ranged {
+  font-size: var(--fs-micro);
+}
+.pl-sw-none {
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 26px;
+}
+
 .pl-foot {
   display: flex;
   flex-wrap: wrap;

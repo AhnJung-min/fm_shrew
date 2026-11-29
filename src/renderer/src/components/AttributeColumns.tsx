@@ -7,11 +7,19 @@ import { attrBand, attrText, attrTitle } from '@/lib/format'
 
 const ORDER = ['technical', 'goalkeeping', 'mental', 'physical'] as const
 
+/** 그 역할의 능력치 구분: 핵심은 이름을 굵게(.attr-core), 도움은 보통 굵기로 본문색(.attr-support), 나머지는 보조 글자색 그대로(C-04) */
+export interface AttrEmphasis {
+  core: readonly string[]
+  support: readonly string[]
+}
+
 type ViewProps = {
   mode: 'view'
   attributes: ProfileAttribute[]
   /** 스카우트 정보가 부족해 범위로 나온 능력치의 표 칸 */
   rangeOf?: (id: string) => CellValue | undefined
+  /** 주면 능력치 이름의 굵기로 그 역할의 핵심과 도움을 알린다. 숫자 칸의 색은 건드리지 않고, 능력치는 늘 게임 화면과 같은 자리·순서로 모두 보인다 */
+  emphasis?: AttrEmphasis
 }
 
 type EditProps = {
@@ -30,6 +38,8 @@ type EditProps = {
 export function AttributeColumns(props: ViewProps | EditProps) {
   const { attributes } = props
   const groups = ORDER.filter((group) => attributes.some((attribute) => attribute.group === group))
+  const emphasis = props.mode === 'view' ? props.emphasis : undefined
+  const weightOf = (id: string): string | undefined => (emphasis?.core.includes(id) ? 'attr-core' : emphasis?.support.includes(id) ? 'attr-support' : undefined)
   return (
     <div className={`pl-cols ${props.mode === 'edit' ? 'editing' : ''}`}>
       {groups.map((group) => (
@@ -43,10 +53,10 @@ export function AttributeColumns(props: ViewProps | EditProps) {
                   const range = props.rangeOf?.(attribute.id)
                   return (
                     <li key={attribute.id}>
-                      <span>{attribute.label}</span>
+                      <span className={weightOf(attribute.id)}>{attribute.label}</span>
                       <span
                         className={`attr-chip ${attrBand(range?.num ?? attribute.value)} ${range ? 'ranged' : ''}`}
-                        title={range ? attrTitle(attribute.label, range) : `${attribute.label}: ${attribute.value} (${abilityWord(attribute.value)})`}
+                        data-tip={range ? attrTitle(attribute.label, range) : `${attribute.label}: ${attribute.value} (${abilityWord(attribute.value)})`}
                       >
                         {range ? attrText(range) : attribute.value}
                       </span>

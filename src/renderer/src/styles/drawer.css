@@ -34,6 +34,8 @@
   font-size: 21px;
   font-weight: var(--fw-title);
   letter-spacing: -0.01em;
+  /* 긴 이름(로마자 둘째 낱말까지, 한글 네 낱말)은 줄을 바꿔 다 보이게 한다 */
+  overflow-wrap: anywhere;
 }
 .drawer-body {
   flex: 1;
@@ -55,35 +57,5 @@
   margin: 0;
   color: var(--text);
   overflow-wrap: anywhere;
-}
-
-.attr-group h3 {
-  margin: 14px 0 4px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--line);
-  color: var(--text-2);
-  font-size: 12.5px;
-  font-weight: var(--fw-strong);
-}
-.attr-list {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  column-gap: 20px;
-  margin: 0;
-}
-.attr-list div {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 0;
-  font-size: 14px;
-}
-.attr-list dt {
-  color: var(--text-2);
-}
-.attr-list dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
 }
 
