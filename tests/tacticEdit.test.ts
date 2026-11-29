@@ -196,6 +196,19 @@ describe('초안 시작: 프리셋, 저장된 전술 그대로, 복사', () => {
     expect(saved.sharePct).toBe(40)
   })
 
+  it('초안은 순수한 자료라서 JSON으로 쓰고 읽어도 같고, 읽은 것으로 이어서 고치고 저장할 수 있다(화면이 사라져도 남겨 둘 수 있다)', () => {
+    let draft = start('4-3-3')
+    draft = accepted(moveSlot(draft, catalog, 'oop', 1, cell('M', 'L')))
+    draft = accepted(setShare(draft, 35))
+    const revived = JSON.parse(JSON.stringify(draft)) as TacticDraft
+    expect(revived).toEqual(draft)
+    expect(isDirty(revived)).toBe(true)
+    expect(revived.history).toHaveLength(2)
+    const more = accepted(setName(revived, '낮은 블록'))
+    expect(undo(undo(undo(more))).tactic).toEqual(draft.initial)
+    expect(saveDraft(more, catalog, setOf(['a'])).ok).toBe(true)
+  })
+
   it('uniqueTacticId: user:<stamp>, 이미 있으면 -2, -3을 붙인다(시계도 난수도 쓰지 않는다)', () => {
     const set: TacticSet = { catalog: 'fm26', tactics: [presetTactic('4-4-2', catalog, 'user:k1'), presetTactic('4-4-2', catalog, 'user:k1-2'), presetTactic('4-4-2', catalog, 'x')], mainId: 'x' }
     expect(uniqueTacticId(set, 'k0')).toBe('user:k0')

@@ -49,6 +49,14 @@ import {
  *
  * 숫자: 비중 0~100(SHARE_SCALE), 이름 길이(TACTIC_NAME_MAX), 전술 3개(TACTICS_PER_SAVE)는 shared/limits.ts의 구조 상수다.
  * 아래 두 값(비중 눈금 5, 되돌리기 개수)은 화면 편의 값이라 점수와 상관없다.
+ *
+ * 편집기가 쓰는 모양(시계도 난수도 이 모듈 밖에서 준다):
+ *   const set = currentSet(settings, saveKey, catalog)
+ *   let draft = base ? draftFromTactic(base) : draftFromPreset(presetId, catalog, uniqueTacticId(set, Date.now()))
+ *   const result = moveSlot(draft, catalog, 'oop', index, cell)   // 다른 동작도 같은 꼴이다. draft = result.draft, 거절한 까닭은 result.reason, 함께 바꾼 것은 result.adjustments
+ *   const check = checkDraft(draft, catalog, set)                // check.canSave, check.blocking(자리·국면이 붙은 까닭), check.notes
+ *   const saved = saveDraft(draft, catalog, set)                 // saved.ok이면 api.tacticsSave(saveKey, saved.set)
+ * 초안은 JSON으로 쓰고 읽을 수 있는 순수한 자료라서 화면이 사라져도 남겨 둘 수 있다.
  */
 
 /** 비중을 고르는 눈금(5씩). 전술은 0~100의 어떤 정수든 받지만(validateTactic) 편집기는 이 눈금으로만 바꾼다 */
@@ -464,17 +472,14 @@ export function finalTactic(draft: TacticDraft): Tactic {
 }
 
 /**
- * 초안을 묶음에 넣은 새 묶음을 만든다(저장할 묶음. 이것을 tacticsSave로 보낸다). 막는 문제가 있거나 묶음이 받아 주지 않으면 ok가 아니고 묶음도 없다.
+ * 초안을 묶음에 넣은 새 묶음을 만든다(저장할 묶음. 이것을 tacticsSave로 보낸다). 막는 문제가 있거나 묶음이 받아 주지 않으면 ok가 아니고 묶음도 없다
+ * (checkDraft가 된다고 할 때만 저장한다. 본체도 저장할 때 validateTacticSet으로 다시 검사한다).
  * 같은 번호의 전술이 묶음에 있으면 그 자리를 바꾸고(주 전술은 그대로), 없으면 끝에 더한다(주 전술은 그대로, 3개가 차 있으면 거절).
- * 마지막에 validateTacticSet으로 묶음 전체를 한 번 더 본다(본체도 저장할 때 다시 검사한다).
  */
 export function saveDraft(draft: TacticDraft, catalog: RoleCatalog, set: TacticSet): SaveResult {
   const check = checkDraft(draft, catalog, set)
   const mode = placement(set, draft.tactic.id)
   if (!check.canSave) return { ok: false, mode, problems: check.blocking }
   const tactic = finalTactic(draft)
-  const next = placed(set, tactic, mode)
-  const problems = validateTacticSet(next, catalog)
-  if (problems.length > 0) return { ok: false, mode, problems }
-  return { ok: true, set: next, tactic, mode, problems: [] }
+  return { ok: true, set: placed(set, tactic, mode), tactic, mode, problems: [] }
 }
