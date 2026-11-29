@@ -1019,7 +1019,7 @@ export class WorldService {
     const { world } = loaded
     const query = parseNameQuery(search)
     if (query !== null) {
-      // 이름이 없거나 번호가 0인 기록은 어느 쪽으로도 뺀다(힘이 유한하지 않은 수면 rankNames가 그 선수를 뺀다)
+      // 이름이 없거나 번호가 0인 기록은 번호로도 이름으로도 찾지 않는다(예전과 같다). rankNames는 힘이 유한하지 않은 수인 선수를 뺀다
       const usable = (k: number): boolean => Boolean(world.names[k]) && world.uids[k] !== 0
       let found: number[]
       if (query.kind === 'uid') {
