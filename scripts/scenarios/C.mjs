@@ -69,6 +69,31 @@ const VISIBLE_AT_CENTER = (selector) => `(() => {
   return !!top && el.contains(top)
 })()`
 
+/** 맥락 줄의 조작 칸(.ctx-control: 자리 단추와 직접 고르기의 역할 상자)이 줄의 안쪽(좌우 여백 28px을 뺀 곳) 안에 온전히 있는가. 줄은 넘치면 자르므로(overflow: hidden) 잘림을 이 값으로 본다 */
+const CTX_CONTROL_INSIDE = `(() => {
+  const ctx = document.querySelector('.ctx').getBoundingClientRect()
+  const control = document.querySelector('.ctx-control').getBoundingClientRect()
+  return control.width > 0 && control.left >= ctx.left && control.right <= ctx.right - 28 + 0.5
+})()`
+const CTX_CONTROL_NUMBERS = `(() => {
+  const ctx = document.querySelector('.ctx').getBoundingClientRect()
+  const control = document.querySelector('.ctx-control').getBoundingClientRect()
+  return { controlRight: Math.round(control.right), ctxInnerRight: Math.round(ctx.right - 28), ctxHeight: Math.round(ctx.height) }
+})()`
+
+/** 뎁스 차트가 가로로 밀리지 않고(scrollWidth ≤ clientWidth), 모든 자리 상자가 차트의 보이는 폭 안에 온전히 있는가 */
+const DEPTH_FITS = `(() => {
+  const depth = document.querySelector('.depth')
+  if (!depth || depth.scrollWidth > depth.clientWidth + 1) return false
+  const box = depth.getBoundingClientRect()
+  const slots = [...document.querySelectorAll('.depth-slot')]
+  return slots.length >= 11 && slots.every((slot) => { const b = slot.getBoundingClientRect(); return b.left >= box.left - 0.5 && b.right <= box.right + 0.5 })
+})()`
+const DEPTH_NUMBERS = `(() => {
+  const depth = document.querySelector('.depth')
+  return { scrollWidth: depth.scrollWidth, clientWidth: depth.clientWidth, slots: document.querySelectorAll('.depth-slot').length, pitchHeight: Math.round(document.querySelector('.pitch').getBoundingClientRect().height) }
+})()`
+
 /** 지금 줄의 이름 칸 가운데가 가려지지 않았는가(위에 덮인 것이 없는가) */
 const CURSOR_NOT_COVERED = `(() => {
   const row = ${CURSOR}
@@ -150,7 +175,18 @@ const keys = [
       { wait: 300 },
       { assert: "document.querySelector('.ctx').getBoundingClientRect().height <= 44", message: '1304×800: 맥락 줄 높이가 44px 이하다' },
       { assert: "[...document.querySelectorAll('.ctx-fact')].every((el) => el.scrollWidth <= el.clientWidth + 1)", message: '1304×800: 사실이 모두 잘리지 않고 다 보인다' },
-      { shot: 'end' }
+      { shot: 'end' },
+      // 줄 높이는 CSS가 44px로 잘라 두므로(overflow: hidden) 높이 단언만으로는 오른쪽 조작이 잘려도 알 수 없다: 조작 칸(자리 단추, 역할 상자)의 끝이 줄의 안쪽 끝을 넘지 않는지 잰다.
+      // 960×700에서 기본(가장 급한 자리를 따라감)일 때와 직접 고르기(역할 상자가 나온다)일 때 모두 본다
+      { viewport: '960x700' },
+      { wait: 400 },
+      { assert: CTX_CONTROL_INSIDE, message: '960×700: 자리 단추를 담은 조작 칸이 맥락 줄의 안쪽 끝을 넘지 않는다(잘리지 않는다)' },
+      { measure: { name: 'ctx-control-auto-960', eval: CTX_CONTROL_NUMBERS } },
+      ...PICK_SLOT(10),
+      { assert: `${PICKER_NAME} === '직접 고르기' && document.querySelector('.ctx select.field') !== null`, message: '(준비) 960×700: 직접 고르기를 골라 역할 상자가 나왔다' },
+      { assert: CTX_CONTROL_INSIDE, message: '960×700 직접 고르기: 자리 단추와 역할 상자를 담은 조작 칸이 맥락 줄의 안쪽 끝을 넘지 않는다(잘리지 않는다)' },
+      { assert: "document.querySelector('.ctx').getBoundingClientRect().height <= 44", message: '960×700 직접 고르기: 맥락 줄이 한 줄(44px 이하)이다' },
+      { measure: { name: 'ctx-control-manual-960', eval: CTX_CONTROL_NUMBERS } }
     ]
   },
   {
@@ -559,6 +595,20 @@ const keys = [
       { assert: `${VISIBLE_AT_CENTER('.drawer-head .btn.icon')}`, message: '1304×800: 풀이를 펼쳐도 붙은 창의 닫기 단추가 가려지지 않는다' },
       { assert: "document.querySelector('.bd-body').getBoundingClientRect().right <= document.querySelector('.table-wrap > .drawer').getBoundingClientRect().left + 0.5", message: '1304×800: 펼친 풀이는 표의 폭 안에 있고 붙은 창의 자리를 비킨다' },
       { assert: `${VISIBLE_AT_CENTER('.bd-total')} && ${VISIBLE_AT_CENTER('.bd-more')}`, message: '1304×800: 총점과 계산 방법 단추가 보인다' },
+      // 마우스: 펼친 풀이 안의 글자는 초점이 닿지 않는다. 눌러도 초점이 풀이 틀 안에 남아 풀이가 접히지 않는다(초점이 본문(main)으로 가면 '풀이 밖으로 나갔다'고 보고 접던 것).
+      // 실제 마우스 누름(Input.dispatchMouseEvent)이라 브라우저의 초점 옮기기가 그대로 돈다
+      { click: '.bd-body .bd-note' },
+      { assert: "document.querySelector('.bd-body') !== null && document.querySelector('.reco').contains(document.activeElement)", message: '1304×800: 펼친 풀이 안의 항목 설명 글자를 마우스로 눌러도 풀이가 그대로이고 초점이 풀이 틀 안에 남는다' },
+      { click: '.bd-body .bd-formula' },
+      { assert: "document.querySelector('.bd-body') !== null && document.querySelector('.reco').contains(document.activeElement)", message: '1304×800: 합계식 글자를 눌러도 풀이가 그대로다' },
+      { click: '.bd-body .bd-line' },
+      { assert: "document.querySelector('.bd-body') !== null && document.querySelector('.reco').contains(document.activeElement)", message: '1304×800: 등급 문장 글자를 눌러도 풀이가 그대로다' },
+      { assert: "getComputedStyle(document.querySelector('.reco')).outlineStyle === 'none' || getComputedStyle(document.querySelector('.reco')).outlineWidth === '0px'", message: '글자를 눌러 초점을 받은 풀이 틀은 초점 링을 그리지 않는다' },
+      // 글자를 누른 뒤에도 Esc가 풀이를 접고 초점이 펼침 단추로 간다(초점이 풀이 틀에 있어도 글쇠를 풀이가 받는다)
+      { key: 'Escape' },
+      { assert: "document.querySelector('.bd-body') === null && document.activeElement === document.querySelector('.bd-toggle')", message: '풀이 안의 글자를 누른 뒤에도 Esc로 접히고 초점이 펼침 단추로 간다' },
+      { click: '.bd-chevron' },
+      { wait: { until: "document.querySelector('.bd-body') !== null" } },
       // 키보드: 펼친 풀이에서 Tab으로 표에 닿으면 접힌다
       { eval: "document.querySelector('.bd-toggle').focus()" },
       { key: 'Tab' },
@@ -600,6 +650,8 @@ const keys = [
       { assert: `${VISIBLE_AT_CENTER('.bd-more')}`, message: '960×700: 계산 방법 단추가 창에 가려지지 않는다' },
       { assert: `${VISIBLE_AT_CENTER('.ui-help')}`, message: '960×700: 풀이 머리의 물음표도 가려지지 않는다' },
       { assert: "document.querySelector('.bd-body').getBoundingClientRect().right <= document.querySelector('.table-wrap > .drawer').getBoundingClientRect().left + 0.5", message: '960×700: 펼친 풀이가 얹힌 창의 왼쪽에 들어간다' },
+      { click: '.bd-body .bd-note' },
+      { assert: "document.querySelector('.bd-body') !== null && document.querySelector('.reco').contains(document.activeElement)", message: '960×700: 펼친 풀이 안의 글자를 마우스로 눌러도 풀이가 그대로이고 초점이 풀이 틀 안에 남는다' },
       { click: '.bd-more' },
       { wait: { until: `${DIALOG} !== null` } },
       { key: 'Escape' },
@@ -826,7 +878,8 @@ const keys = [
     ]
   },
   {
-    // 전술판과 붙은 창(1304×800): 창이 붙은 동안 전술판은 한 단이라 경기장이 읽을 수 있게 남고 선수 이름이 잘리지 않는다
+    // 전술판·뎁스 차트와 붙은 창(1304×800과 가장 좁게 붙는 1185×727@1.1): 창이 붙은 동안 전술판은 한 단이라 경기장이 읽을 수 있게 남고 선수 이름이 잘리지 않으며,
+    // 뎁스 차트는 가로로 밀리지 않고 자리 상자가 줄을 바꿔 차트 폭 안에 들어온다
     name: 'keys-tactics-docked',
     viewport: '1304x800',
     steps: [
@@ -842,10 +895,23 @@ const keys = [
       { click: { selector: '[aria-label="보기 방식"] button', text: '뎁스 차트' } },
       { wait: { until: "document.querySelector('.depth-player') !== null" } },
       { assert: "document.querySelector('.table-wrap > .player-drawer') !== null", message: '뎁스 차트 보기에서도 창이 붙어 있다' },
+      // 뎁스 차트: 창이 붙어도 차트가 가로로 밀리지 않고(172px 밀리던 것), 오른쪽 열의 자리 상자까지 차트 폭 안에 온전히 보인다
+      { assert: DEPTH_FITS, message: '1304×800: 창이 붙은 뎁스 차트가 가로로 밀리지 않고 모든 자리 상자가 차트 폭 안에 있다' },
+      { measure: { name: 'depth-docked-1304', eval: DEPTH_NUMBERS } },
       { shot: 'depth' },
-      // 창을 닫으면 전술판이 두 단으로 돌아온다(1304×800)
+      // 가장 좁게 붙는 폭(1185×727@1.1: 1304×800 창에서 글자 크기 110%)에서도 같다
+      { viewport: '1185x727@1.1' },
+      { wait: 500 },
+      { assert: "document.querySelector('.table-wrap > .player-drawer') !== null && document.querySelector('.depth-player') !== null", message: '(준비) 1185×727@1.1: 창이 붙은 채 뎁스 차트다' },
+      { assert: DEPTH_FITS, message: '1185×727@1.1: 창이 붙은 뎁스 차트가 가로로 밀리지 않고 모든 자리 상자가 차트 폭 안에 있다' },
+      { measure: { name: 'depth-docked-1185', eval: DEPTH_NUMBERS } },
       { click: { selector: '[aria-label="보기 방식"] button', text: '전술판' } },
       { wait: { until: "document.querySelector('.tp-slot') !== null" } },
+      { assert: "document.querySelector('.tp-pitch').getBoundingClientRect().width >= 400 && [...document.querySelectorAll('.tp-name')].every((el) => el.scrollWidth <= el.clientWidth + 1)", message: '1185×727@1.1: 창이 붙은 전술판도 경기장 폭이 400px 이상이고 선수 이름이 잘리지 않는다' },
+      { measure: { name: 'tp-pitch-width-1185', eval: "Math.round(document.querySelector('.tp-pitch').getBoundingClientRect().width)" } },
+      { viewport: '1304x800' },
+      { wait: 400 },
+      // 창을 닫으면 전술판이 두 단으로 돌아온다(1304×800)
       { click: '.drawer-head .btn.icon' },
       { wait: { until: `${PANEL} === null` } },
       { assert: "getComputedStyle(document.querySelector('.tactics')).gridTemplateColumns.split(' ').length === 2", message: '창을 닫으면 전술판이 다시 두 단(경기장, 옆 패널)이다' }
