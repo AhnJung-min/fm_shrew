@@ -1,38 +1,45 @@
 import { ClubLogo } from '@/components/ClubLogo'
-import {
-  Archive,
-  House,
-  LayoutDashboard,
-  PencilRuler,
-  Scale,
-  Settings as SettingsIcon,
-  UserSearch,
-  Users,
-  type LucideIcon
-} from 'lucide-react'
+import { ConnectionButton } from '@/components/shell/ConnectionButton'
+import { SearchField } from '@/components/shell/SearchField'
+import { Tag } from '@/components/ui/Tag'
+import { Archive, LayoutDashboard, PanelLeftClose, PanelLeftOpen, PencilRuler, Scale, Settings as SettingsIcon, UserSearch, Users, type LucideIcon } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { APP_NAME } from '@shared/appInfo'
 import type { LinkStatus } from '@shared/game'
+import { onAction } from '@/lib/actions'
 import { useEditorState } from '@/lib/editorStore'
+import { KEYMAP } from '@/lib/keymap'
+import { readPref, writePref } from '@/lib/localPref'
+import type { Route } from '@/lib/nav'
+import { sceneParam } from '@/lib/preview'
 
-export type Route = 'dashboard' | 'home' | 'squad' | 'targets' | 'compare' | 'editor' | 'backups' | 'settings'
+/** 화면 id의 타입은 lib/nav.ts가 정한다. 옛 import가 그대로 돌도록 여기서도 다시 내보낸다 */
+export type { Route } from '@/lib/nav'
 
-interface NavEntry {
-  id: Route | null
+interface MenuEntry {
+  id: Route
   label: string
-  /** 이 화면에서 하는 일(메뉴 아래 작은 글씨) */
+  /** 이 화면에서 하는 일(메뉴 이름 풍선에 보인다. 메뉴 아래에 한 줄로 두지 않는다) */
   hint: string
   icon: LucideIcon
-  /** 아직 만들지 않은 화면이면 몇 단계에서 나오는지 */
-  later?: string
 }
 
-const ENTRIES: NavEntry[] = [
-  { id: 'dashboard', label: '대시보드', hint: '구단 현황과 할 일', icon: LayoutDashboard },
-  { id: 'home', label: '시작', hint: 'FM 연결과 세이브 고르기', icon: House },
-  { id: 'squad', label: '스쿼드', hint: '내 팀 선수 능력치와 뎁스', icon: Users },
-  { id: 'targets', label: '영입 후보', hint: '모든 구단에서 선수 찾기', icon: UserSearch },
-  { id: 'compare', label: '선수 비교', hint: '최대 3명 나란히 보기', icon: Scale },
-  { id: 'editor', label: '에디터', hint: '능력치를 고쳐 게임에 넣기', icon: PencilRuler },
-  { id: 'backups', label: '백업', hint: '세이브 사본과 되돌리기', icon: Archive }
+/**
+ * 메뉴 세 묶음(묶음 이름은 적지 않고 구분선만 둔다): 판단(대시보드·스쿼드·영입 후보) / 도구(선수 비교·에디터·백업) / 설정.
+ * '시작'은 메뉴에 없다. 연결 화면은 아래의 연결 단추가 연다(id는 'home' 그대로).
+ */
+const GROUPS: MenuEntry[][] = [
+  [
+    { id: 'dashboard', label: '대시보드', hint: '구단 현황과 할 일', icon: LayoutDashboard },
+    { id: 'squad', label: '스쿼드', hint: '내 팀 선수 능력치와 뎁스', icon: Users },
+    { id: 'targets', label: '영입 후보', hint: '모든 구단에서 선수 찾기', icon: UserSearch }
+  ],
+  [
+    { id: 'compare', label: '선수 비교', hint: '최대 3명 나란히 보기', icon: Scale },
+    { id: 'editor', label: '에디터', hint: '능력치를 고쳐 게임에 넣기', icon: PencilRuler },
+    { id: 'backups', label: '백업', hint: '세이브 사본과 되돌리기', icon: Archive }
+  ],
+  [{ id: 'settings', label: '설정', hint: '화면 색과 글자 크기, AI 키, 역할 가중치', icon: SettingsIcon }]
 ]
 
 /**
@@ -56,103 +63,110 @@ export function BrandMark(props: { size?: number }) {
   )
 }
 
+/** 사이드바가 저절로 접히는 창 너비(CSS 픽셀). 이 너비 이하에서는 아이콘만 보이는 56px 폭이다 */
+const NARROW_QUERY = '(max-width: 900px)'
+
+/** 지금 창이 좁아서 사이드바가 저절로 접혀야 하는가(창 크기와 글자 크기 배율에 따라 바뀐다) */
+function useNarrow(): boolean {
+  const subscribe = useCallback((onChange: () => void) => {
+    const query = window.matchMedia(NARROW_QUERY)
+    query.addEventListener('change', onChange)
+    return () => query.removeEventListener('change', onChange)
+  }, [])
+  return useSyncExternalStore(subscribe, () => window.matchMedia(NARROW_QUERY).matches)
+}
+
+const COLLAPSED_KEY = 'fmb.sidebar.collapsed'
+const parseCollapsed = (raw: string): boolean | undefined => (raw === '1' ? true : raw === '0' ? false : undefined)
+
+/** 글쇠 표에서 읽은 접기 글쇠의 모양('Ctrl+B') */
+const TOGGLE_KEYS = KEYMAP.find((binding) => binding.action === 'sidebar.toggle')?.keys ?? 'Ctrl+B'
+
+/**
+ * 접힘: 고른 것은 이 PC에 기억하고(fmb.sidebar.collapsed) 다시 켜도 그대로다. 미리보기 ?collapsed는 처음 한 번 접힌 채로 시작하게만 하고 기억하지 않는다
+ * (사진을 찍을 때 다음 장면으로 새어 나가지 않게). 창이 좁으면(900px 이하) 고른 것과 상관없이 접힌다.
+ */
+function useCollapsed(): { collapsed: boolean; narrow: boolean; toggle(): void } {
+  const narrow = useNarrow()
+  const [chosen, setChosen] = useState<boolean>(() => sceneParam('collapsed') !== null || readPref(COLLAPSED_KEY, parseCollapsed, false))
+  const latest = useRef({ chosen, narrow })
+  latest.current = { chosen, narrow }
+  const toggle = useCallback(() => {
+    // 좁은 창에서는 눈에 보이는 바뀜이 없으니 기억한 것도 건드리지 않는다
+    if (latest.current.narrow) return
+    const next = !latest.current.chosen
+    latest.current.chosen = next
+    writePref(COLLAPSED_KEY, next ? '1' : '0')
+    setChosen(next)
+  }, [])
+  // Ctrl+B와 단추가 같은 동작이다
+  useEffect(() => onAction('sidebar.toggle', toggle), [toggle])
+  return { collapsed: chosen || narrow, narrow, toggle }
+}
+
 export function Sidebar(props: { route: Route; onNavigate: (route: Route) => void; link: LinkStatus }) {
   const { route, onNavigate, link } = props
-  const { game, data } = link
+  const { data } = link
+  const { collapsed, narrow, toggle } = useCollapsed()
   /** 에디터에서 고쳐 두고 아직 게임에 넣지 않은 선수 수 */
   const edited = useEditorState().pending.size
-  const gameLine = !game.connected
-    ? 'FM이 꺼져 있습니다'
-    : game.pluginOld
-      ? 'FM을 다시 켜야 합니다(플러그인 옛 버전)'
-      : game.loaded
-        ? `FM 연결됨 (${game.team})`
-        : 'FM 연결됨 (메인 메뉴)'
-
-  // FM이 꺼져 있거나 세이브 파일 값을 쓰는 것은 평소 상태라 중립 점으로 두고, 옛 플러그인 같은 진짜 문제만 주황으로 알린다
-  const gameDot = game.connected && !game.pluginOld ? 'on' : game.connected ? 'warn' : 'idle'
-  const saveDot = data.save && data.source === 'game' ? 'on' : data.save && game.connected ? 'warn' : 'idle'
-  const saveLine = data.save
-    ? `${data.save.name}: ${data.source === 'game' ? '게임의 지금 값을 쓰는 중' : '세이브에 저장된 값을 쓰는 중'}`
-    : '적용한 세이브 없음'
+  const toggleName = collapsed ? '메뉴 펴기' : '메뉴 접기'
 
   return (
-    <aside className="sidebar">
+    <aside className={collapsed ? 'sidebar collapsed' : 'sidebar'}>
       <div className="brand">
         <BrandMark size={34} />
-        <span>FM 보좌관</span>
+        <span className="brand-name">{APP_NAME}</span>
+        {!narrow && (
+          <button type="button" className="sidebar-toggle" aria-label={toggleName} aria-expanded={!collapsed} data-tip={`${toggleName} (${TOGGLE_KEYS})`} data-tip-side="right" onClick={toggle}>
+            {collapsed ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
+          </button>
+        )}
       </div>
       {data.club && (
-        <div className="sidebar-club" title="적용한 세이브의 내 구단">
+        <div className={collapsed ? 'sidebar-club sidebar-club-mini' : 'sidebar-club'} data-tip={collapsed ? data.club : '적용한 세이브의 내 구단'} data-tip-side="right">
           <ClubLogo uid={data.clubUid} size={28} />
-          <span>{data.club}</span>
+          {!collapsed && <span>{data.club}</span>}
         </div>
       )}
+      <SearchField collapsed={collapsed} />
 
       <nav className="nav" aria-label="화면">
-        {ENTRIES.map((entry) => {
-          const Icon = entry.icon
-          return (
-            <button
-              key={entry.label}
-              className="nav-item"
-              disabled={entry.id === null}
-              aria-current={entry.id === route ? 'page' : undefined}
-              aria-label={entry.label}
-              data-tip={entry.later ? `${entry.label}: ${entry.later}에서 추가됩니다` : `${entry.label}: ${entry.hint}`}
-              data-tip-side="right"
-              onClick={() => entry.id && onNavigate(entry.id)}
-            >
-              <Icon size={19} />
-              <span className="nav-text">
-                <span className="nav-label">{entry.label}</span>
-                <span className="nav-hint">{entry.hint}</span>
-              </span>
-              {entry.later && <span className="nav-later">{entry.later}</span>}
-              {entry.id === 'editor' && edited > 0 && (
-                <span className="tag edited nav-mark" title={`게임에 아직 넣지 않은 고친 선수 ${edited}명`} aria-label={`고친 선수 ${edited}명, 아직 게임에 넣지 않음`}>
-                  <span className="nav-mark-text">고침 {edited}</span>
-                </span>
-              )}
-            </button>
-          )
-        })}
-        <div className="nav-divider" />
-        <button
-          className="nav-item"
-          aria-current={route === 'settings' ? 'page' : undefined}
-          aria-label="설정"
-          data-tip="설정: AI 키, 역할 가중치"
-          data-tip-side="right"
-          onClick={() => onNavigate('settings')}
-        >
-          <SettingsIcon size={19} />
-          <span className="nav-text">
-            <span className="nav-label">설정</span>
-            <span className="nav-hint">AI 키, 역할 가중치</span>
-          </span>
-        </button>
+        {GROUPS.map((group, index) => (
+          <div key={group[0].id} className="nav-group">
+            {index > 0 && <div className="nav-divider" role="separator" />}
+            {group.map((entry) => {
+              const Icon = entry.icon
+              const marked = entry.id === 'editor' && edited > 0
+              // 화면 낭독이 읽는 이름: 글자가 숨는 접힌 모양에서도, 에디터의 '고침 N' 표지가 이름에서 빠지지 않는다
+              const name = marked ? `${entry.label}, 고침 ${edited}명, 게임에 아직 넣지 않음` : entry.label
+              return (
+                <button
+                  key={entry.id}
+                  type="button"
+                  className="nav-item"
+                  data-route={entry.id}
+                  aria-current={entry.id === route ? 'page' : undefined}
+                  aria-label={name}
+                  data-tip={`${entry.label}: ${entry.hint}`}
+                  data-tip-side="right"
+                  onClick={() => onNavigate(entry.id)}
+                >
+                  <Icon size={19} aria-hidden="true" />
+                  <span className="nav-label">{entry.label}</span>
+                  {marked && (
+                    <Tag tone="edited" className="nav-mark" tip={`게임에 아직 넣지 않은 고친 선수 ${edited}명`}>
+                      <span className="nav-mark-text">고침 {edited}</span>
+                    </Tag>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        ))}
       </nav>
 
-      <button className="status-card" title={data.note || '시작 화면에서 자세히 보기'} onClick={() => onNavigate('home')}>
-        <span className="status-row">
-          <span className={`dot ${gameDot}`} role="img" aria-label={gameLine} title={gameLine} />
-          <span>{gameLine}</span>
-        </span>
-        <span className="status-row">
-          <span className={`dot ${saveDot}`} role="img" aria-label={saveLine} title={saveLine} />
-          <span>
-            {data.save ? (
-              <>
-                <span className="status-save">{data.save.name}</span>
-                <span className="status-sub">{data.source === 'game' ? '게임의 지금 값을 쓰는 중' : '세이브에 저장된 값을 쓰는 중'}</span>
-              </>
-            ) : (
-              '적용한 세이브 없음'
-            )}
-          </span>
-        </span>
-      </button>
+      <ConnectionButton link={link} collapsed={collapsed} current={route === 'home'} onOpen={() => onNavigate('home')} />
     </aside>
   )
 }

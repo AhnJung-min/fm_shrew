@@ -89,3 +89,112 @@
   background: var(--good-soft);
   color: var(--good);
 }
+
+/* ---------- 대시보드 첫 실행(세이브를 적용하기 전): 길잡이 덩어리 하나와 한 번만 보이는 알림 ---------- */
+
+/* 첫 실행 화면은 위에서부터 알림, 길잡이 덩어리, 덩어리 아래 글 한 줄이 쌓인다(빈 패널을 늘어놓지 않는다) */
+.first-run-body {
+  display: grid;
+  gap: var(--sp-4);
+  align-content: start;
+}
+/* 길잡이 덩어리: 화면에서 가장 먼저 읽을 것 하나라서 첫 덩어리(hero)의 면과 둥글기를 쓴다 */
+.first-run {
+  display: grid;
+  gap: var(--sp-5);
+  width: 100%;
+  max-width: 640px;
+  margin: var(--sp-4) auto 0;
+  padding: var(--sp-5);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+  background: var(--raised);
+}
+.first-run-title {
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-title);
+  letter-spacing: -0.015em;
+}
+.first-run-line {
+  max-width: 56ch;
+  margin: 0;
+  color: var(--text-2);
+  line-height: var(--lh-para);
+}
+.first-run-action {
+  margin-top: var(--sp-1);
+}
+/* 덩어리 아래의 중립색 글 한 줄(덩어리와 같은 폭, 같은 왼쪽 선) */
+.first-run-note {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-para);
+}
+
+/* 메뉴가 바뀐 것을 한 번만 알리는 닫을 수 있는 한 줄(대시보드 맨 위. 격자 안에서도 한 줄을 다 쓴다) */
+.menu-notice {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 4px 4px 4px var(--sp-3);
+  border: 1px solid var(--neutral-edge);
+  border-radius: var(--radius-s);
+  background: var(--neutral-soft);
+  color: var(--text);
+}
+.menu-notice svg {
+  flex: none;
+  color: var(--text-2);
+}
+.menu-notice-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-small);
+}
+.menu-notice-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.menu-notice-close:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* 꺼진 기능 표지(FeatureOffTag): 중립 태그와 '바꾸는 법'. 새 색은 쓰지 않는다 */
+.feature-off {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+}
+.feature-off-how {
+  min-height: 32px;
+  padding: 0 var(--sp-1);
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: var(--fw-strong);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.feature-off-how:hover {
+  text-decoration-color: var(--text);
+}

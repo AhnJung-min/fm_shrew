@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { extrasOf } from '@shared/connect'
 import { NO_DATA, NO_GAME, type LinkStatus } from '@shared/game'
 import type { AppStatus, Settings as SettingsData } from '@shared/types'
@@ -6,10 +6,11 @@ import { api } from './api'
 import { PlayerPanelHost } from './components/drawer/PlayerPanelHost'
 import { SearchDialog } from './components/search/SearchDialog'
 import { SaveProblem } from './components/SaveProblem'
-import { Sidebar, type Route } from './components/Sidebar'
+import { Sidebar } from './components/Sidebar'
 import { onAction } from './lib/actions'
 import { editorStore } from './lib/editorStore'
 import { nextScale, useGlobalKeys } from './lib/keymap'
+import { initialRoute, nav, useNav, type Route } from './lib/nav'
 import { isPreview } from './lib/preview'
 import { settingsBus, useSettings } from './lib/settingsBus'
 import { Backups } from './screens/Backups'
@@ -20,21 +21,6 @@ import { Home } from './screens/Home'
 import { Settings } from './screens/Settings'
 import { Squad } from './screens/Squad'
 import { Targets } from './screens/Targets'
-
-const ROUTES: Route[] = ['dashboard', 'home', 'squad', 'targets', 'compare', 'editor', 'backups', 'settings']
-
-/** 주소의 #화면이름이 있으면 그 화면 */
-function hashRoute(): Route | null {
-  const fromHash = location.hash.replace('#', '') as Route
-  return ROUTES.includes(fromHash) ? fromHash : null
-}
-
-function initialRoute(): Route {
-  return hashRoute() ?? 'home'
-}
-
-/** 앱을 켠 뒤 이 시간 안에 세이브가 적용되면(지난번 세이브를 자동으로 다시 읽는 중) 대시보드로 연다 */
-const AUTO_OPEN_MS = 20_000
 
 /**
  * 적용한 세이브나 게임에서 받은 값이 바뀌면 달라지는 글자.
@@ -47,18 +33,15 @@ function dataKeyOf(link: LinkStatus): string {
 }
 
 export function App() {
-  const [route, setRoute] = useState<Route>(initialRoute)
-  /** 사용자가 화면을 직접 골랐는지(주소의 #화면이름 포함). 고르지 않았으면 세이브가 적용될 때 대시보드로 연다 */
-  const chosen = useRef(hashRoute() !== null)
-  const startedAt = useRef(Date.now())
-  const navigate = useCallback((next: Route): void => {
-    chosen.current = true
-    setRoute(next)
-  }, [])
+  /** 지금 화면은 화면 밖의 차례(lib/nav.ts)가 정한다. 처음 화면은 대시보드(주소의 #화면이름이 있으면 그 화면)다 */
+  const { route } = useNav()
+  const navigate = useCallback((next: Route): void => nav.go(next), [])
   const [status, setStatus] = useState<AppStatus | null>(null)
   /** 설정은 화면 전체가 하나로 본다(settingsBus). 본체가 바꾼 설정(알림 영역 메뉴의 '항상 위에 두기')도 여기로 들어온다 */
   const settings = useSettings()
   const [link, setLink] = useState<LinkStatus>({ game: NO_GAME, data: NO_DATA, busy: false })
+  /** 연결 상태를 처음 받았는가. 받기 전에는 '적용한 세이브 없음'으로 잘못 그리지 않게(처음 실행 안내가 잠깐 보이지 않게) 화면을 비워 둔다 */
+  const [linked, setLinked] = useState(false)
   /** 선수 비교에 담은 선수들(고유 번호) */
   const [compare, setCompare] = useState<number[]>([])
   /** 영입 후보에서 고른 선수를 에디터로 넘길 때 */
@@ -69,8 +52,15 @@ export function App() {
   useEffect(() => {
     const stopSettings = settingsBus.start()
     void api.getStatus().then(setStatus)
-    void api.linkStatus().then(setLink)
-    const stopLink = api.onLinkChanged(setLink)
+    void api
+      .linkStatus()
+      .then(setLink)
+      .catch(() => undefined)
+      .finally(() => setLinked(true))
+    const stopLink = api.onLinkChanged((next) => {
+      setLink(next)
+      setLinked(true)
+    })
     return () => {
       stopSettings()
       stopLink()
@@ -94,23 +84,17 @@ export function App() {
     if (isPreview()) document.documentElement.style.zoom = String(settings.uiScale ?? 1)
   }, [settings])
 
+  // 화면 차례: 뒤로(Alt+←, 마우스 옆 단추, 머리의 뒤로 단추)와 앞으로, 그리고 연결 화면 열기(연결 단추, 꺼진 기능 태그의 '바꾸는 법')를 듣는다.
+  // 주소의 #화면이름이 바뀌면(미리보기에서 주소를 직접 바꿀 때) 그 화면으로 간다
   useEffect(() => {
-    const onHash = (): void => {
-      chosen.current = true
-      setRoute(initialRoute())
-    }
+    const onHash = (): void => nav.go(initialRoute(location.hash))
     window.addEventListener('hashchange', onHash)
-    return () => window.removeEventListener('hashchange', onHash)
-  }, [])
-
-  // 켤 때 적용된 세이브가 있으면 시작 화면 대신 대시보드로 연다(사용자가 이미 화면을 골랐다면 그대로 둔다)
-  const hasSave = link.data.save !== null
-  useEffect(() => {
-    if (hasSave && !chosen.current && Date.now() - startedAt.current < AUTO_OPEN_MS) {
-      chosen.current = true
-      setRoute((current) => (current === 'home' ? 'dashboard' : current))
+    const stops = [onAction('nav.back', nav.back), onAction('nav.forward', nav.forward), onAction('connect.open', () => nav.go('home'))]
+    return () => {
+      window.removeEventListener('hashchange', onHash)
+      stops.forEach((stop) => stop())
     }
-  }, [hasSave])
+  }, [])
 
   // 다른 세이브를 적용하면 담아 둔 비교 선수는 비운다
   const savePath = link.data.save?.path ?? ''
@@ -130,7 +114,7 @@ export function App() {
     setStatus(await api.getStatus())
   }, [])
 
-  if (!settings) return null
+  if (!settings || !linked) return null
   const dataKey = dataKeyOf(link)
   // 세이브 형식 점검에 걸리면 점수가 나오는 화면을 막는다(백업·설정·에디터·시작은 그대로)
   const { check } = extrasOf(link)
@@ -140,13 +124,13 @@ export function App() {
     <div className="app">
       <Sidebar route={route} onNavigate={navigate} link={link} />
       <main className="main">
-        {blockedTitle && <SaveProblem title={blockedTitle} check={check} onGoHome={() => navigate('home')} />}
+        {blockedTitle && <SaveProblem title={blockedTitle} check={check} onConnect={() => navigate('home')} />}
         {!blockedTitle && route === 'dashboard' && (
           <Dashboard
             dataKey={dataKey}
             link={link}
             settings={settings}
-            onGoStart={() => navigate('home')}
+            onConnect={() => navigate('home')}
             onGoSquad={() => navigate('squad')}
             onFindTargets={(slot) => {
               setTargetSlot({ ...slot, at: Date.now() })
