@@ -927,7 +927,7 @@ describe('저장: 세이브마다 전술 3개(A-03)와 저장 전 자리 놓기'
 })
 
 describe('받은 값을 바꾸지 않는다', () => {
-  it('깊게 얼린 초안·묶음·칸·카탈로그 자료로 모든 동작을 불러 본다(받은 값은 그대로이고 던지지 않는다)', () => {
+  it('깊게 얼린 초안·묶음·칸으로 모든 동작을 불러 본다(받은 값은 그대로이고 던지지 않는다)', () => {
     const set = deepFreeze(setOf(['a', 'b']))
     const target = deepFreeze(cell('M', 'L'))
     const stepped = deepFreeze(accepted(setShare(accepted(moveSlot(start('4-2-3-1', 'user:z'), catalog, 'ip', 0, cell('M', 'C'))), 60)))
@@ -986,9 +986,9 @@ describe('무작위 동작을 여러 번 해도 지켜지는 것', () => {
   /** 고르기 쉬운 이름(모두 지어낸 것, 40글자 이하) */
   const NAMES = ['빠른 역습', '촘촘한 수비', '측면 압박', '낮은 블록', '  앞에서 누르기  ']
 
-  it('자리 11 = 골키퍼 1 + 필드 10, 골키퍼 칸 고정, 검사 통과, 거절하면 그대로, 되돌리기 목록이 모형과 같다(5개 프리셋 × 여러 씨앗)', () => {
+  it('자리 11 = 골키퍼 1 + 필드 10, 골키퍼 칸 고정, 검사 통과, 거절하면 그대로, 되돌리기 목록이 모형과 같다(씨앗 여섯, 프리셋 5개를 돌려 가며)', () => {
     let accepted_ = 0
-    let refused_ = 0
+    let idle_ = 0
     let undone = 0
     for (const [seedAt, seed] of [11, 22, 33, 44, 55, 66].entries()) {
       const random = seeded(seed)
@@ -1011,7 +1011,7 @@ describe('무작위 동작을 여러 번 해도 지켜지는 것', () => {
         else if (kind === 4) result = setShare(draft, pick([null, ...Array.from({ length: 21 }, (_, at) => at * SHARE_STEP)]))
         else if (kind === 5) result = setName(draft, pick(NAMES))
         else if (kind === 6) {
-          // 일부러 거절당할 동작: 다른 자리가 있는 칸으로 옮기기, 골키퍼 옮기기
+          // 일부러 거절당하거나 바뀌지 않을 동작: 다른 자리가 있는 칸으로 옮기기(골키퍼 포함, 제 칸이면 바뀌는 것이 없다)
           const taken = draft.tactic.slots.map((slot) => slot[phase].cell)
           result = moveSlot(draft, catalog, phase, pick([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), pick(taken))
         } else {
@@ -1030,7 +1030,7 @@ describe('무작위 동작을 여러 번 해도 지켜지는 것', () => {
             accepted_++
           } else {
             expect(result.draft).toBe(before)
-            if (kind === 6) refused_++
+            if (kind === 6) idle_++
           }
           draft = result.draft
         }
@@ -1066,7 +1066,7 @@ describe('무작위 동작을 여러 번 해도 지켜지는 것', () => {
     }
     // 시험이 실제로 여러 갈래를 지났는지 센다
     expect(accepted_).toBeGreaterThan(300)
-    expect(refused_).toBeGreaterThan(30)
+    expect(idle_).toBeGreaterThan(30)
     expect(undone).toBeGreaterThan(20)
   })
 })
