@@ -84,11 +84,8 @@ async function backupSave(path: string): Promise<void> {
   }
 }
 
-/** 지난번에 적용했던 세이브가 그대로 있으면 다시 적용한다(앱을 켤 때마다 고르지 않아도 되게). */
-function applyLastSave(): void {
-  const last = settings.get().activeSave
-  if (last && existsSync(last)) void link.apply(last)
-}
+/** 앱을 켤 때 창이 먼저 뜬 뒤 지난 세이브를 다시 읽기 시작하기까지 기다리는 시간(세이브 하나를 읽는 데 몇 초 걸린다) */
+const RESTORE_DELAY_MS = 1200
 
 function createWindow(): void {
   mainWindow = new BrowserWindow({
@@ -232,7 +229,7 @@ function registerIpc(): void {
   // 게임 연결과 세이브 적용
   ipcMain.handle('link:status', () => link.status())
   ipcMain.handle('link:saves', () => link.saves())
-  // 앱이 확인하지 않은 게임 판의 세이브는 allowUnknownVersion을 줘야(사용자가 확인한 뒤) 적용한다. 앱을 켤 때의 자동 적용(applyLastSave)은 주지 않아 건너뛴다
+  // 앱이 확인하지 않은 게임 판의 세이브는 allowUnknownVersion을 줘야(사용자가 확인한 뒤) 적용한다. 앱을 켤 때의 자동 적용(link.restore)은 주지 않아 건너뛴다
   ipcMain.handle('link:apply', async (_event, path: string, options?: { allowUnknownVersion?: boolean }) => {
     const result = await link.apply(String(path), { allowUnknownVersion: options?.allowUnknownVersion === true })
     if (result.ok) settings.set({ activeSave: String(path) })
@@ -458,8 +455,8 @@ app.whenReady().then(async () => {
   await saveWatcher.start(settings.get().saveDir)
   // 게임이 켜져 있는지 계속 확인한다
   void link.run()
-  // 창이 먼저 뜬 뒤에 읽는다(세이브 하나를 읽는 데 몇 초 걸린다)
-  setTimeout(applyLastSave, 1200)
+  // 지난 세이브를 창이 먼저 뜬 뒤에 다시 읽는다. 그 차례가 끝날 때까지 상태는 '읽는 중'이라 첫 실행 길잡이가 잠깐 비치지 않는다
+  void link.restore(settings.get().activeSave, RESTORE_DELAY_MS)
 
   if (SMOKE_OUT) void runSmoke(SMOKE_OUT)
 
