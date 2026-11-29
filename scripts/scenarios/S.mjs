@@ -471,6 +471,10 @@ const firstRun = [
       { assert: "!/\\d+\\.\\d+\\.\\d+/.test(document.querySelector('.feature-off').textContent)", message: '?old: 화면에 보이는 글에는 버전 숫자가 없다' },
       { assert: "/0\\.11\\.0/.test(document.querySelector('.feature-off .ui-tag').dataset.tip) && /0\\.8\\.0/.test(document.querySelector('.feature-off .ui-tag').dataset.tip)", message: '?old: 버전 숫자(필요한 0.11.0, 지금 0.8.0)는 풍선(data-tip)에만 있다' },
       { assert: "document.querySelector('.game-cards .gc-off') !== null && !document.querySelector('.game-cards').textContent.includes('FM을 완전히 껐다가')", message: '?old: 옛 안내 문장 대신 표지가 있다' },
+      // 올리기 전에 태그를 화면 가운데로 올려 가라앉기를 기다린다. 태그가 화면 맨 아래에 붙은 채로 올리면, 올리는 걸음(hover)이 하는
+      // scrollIntoView가 일으킨 scroll 사건이 막 뜨려던 풍선을 닫는다(스크롤하면 풍선이 닫히는 것은 제품의 뜻이라 시나리오가 맞춘다)
+      { eval: "document.querySelector('.feature-off').scrollIntoView({ block: 'center' })" },
+      { wait: 300 },
       { hover: '.feature-off .ui-tag' },
       { wait: 600 },
       { assert: `${BUBBLE_OPEN} !== null && ${BUBBLE_OPEN}.textContent.includes('0.11.0')`, message: '?old: 태그에 마우스를 올리면 버전 숫자가 든 풍선이 뜬다' },
