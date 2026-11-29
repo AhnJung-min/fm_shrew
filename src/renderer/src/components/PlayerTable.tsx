@@ -183,9 +183,10 @@ export function PlayerTable(props: PlayerTableProps) {
     } else {
       el.scrollTo({ top: restoreTop(memory, resetKey, rowHeight, uids, 0), left: memory.left })
     }
-    // 미리보기 장면: 처음 그린 표 하나를 오른쪽으로 밀어 둔다(사진용)
+    // 미리보기 장면: 처음 그린 표 하나를 오른쪽으로 밀어 둔다(사진용). 개발 판은 이 효과를 두 번 돌리므로 기억에도 적어 둔다
     if (!sceneScrollDone && sceneParam('scene') === 'scroll-right') {
       sceneScrollDone = true
+      tableMemory.set(id, { left: SCENE_SCROLL })
       el.scrollLeft = SCENE_SCROLL
     }
     // 처음 그릴 때 한 번만(그 뒤의 바뀜은 아래 효과들이 맡는다)
@@ -329,11 +330,13 @@ export function PlayerTable(props: PlayerTableProps) {
     }
     const custom = renderCell?.(col, row)
     const empty = !custom && (!cell || cell.raw === '')
+    // 점수 칸은 숫자가 늘 칸의 같은 자리에서 시작하고 낱말이 뒤를 따른다(낱말 길이가 달라도 숫자가 한 줄로 선다)
+    const align = col === scoreCol ? 'score-col' : col.numeric ? 'right' : 'text'
     return (
       <td
         key={col.header}
-        className={`${col.numeric ? 'right' : 'text'} ${edge} ${stickyClass}`}
-        data-tip={!custom && !empty && cell && mayBeCut(cell.raw, widths[i]) ? cell.raw : undefined}
+        className={`${align} ${edge} ${stickyClass}`}
+        data-tip={!custom && !empty && cell && mayBeCut(cell.raw, widths[i]) ? cell.raw : narrow && empty ? `${col.label}: ${UNKNOWN_WORD}` : undefined}
       >
         {custom ?? (empty ? <span className="cell-empty">{narrow ? UNKNOWN_SHORT : UNKNOWN_WORD}</span> : plainText(cell))}
       </td>
@@ -384,13 +387,15 @@ export function PlayerTable(props: PlayerTableProps) {
             <tr className="heads">
               {ordered.map((col, i) => {
                 const active = sort?.header === col.header
-                // 이름 열은 값이 숫자처럼 보여도 왼쪽에 맞춘다
-                const right = col.numeric && i > 0
+                // 이름 열은 값이 숫자처럼 보여도 왼쪽에 맞춘다. 점수 칸은 숫자가 왼쪽에서 시작하므로 머리도 왼쪽이다
+                const isScore = col === scoreCol
+                const right = col.numeric && i > 0 && !isScore
                 const classes = [
                   i < pinCount ? 'sticky-col' : '',
                   i === pinCount - 1 ? 'sticky-end' : '',
                   i === 1 && pinCount === 2 ? 'pin-score' : '',
                   groupStart(i) ? 'group-start' : '',
+                  isScore ? 'score-col' : '',
                   right ? 'right' : ''
                 ]
                 return (
