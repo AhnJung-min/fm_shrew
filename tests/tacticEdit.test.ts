@@ -208,8 +208,13 @@ describe('초안 시작: 프리셋, 저장된 전술 그대로, 복사', () => {
 describe('칸 옮기기: 한 국면만 바뀌고 다른 국면은 그대로다', () => {
   it('공 미소유 시에 옮기면 공 소유 시는 모든 자리가 그대로이고, 옮긴 자리 말고는 공 미소유 시도 그대로다', () => {
     const before = start('4-2-3-1')
-    const result = moveSlot(before, catalog, 'oop', 1, cell('M', 'L'))
+    const target = cell('M', 'L')
+    const result = moveSlot(before, catalog, 'oop', 1, target)
     const after = accepted(result)
+    // 받은 칸 객체를 초안에 그대로 넣지 않는다(부른 쪽이 그 객체를 고쳐도 초안이 바뀌지 않게)
+    expect(after.tactic.slots[1].oop.cell).not.toBe(target)
+    target.lane = 'R'
+    expect(after.tactic.slots[1].oop.cell).toEqual(cell('M', 'L'))
     expect(after.tactic.slots).toHaveLength(11)
     expect(after.tactic.slots.map((slot) => slot.ip)).toEqual(before.tactic.slots.map((slot) => slot.ip))
     after.tactic.slots.forEach((slot, index) => {
@@ -347,6 +352,7 @@ describe('자리 바꾸기: 두 자리가 한 국면의 칸을 맞바꾼다', ()
     expectRefused(swapSlots(draft, catalog, 'ip', -1, 2), draft, '없는 자리입니다')
     expectRefused(swapSlots(draft, catalog, 'x' as never, 0, 2), draft, '없는 자리입니다')
     expectUnchanged(swapSlots(draft, catalog, 'ip', 2, 2), draft)
+    expectUnchanged(swapSlots(draft, catalog, 'oop', 10, 10), draft) // 골키퍼를 자기 자신과 바꾸는 것도 바뀌는 것이 없다
     const broken = draftFromTactic(mutated(draft.tactic, (copy) => (copy.slots[0].ip.cell = cell('ST', 'L'))))
     expectRefused(swapSlots(broken, catalog, 'ip', 0, 1), broken, '칸이 올바르지 않은 자리')
     // 같은 칸을 쓰는 두 자리(겹침)를 바꿔도 바뀌는 것이 없다
@@ -693,9 +699,34 @@ describe('검사: 막는 문제와 알림', () => {
     // 다른 포지션의 역할은 어느 칸이든 막는다
     const winger = draftFromTactic(mutated(presetTactic('3-5-2', catalog, 'g3'), (copy) => (copy.slots[7].oop.roleId = 'oop.OPWinger')))
     expect(checkDraft(winger, catalog).blocking.map((problem) => [problem.code, problem.index, problem.phase])).toEqual([['roleChoice', 7, 'oop']])
-    // 게임에서 가져온 목록 밖 역할이 칸 종류가 그대로인 자리에 있으면 옮기기·바꾸기가 건드리지 않는다
-    const kept = moveSlot(libero, catalog, 'oop', 0, cell('ST', 'CR'))
+    // 게임에서 가져온 목록 밖 역할(알림만 있는 것)은 칸 종류가 그대로인 자리에 있으면 같은 국면에서 다른 자리를 옮겨도 건드리지 않는다
+    const kept = moveSlot(libero, catalog, 'ip', 0, cell('AM', 'C'))
+    expect(kept.changed).toBe(true)
+    expect(slotKindOf(kept.draft.tactic, 7, 'ip')).toBe('DC.trio.side')
     expect(kept.draft.tactic.slots[7].ip.roleId).toBe('ip.Libero')
+    expect(kept.adjustments).toHaveLength(1)
+    expect(kept.adjustments[0]).toContain('1번째 자리의 공 소유 시 역할')
+    expect(checkDraft(kept.draft, catalog).notes).toEqual([expect.objectContaining({ code: 'roleUnconfirmed', index: 7, phase: 'ip' })])
+    // 칸 종류가 바뀌어 새 목록에 들어오면 알림도 사라진다: 가운데 수비 하나가 빠지면 남은 둘이 DC.pair가 되고 그 목록에는 전진형 센터백이 있다(역할은 그대로)
+    const pair = moveSlot(libero, catalog, 'ip', 8, cell('AM', 'C'))
+    expect(slotKindOf(pair.draft.tactic, 7, 'ip')).toBe('DC.pair')
+    expect(pair.draft.tactic.slots[7].ip.roleId).toBe('ip.Libero')
+    expect(checkDraft(pair.draft, catalog)).toMatchObject({ canSave: true, notes: [] })
+  })
+
+  it('골키퍼 칸이 비어 있는 초안에서도 골키퍼 칸은 빈 칸으로 내놓지 않고, 필드 자리를 받지 않는다', () => {
+    const noKeeper = draftFromTactic(
+      mutated(presetTactic('4-2-3-1', catalog, 'g6'), (copy) => {
+        copy.slots[10].ip.cell = cell('ST', 'CL')
+        copy.slots[10].oop.cell = cell('ST', 'CL')
+      })
+    )
+    expect(lineupOf(noKeeper.tactic).ip.keepers).toBe(0)
+    for (const phase of PHASES) {
+      expect(freeCells(noKeeper.tactic, phase).map(text)).not.toContain('GK/C')
+      expectRefused(moveSlot(noKeeper, catalog, phase, 0, cell('GK', 'C')), noKeeper, '골키퍼 칸에는 골키퍼만')
+    }
+    expect(checkDraft(noKeeper, catalog).canSave).toBe(false)
   })
 
   it('이름이 비었거나 카탈로그가 다르면 막는다. 이름을 고르면 풀린다', () => {
@@ -819,9 +850,10 @@ describe('저장: 세이브마다 전술 3개(A-03)와 저장 전 자리 놓기'
     expect(edited.slots).not.toEqual(plain.slots)
     // 고쳤다가 되돌려 같아지면 고치지 않은 것과 같다
     expect(finalTactic(accepted(setShare(accepted(setShare(draft, 70)), null)))).toEqual(plain)
-    // 저장하는 전술은 초안과 객체를 나눠 쓰지 않고, 이름 앞뒤 공백은 없다
+    // 저장하는 전술은 초안과 객체를 나눠 쓰지 않고, 이름 앞뒤 공백은 없다(초안을 손으로 만들어 공백이 남아 있어도)
     expect(plain.slots[0]).not.toBe(draft.tactic.slots[0])
     expect(finalTactic(draftFromTactic({ ...original, name: '  손질 전  ' })).name).toBe('손질 전')
+    expect(finalTactic({ ...draft, tactic: { ...draft.tactic, name: '  손으로 만든 초안  ' } }).name).toBe('손으로 만든 초안')
     // 게임에서 가져온 전술은 그대로 두면 출처 game이고 이미 놓은 순서다
     const imported = draftFromTactic(canonicalOrder({ ...original, id: 'game:1', preset: null, source: 'game' }))
     expect(finalTactic(imported)).toEqual(imported.tactic)

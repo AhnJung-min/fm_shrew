@@ -26,6 +26,7 @@ import {
  *
  * 초안 = 고치는 중인 전술 + 시작할 때의 전술 + 되돌리기 목록. 시작은 프리셋(draftFromPreset), 저장된 전술 그대로(draftFromTactic),
  * 저장된 전술의 복사(draftFromCopy, 새 번호)다. 게임에서 가져온 전술도 draftFromTactic으로 연다.
+ * 고치는 동작과 검사·저장은 초안(TacticDraft)을 받고, 읽기만 하는 도우미(roleOptions, freeCells, lineupOf, isKeeperSlot)는 전술(draft.tactic)을 받는다.
  *
  * 고치는 동작은 국면(공 소유 시, 공 미소유 시)마다 따로 돈다. 한 국면을 고쳐도 다른 국면은 그대로다.
  * - 자리를 더하거나 빼지 않는다. 자리 수는 늘 11이다. 골키퍼 자리는 두 국면 모두 골키퍼 칸에 고정이고, 다른 자리가 골키퍼 칸에 들어올 수도 없다.
@@ -40,10 +41,11 @@ import {
  * - 저장은 막는 문제가 하나도 없을 때만이다. 필드 10 + 골키퍼 1(A-02)은 validateTactic이 지키고(자리 11개, 국면마다 골키퍼 칸 하나, 골키퍼 자리는 두 국면 모두
  *   골키퍼 칸), 세이브마다 전술 3개(A-03)는 validateTacticSet이 지킨다. 막는 까닭은 번호·국면이 붙은 자료(TacticProblem)로 돌려주어 화면이 그 자리에 보인다.
  *   게임에서 확인 전인 칸의 알림(level 'note')은 막지 않고 notes에 따로 둔다.
- * - 저장할 전술은 finalTactic이 만든다: 이름 앞뒤 공백을 떼고, 고친 전술(고치지 않았으면 시작할 때의 출처 그대로)은 canonicalOrder로 자리를 다시 놓는다.
- *   고치지 않은 프리셋은 옛 FORMATIONS 순서 그대로 둔다(그 순서가 배정의 동점 처리 순서라서). 고치는 동안에는 자리 번호가 바뀌지 않는다.
+ * - 저장할 전술은 finalTactic이 만든다: 이름 앞뒤 공백을 떼고, 고쳤으면 출처를 user로 하고, canonicalOrder로 자리를 다시 놓는다
+ *   (고치지 않은 프리셋·옛 전술만 옛 FORMATIONS 순서 그대로 둔다. 그 순서가 배정의 동점 처리 순서라서). 고치는 동안에는 자리 번호가 바뀌지 않는다.
  *   저장소(tacticsSave)는 자리 순서를 정하지 않으므로 이 순서가 저장된 순서다.
- * - 새 전술을 3개째 묶음에 더하는 것은 4번째라 막힌다. 바꿀 전술을 지우고 싶으면 화면이 removeTactic(묶음, 번호)로 먼저 지운 묶음을 saveDraft에 준다.
+ * - 묶음에 이미 3개가 있으면 새 전술(4번째)은 저장할 수 없다(저장된 전술을 고치는 것은 된다). 바꿀 전술을 지우려면 화면이 removeTactic(묶음, 번호)으로
+ *   먼저 지운 묶음을 saveDraft에 준다.
  *
  * 숫자: 비중 0~100(SHARE_SCALE), 이름 길이(TACTIC_NAME_MAX), 전술 3개(TACTICS_PER_SAVE)는 shared/limits.ts의 구조 상수다.
  * 아래 두 값(비중 눈금 5, 되돌리기 개수)은 화면 편의 값이라 점수와 상관없다.
@@ -451,8 +453,9 @@ export function checkDraft(draft: TacticDraft, catalog: RoleCatalog, set?: Tacti
 }
 
 /**
- * 저장할 전술: 이름 앞뒤 공백을 떼고, 시작할 때와 다르게 고쳤으면 출처를 user로 바꾸고, 고쳤거나 프리셋·옛 전술이 아니면 canonicalOrder로 자리를 다시 놓는다.
- * 고치지 않은 프리셋은 옛 FORMATIONS 순서 그대로다(그 순서가 곧 배정의 동점 처리 순서라서). 초안과 객체를 나눠 쓰지 않는 복사본이다.
+ * 저장할 전술: 이름 앞뒤 공백을 떼고, 시작할 때와 다르게 고쳤으면 출처를 user로 바꾸고, 자리를 정한 순서(canonicalOrder)로 다시 놓는다.
+ * 다만 고치지 않은 프리셋과 옛 전술(출처가 preset, legacy로 남은 것)은 옛 FORMATIONS 순서 그대로 둔다(그 순서가 곧 배정의 동점 처리 순서라서,
+ * 고치지 않고 저장해도 전술이 바뀌지 않게). 초안과 객체를 나눠 쓰지 않는 복사본이다.
  */
 export function finalTactic(draft: TacticDraft): Tactic {
   const tactic: Tactic = { ...structuredClone(draft.tactic), name: draft.tactic.name.trim() }
