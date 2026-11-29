@@ -120,7 +120,10 @@ export function Compare(props: {
   const shownCols = (snapshot?.columns ?? []).filter(
     (col) => col.isAttr && (allGoalkeepers ? col.group !== 'technical' : col.group !== 'goalkeeping')
   )
-  const coreShown = shownCols.some((col) => coreIds.has(col.field))
+  /** 능력치 이름의 굵기: 핵심은 .attr-core(600), 도움은 .attr-support(400), 그 밖은 그대로 */
+  const nameClass = (field: string | null): string | undefined =>
+    field === null ? undefined : coreIds.has(field) ? 'attr-core' : supportIds.has(field) ? 'attr-support' : undefined
+  const coreShown = shownCols.some((col) => nameClass(col.field) === 'attr-core')
 
   const picker = (
     <select
@@ -261,7 +264,7 @@ export function Compare(props: {
                         return (
                           <tr key={col.header}>
                             <td>
-                              <span className={coreIds.has(col.field) ? 'attr-core' : supportIds.has(col.field) ? 'attr-support' : undefined}>{col.label}</span>
+                              <span className={nameClass(col.field)}>{col.label}</span>
                             </td>
                             {players.map((p, i) => {
                               const cell = p.row.cells[col.header]
