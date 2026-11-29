@@ -67,3 +67,16 @@ export const tableMemory: { get(id: TableId): TableMemory; set(id: TableId, patc
   get: getMemory,
   set: (id, patch) => void memories.set(id, { ...getMemory(id), ...patch })
 }
+
+const savesSeen = new Map<TableId, string>()
+
+/**
+ * 적용한 세이브가 바뀌었을 때 그 표의 기억(맨 위 줄의 선수 번호, 지금 줄)을 비운다: 다른 세이브의 같은 번호는 다른 사람일 수 있다.
+ * 처음 받는 경로는 기억만 하고 비우지 않는다. 경로가 비어 있으면(아직 읽는 중) 아무것도 하지 않는다. screenState의 scope와 같은 규칙이다.
+ */
+export function scopeTable(id: TableId, savePath: string): void {
+  if (savePath === '') return
+  const before = savesSeen.get(id)
+  savesSeen.set(id, savePath)
+  if (before !== undefined && before !== savePath) memories.set(id, fresh())
+}

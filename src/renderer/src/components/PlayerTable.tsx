@@ -55,6 +55,9 @@ const NARROW_CELL = 88
 /** 미리보기 장면 ?scene=scroll-right로 미는 거리 */
 const SCENE_SCROLL = 600
 
+/** 금액이 든 열(몸값, 주급) */
+const MONEY_FIELDS: ReadonlySet<string> = new Set(['value', 'wage'])
+
 /** 골키퍼 능력치 열(필드 선수에게는 해당 없는 칸이라 비운다) */
 const KEEPER_FIELDS: ReadonlySet<string> = new Set(FIELDS.filter((field) => field.isAttr && field.group === 'goalkeeping').map((field) => field.id))
 
@@ -331,7 +334,8 @@ export function PlayerTable(props: PlayerTableProps) {
     const custom = renderCell?.(col, row)
     const empty = !custom && (!cell || cell.raw === '')
     // 점수 칸은 숫자가 늘 칸의 같은 자리에서 시작하고 낱말이 뒤를 따른다(낱말 길이가 달라도 숫자가 한 줄로 선다)
-    const align = col === scoreCol ? 'score-col' : col.numeric ? 'right' : 'text'
+    // 숫자 칸은 폭 같은 숫자(.num), 금액 칸은 단위가 줄바꿈 없이 붙는다(.money)
+    const align = col === scoreCol ? 'score-col' : col.numeric ? `right num${MONEY_FIELDS.has(col.field ?? '') ? ' money' : ''}` : 'text'
     return (
       <td
         key={col.header}

@@ -102,6 +102,7 @@ export default {
         ...repeat(20, () => ({ key: 'ArrowDown' })),
         { assert: `${CURSOR_UID} === 1020`, message: '↓ 스무 번 뒤 지금 줄은 스물한 번째 줄이다' },
         { assert: CURSOR_VISIBLE, message: '↓ 스무 번 뒤 지금 줄이 붙은 머리글 아래, 가로 스크롤 막대 위에 온전히 보인다' },
+        { shot: 'ring' },
         {
           assert: `(() => { const text = document.querySelector('.ui-sr').textContent; const name = ${CURSOR}.querySelector('.name-cell').textContent.trim(); return text.includes(name) && /\\d+점/.test(text) })()`,
           message: '숨은 알림 칸이 지금 줄의 이름과 점수를 읽는다'
@@ -126,8 +127,7 @@ export default {
         { key: 'PageUp' },
         { assert: `${CURSOR_UID} === 1000`, message: 'PageUp은 한 화면 올라간다' },
         { key: 'Space' },
-        { assert: `${DRAWER} === null && ${CURSOR_UID} === 1000`, message: 'Space는 창을 열지도 지금 줄을 옮기지도 않는다(비워 둔다)' },
-        { shot: 'ring' }
+        { assert: `${DRAWER} === null && ${CURSOR_UID} === 1000`, message: 'Space는 창을 열지도 지금 줄을 옮기지도 않는다(비워 둔다)' }
       ]
     },
     {
@@ -344,7 +344,11 @@ export default {
           })()`,
           message: '스쿼드에서도 숫자의 오른쪽 끝이 한 줄로 선다(역할 이름 길이가 달라도)'
         },
-        { shot: 'squad-score' }
+        { shot: 'squad-score' },
+        // 미리보기의 스쿼드에는 범위로 나온 능력치가 없어 어림한 적합도가 없다: 어림 값의 모양만 한 칸에 달아 점선 밑줄이 그어지는지 본다
+        { eval: "document.querySelector('.ptable tbody tr.row .score-cell-value').classList.add('score-cell-estimate')" },
+        { assert: "(() => { const style = getComputedStyle(document.querySelector('.score-cell-estimate')); return style.textDecorationLine.includes('underline') && style.textDecorationStyle === 'dotted' })()", message: '어림한 값(estimate)은 숫자에 점선 밑줄이 그어진다(물결표 대신)' },
+        { shot: 'squad-score-estimate' }
       ]
     },
     {
@@ -473,7 +477,40 @@ export default {
         { wait: { until: "!!document.querySelector('.ptable tbody tr.row .cell-empty')", timeout: 6000 } },
         { assert: "!document.querySelector('.ptable').textContent.includes('알 수 없음')", message: "표에 '알 수 없음'이 없다" },
         { assert: "[...document.querySelectorAll('.ptable tbody tr.row .cell-empty')].some((el) => el.textContent.trim() === '없음')", message: "자유 계약 선수의 소속·주급은 '없음'이다" },
-        { shot: 'free-agent' }
+        { shot: 'free-agent' },
+        // 스쿼드: 골키퍼 능력치 열을 켜면 필드 선수의 그 칸은 비어 있고, 골키퍼는 값이 있다
+        ...FRESH('/#squad'),
+        waitRows(10),
+        { click: { selector: '[aria-label="보여 줄 열 묶음"] .chip', text: '골키퍼' } },
+        { wait: { until: "document.querySelectorAll('tr.row[data-uid=\"1000\"] .attr-chip').length > document.querySelectorAll('tr.row[data-uid=\"1001\"] .attr-chip').length", timeout: 3000 } },
+        { assert: "document.querySelectorAll('tr.row[data-uid=\"1000\"] .attr-chip').length > document.querySelectorAll('tr.row[data-uid=\"1001\"] .attr-chip').length", message: '골키퍼 선수의 골키퍼 능력치 칸에는 값이 있고, 필드 선수의 그 칸은 비어 있다' },
+        { assert: "!document.querySelector('.ptable').textContent.includes('알 수 없음')", message: "스쿼드 표에도 '알 수 없음'이 없다" }
+      ]
+    },
+    {
+      // 조건에 맞는 선수가 없을 때: 걸러져서 빈 것은 중립색 한 줄과 다음 할 일 단추 하나
+      name: 'empty-filtered',
+      viewport: '1304x800',
+      steps: [
+        ...FRESH('/#targets'),
+        waitRows(3),
+        { click: 'input[aria-label="나이 상한"]' },
+        { type: '15' },
+        { wait: { until: "!!document.querySelector('.table-wrap .ui-empty-filtered')", timeout: 6000 } },
+        { assert: "document.querySelector('.table-wrap .ui-empty-title').textContent.trim() === '조건에 맞는 선수가 없습니다'", message: '조건에 맞는 선수가 없으면 이유 한 줄을 보인다' },
+        { assert: "document.querySelector('.table-wrap .ui-empty .btn').textContent.trim() === '유형을 전체로 바꾸기'", message: '다음 할 일 단추가 하나 있다' },
+        { shot: 'targets-filtered' },
+        { click: '.table-wrap .ui-empty .btn' },
+        { assert: "[...document.querySelectorAll('[aria-label=\"유형\"] .chip')].find((b) => b.textContent.includes('전체')).getAttribute('aria-pressed') === 'true'", message: '단추를 누르면 유형이 전체로 바뀐다' },
+        ...FRESH('/#squad'),
+        waitRows(10),
+        { click: 'input[aria-label="선수 찾기"]' },
+        { type: 'zzzz' },
+        { wait: { until: "!!document.querySelector('.table-wrap .ui-empty-filtered')", timeout: 4000 } },
+        { assert: "document.querySelector('.table-wrap .ui-empty .btn').textContent.trim() === '검색어 지우기'", message: '스쿼드의 검색 결과가 없으면 검색어 지우기 단추가 있다' },
+        { click: '.table-wrap .ui-empty .btn' },
+        { wait: { until: `${ROW_COUNT} > 10`, timeout: 4000 } },
+        { assert: `${ROW_COUNT} > 10`, message: '검색어를 지우면 표가 돌아온다' }
       ]
     }
   ]

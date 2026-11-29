@@ -22,6 +22,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { Loading } from '@/components/ui/Loading'
 import { writePref } from '@/lib/localPref'
 import { POSITION_VIEW_KEY, squadScreen, useScreen } from '@/lib/screenState'
+import { scopeTable } from '@/lib/table/tableState'
 import '@/styles/squad.css'
 import { MAX_COMPARE } from './Compare'
 
@@ -120,9 +121,12 @@ export function Squad(props: {
   // 열이 많아 골키퍼 능력치와 계약 열은 처음에 접어 두고 필요할 때 켠다
   const [hidden, setHidden] = useState<Set<ColumnGroup>>(new Set(['goalkeeping', 'contract']))
 
-  // 다른 세이브를 적용했으면 기억해 둔 선택을 비운다(선수 번호가 다른 사람을 가리킬 수 있다)
+  // 다른 세이브를 적용했으면 기억해 둔 선택과 표의 보던 자리를 비운다(선수 번호가 다른 사람을 가리킬 수 있다)
   const savePath = link.data.save?.path ?? ''
-  useEffect(() => squadScreen.scope(savePath), [savePath])
+  useEffect(() => {
+    squadScreen.scope(savePath)
+    scopeTable('squad', savePath)
+  }, [savePath])
 
   useEffect(() => {
     let alive = true
@@ -231,8 +235,8 @@ export function Squad(props: {
     writePref(POSITION_VIEW_KEY, id)
   }
 
-  /** 사용자가 정렬이나 조건을 바꿨을 때만 바뀌는 열쇠: 바뀌면 표가 맨 위로 간다(게임이 값을 다시 보내서는 바뀌지 않는다) */
-  const resetKey = JSON.stringify([query, posView, sort, [...hidden].sort()])
+  /** 사용자가 정렬이나 조건(검색어, 포지션별 보기)을 바꿨을 때만 바뀌는 열쇠: 바뀌면 표가 맨 위로 간다(게임이 값을 다시 보내거나 열 묶음을 켜고 꺼서는 바뀌지 않는다) */
+  const resetKey = JSON.stringify([query, posView, sort])
 
   /** 점수 칸(굵은 숫자와 최적 역할 이름)을 직접 그린다. 범위로 나온 능력치가 섞인 적합도는 숫자에 점선 밑줄을 긋는다 */
   const renderCell = (col: ColumnInfo, row: PlayerRow): ReactNode | null => {

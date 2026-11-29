@@ -2,6 +2,7 @@ import { PencilRuler, Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FIELDS } from '@shared/fields'
 import { keyAttributesOf } from '@shared/keyAttributes'
+import { signed } from '@shared/numberFormat'
 import { formatPounds as pounds, shortRange, WON_RATE_TEXT } from '@shared/playerView'
 import { RECOMMEND_TIER_LABEL, REALISM_LABEL, TERM_HELP } from '@shared/recommend'
 import { ROLE_BY_ID, ROLES } from '@shared/roles'
@@ -34,6 +35,7 @@ import { Loading } from '@/components/ui/Loading'
 import { TIER_TONE } from '@/components/ui/Tag'
 import { readPref, writePref } from '@/lib/localPref'
 import { targetsScreen, useScreen } from '@/lib/screenState'
+import { scopeTable } from '@/lib/table/tableState'
 import '@/styles/targets.css'
 
 const CATEGORIES: CandidateCategory[] = ['all', 'starter', 'rotation', 'prospect', 'free']
@@ -135,7 +137,7 @@ function toRow(row: CandidateRow, market: PlayerMarket | undefined): PlayerRow {
     [KIND.header]: text(row.categories.length > 0 ? row.categories.map((category) => CATEGORY_LABEL[category]).join(', ') : '어느 유형에도 들지 않음'),
     [SCORE.header]: number(row.score, String(Math.round(row.score))),
     // 표의 "주전 대비"는 설명 문장과 같은 기준(비교 적합도 - 주전 기준)이다. 화면 적합도끼리의 차이는 칸의 마우스 설명으로만 보여 준다(5회차)
-    [GAP.header]: number(row.gapEff, row.gapEff === null ? '' : `${row.gapEff > 0 ? '+' : ''}${row.gapEff.toFixed(1)}`),
+    [GAP.header]: number(row.gapEff, row.gapEff === null ? '' : signed(row.gapEff)),
     [AGE.header]: number(row.age),
     [POSITION.header]: text(row.position),
     // 소속을 모르면 빈 칸이고 표가 '정보 없음'으로 그린다(자유 계약 선수의 '없음'은 칸을 그릴 때 가른다)
@@ -199,9 +201,12 @@ export function Targets(props: {
   const [marketNote, setMarketNote] = useState('')
   const asked = useRef(new Set<number>())
 
-  // 다른 세이브를 적용했으면 기억해 둔 선택을 비운다(선수 번호가 다른 사람을 가리킬 수 있다)
+  // 다른 세이브를 적용했으면 기억해 둔 선택과 표의 보던 자리를 비운다(선수 번호가 다른 사람을 가리킬 수 있다)
   const savePath = link.data.save?.path ?? ''
-  useEffect(() => targetsScreen.scope(savePath), [savePath])
+  useEffect(() => {
+    targetsScreen.scope(savePath)
+    scopeTable('targets', savePath)
+  }, [savePath])
 
   // 내 선수 표를 받아 전술 분석을 만든다(스쿼드 전술판과 같은 계산)
   useEffect(() => {
@@ -393,9 +398,8 @@ export function Targets(props: {
           </span>
         )
       }
-      const shown = candidate.gap
       return (
-        <span data-tip={`화면에 보이는 적합도끼리는 ${shown > 0 ? '+' : shown < 0 ? '−' : ''}${Math.abs(shown).toFixed(1)}`}>
+        <span data-tip={`화면에 보이는 적합도끼리는 ${signed(candidate.gap)}`}>
           {row.cells[col.header]?.raw}
         </span>
       )

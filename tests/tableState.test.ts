@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ColumnInfo } from '../src/shared/types'
-import { anchorOf, restoreTop, sameColumns, tableMemory, topFor, type TableMemory } from '../src/renderer/src/lib/table/tableState'
+import { anchorOf, restoreTop, sameColumns, scopeTable, tableMemory, topFor, type TableMemory } from '../src/renderer/src/lib/table/tableState'
 
 const ROW = 36
 const uidsOf = (count: number, from = 1000): number[] => Array.from({ length: count }, (_, i) => from + i)
@@ -108,5 +108,27 @@ describe('tableMemory: 표마다 하나, 화면을 옮겨도 남는다', () => {
     tableMemory.set('squad', { anchor: { uid: 1004, offset: 2 } })
     expect(tableMemory.get('squad')).toEqual({ anchor: { uid: 1004, offset: 2 }, left: 240, cursor: 1004, resetKey: '' })
     expect(tableMemory.get('targets')).toEqual({ anchor: null, left: 0, cursor: null, resetKey: '' })
+  })
+})
+
+describe('scopeTable: 다른 세이브를 적용하면 보던 자리를 비운다', () => {
+  it('처음 받는 경로는 비우지 않고, 같은 경로는 그대로, 다른 경로는 비운다(번호가 다른 사람을 가리킬 수 있다)', () => {
+    tableMemory.set('targets', { left: 120, cursor: 1100, anchor: { uid: 1100, offset: 4 }, resetKey: 'k' })
+    scopeTable('targets', 'a.fm')
+    expect(tableMemory.get('targets').cursor).toBe(1100)
+    scopeTable('targets', 'a.fm')
+    expect(tableMemory.get('targets').anchor).toEqual({ uid: 1100, offset: 4 })
+    scopeTable('targets', 'b.fm')
+    expect(tableMemory.get('targets')).toEqual({ anchor: null, left: 0, cursor: null, resetKey: '' })
+  })
+
+  it('경로가 비어 있으면(아직 읽는 중) 아무것도 하지 않고, 표끼리 섞이지 않는다', () => {
+    tableMemory.set('targets', { cursor: 1101 })
+    tableMemory.set('squad', { cursor: 1002 })
+    scopeTable('targets', '')
+    expect(tableMemory.get('targets').cursor).toBe(1101)
+    scopeTable('targets', 'c.fm')
+    expect(tableMemory.get('targets').cursor).toBeNull()
+    expect(tableMemory.get('squad').cursor).toBe(1002)
   })
 })
