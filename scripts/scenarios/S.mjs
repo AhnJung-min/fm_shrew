@@ -320,7 +320,196 @@ const shell = [
   }
 ]
 
+// =====================================================================================================================
+// 대시보드 첫 실행(길잡이, 한 번 알림, 말, 꺼진 기능 표지)
+// =====================================================================================================================
+
+/** 길잡이 걸음의 이름들(끝난 걸음의 낭독용 ', 끝남'은 뺀 보이는 이름) */
+const STEP_TITLES = "[...document.querySelectorAll('.first-run .ui-step-title')].map((el) => el.firstChild.textContent.trim()).join('|')"
+const MAIN_TEXT = "document.querySelector('.main').textContent.replace(/\\s+/g, ' ')"
+/** 옛 말: 이 단위의 화면에서 모두 없어져야 하는 글(계획 3.4, 3.10). 읽지 못함 계열도 '정보 없음'으로 모았다 */
+const OLD_WORDS = ['홈으로 가기', '홈에서 세이브 고르기', '시작 화면으로', '시작 화면에서 세이브 고르기', 'FM이 꺼져 있습니다', '확인 못 함', '읽지 못함', 'FM이 켜져 있는지 확인하고']
+const NO_OLD_WORDS = `(() => { const text = ${MAIN_TEXT}; return ${JSON.stringify(OLD_WORDS)}.every((word) => !text.includes(word)) })()`
+const NOTICE_TEXT = '메뉴가 바뀌었습니다. 시작은 왼쪽 아래 연결로 옮겼습니다.'
+const NOTICE_KEY = 'fmb.notice.menu-v1'
+
+/** 첫 실행 길잡이가 보이는 화면에서 같은 단언들(?empty, ?noteam 공통) */
+const GUIDE_BASICS = (size) => [
+  { wait: { until: "document.querySelector('.first-run') !== null" } },
+  { assert: "document.querySelectorAll('.first-run').length === 1", message: `${size}: 길잡이 덩어리가 하나다` },
+  {
+    assert: "document.querySelectorAll('.page-body .dash-card, .page-body .panel, .page-body .ui-empty, .page-body .empty, .page-body .game-cards').length === 0",
+    message: `${size}: 빈 패널을 늘어놓지 않는다(길잡이 말고 카드·패널·빈 화면 부품이 0개다)`
+  },
+  { assert: `${STEP_TITLES} === '세이브 고르기|내 팀 확인|적용'`, message: `${size}: 세 걸음은 세이브 고르기, 내 팀 확인, 적용이다` },
+  { assert: "document.querySelector('.first-run ol.ui-steps') !== null && document.querySelectorAll('.first-run .ui-step-mark').length === 3", message: `${size}: 연결 화면과 같은 점선 길 부품(StepPath)이다` },
+  { assert: "document.querySelectorAll('.first-run .btn.primary').length === 1", message: `${size}: 주 단추는 하나다` },
+  { assert: NO_OLD_WORDS, message: `${size}: 옛 말(시작 화면으로, 확인 못 함, FM이 켜져 있는지 확인하고 등)이 없다` },
+  {
+    assert: "(() => { const note = document.querySelector('.first-run-note'); const block = document.querySelector('.first-run'); return note !== null && (block.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 && note.textContent === 'FM을 켜 두면 능력치가 게임의 지금 값으로 바뀝니다. 글자가 작으면 설정에서 키울 수 있습니다.' })()",
+    message: `${size}: 덩어리 아래에 중립 글 한 줄이 있다`
+  },
+  { assert: "document.querySelector('.page-head').textContent.includes('대시보드') && document.querySelector('.page-back') !== null", message: `${size}: 머리는 다른 화면과 같은 틀(뒤로 단추, 제목)이다` }
+]
+
+const firstRun = [
+  {
+    name: 'first-run-empty',
+    steps: [
+      ...SIZES.flatMap((size) => [
+        { viewport: size },
+        ...FRESH(url('dashboard', 'empty')),
+        ...GUIDE_BASICS(size),
+        { assert: "document.querySelector('.first-run .btn.primary').textContent.trim() === '세이브 고르기'", message: `${size}: 주 단추는 세이브 고르기다` },
+        { assert: "document.querySelector('.first-run .ui-step-current .ui-step-title').firstChild.textContent.trim() === '세이브 고르기'", message: `${size}: 지금 할 걸음은 세이브 고르기다` },
+        { assert: "document.querySelector('.first-run').textContent.includes('세이브 파일은 읽기만 합니다. 백업에서 되돌릴 때만, 지금 세이브를 사본으로 남긴 뒤 바꿉니다.')", message: `${size}: 첫 걸음 아래에 믿음 문장(세이브는 읽기만 합니다)이 있다` },
+        {
+          assert: "(() => { const step = document.querySelector('.first-run .ui-step'); const line = step.querySelector('.first-run-line'); const button = step.querySelector('.btn.primary'); return line !== null && button !== null && step.contains(line) && (line.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 })()",
+          message: `${size}: 믿음 문장은 첫 걸음 안, 주 단추 위에 있다`
+        },
+        { assert: `document.querySelector('.menu-notice') !== null && document.querySelector('.menu-notice').textContent.includes(${JSON.stringify(NOTICE_TEXT)})`, message: `${size}: 메뉴가 바뀐 것을 알리는 한 줄이 보인다` },
+        { assert: "document.querySelectorAll('.main [title]').length === 0", message: `${size}: 첫 실행 화면에 기본 풍선(title)이 없다` }
+      ]),
+      { shot: 'end' }
+    ]
+  },
+  {
+    name: 'first-run-button',
+    viewport: '1304x800',
+    steps: [
+      ...FRESH(url('dashboard', 'empty')),
+      { wait: { until: "document.querySelector('.first-run') !== null" } },
+      { click: '.first-run .btn.primary' },
+      { assert: "document.querySelector('.conn').getAttribute('aria-current') === 'page'", message: '주 단추를 누르면 연결 화면이 열린다(연결 단추가 고른 표시다)' },
+      { assert: "document.querySelector('.first-run') === null && !document.querySelector('.page-head h1').textContent.includes('대시보드')", message: '길잡이가 아니라 연결 화면이 보인다' },
+      // 연결 화면의 머리는 그 화면 주인(E)이 PageHead로 바꾸므로 여기서는 글쇠로 돌아간다
+      { key: 'Alt+ArrowLeft' },
+      { assert: "document.querySelector('.first-run') !== null", message: '뒤로 가면 대시보드의 길잡이로 돌아온다' }
+    ]
+  },
+  {
+    name: 'first-run-notice',
+    viewport: '1304x800',
+    steps: [
+      ...FRESH(url('dashboard', 'empty')),
+      { wait: { until: "document.querySelector('.menu-notice') !== null" } },
+      { assert: "document.querySelector('.menu-notice').getAttribute('role') === 'status' && document.querySelector('.menu-notice-close').getAttribute('aria-label') === '알림 닫기'", message: '알림은 상태 알림(role=status)이고 닫기 단추가 이름을 가진다' },
+      { assert: "document.querySelector('.menu-notice-close').getBoundingClientRect().width >= 32 && document.querySelector('.menu-notice-close').getBoundingClientRect().height >= 32", message: '닫기 단추는 누를 곳이 32px 이상이다' },
+      { assert: `localStorage.getItem(${JSON.stringify(NOTICE_KEY)}) === null`, message: '닫기 전에는 기억한 것이 없다' },
+      { click: '.menu-notice-close' },
+      { assert: "document.querySelector('.menu-notice') === null", message: '닫으면 한 줄이 사라진다' },
+      { assert: `localStorage.getItem(${JSON.stringify(NOTICE_KEY)}) === '1'`, message: '닫은 것을 이 PC에 기억한다(fmb.notice.menu-v1)' },
+      { goto: url('dashboard', 'empty'), fresh: true },
+      { wait: { until: "document.querySelector('.first-run') !== null" } },
+      { assert: "document.querySelector('.menu-notice') === null", message: '다시 읽어도 다시 보이지 않는다' },
+      { goto: url('dashboard'), fresh: true },
+      { wait: { until: "document.querySelector('#dash-brief') !== null" } },
+      { assert: "document.querySelector('.menu-notice') === null", message: '세이브를 적용한 대시보드에서도 다시 보이지 않는다' },
+      // 기억을 비우면(새 설치) 채워진 대시보드 맨 위에도 한 번 보인다
+      ...FRESH(url('dashboard')),
+      { wait: { until: "document.querySelector('#dash-brief') !== null" } },
+      { assert: "document.querySelector('.dash > .menu-notice') !== null && document.querySelector('.dash').firstElementChild === document.querySelector('.menu-notice')", message: '채워진 대시보드에서는 맨 위에 한 줄로 보인다' },
+      { assert: "document.querySelector('.menu-notice').getBoundingClientRect().width >= document.querySelector('#dash-brief').getBoundingClientRect().width - 1", message: '알림은 카드와 같은 폭을 다 쓴다' }
+    ]
+  },
+  {
+    name: 'first-run-noteam',
+    viewport: '1304x800',
+    steps: [
+      ...FRESH(url('dashboard', 'noteam')),
+      ...GUIDE_BASICS('1304x800'),
+      { assert: "document.querySelector('.first-run .ui-step-done .ui-step-title').firstChild.textContent.trim() === '세이브 고르기'", message: '세이브를 읽었으니 첫 걸음은 끝난 걸음이다(체크 아이콘)' },
+      { assert: "document.querySelector('.first-run .ui-step-current .ui-step-title').firstChild.textContent.trim() === '내 팀 확인'", message: '지금 할 걸음은 내 팀 확인이다' },
+      { assert: "document.querySelector('.first-run .btn.primary').textContent.trim() === '내 팀 확인'", message: '주 단추는 내 팀 확인 하나다' },
+      { assert: "!document.querySelector('.first-run').textContent.includes('세이브 파일은 읽기만 합니다')", message: '끝난 첫 걸음에는 믿음 문장을 다시 보이지 않는다' },
+      { click: '.first-run .btn.primary' },
+      { assert: "document.querySelector('.conn').getAttribute('aria-current') === 'page'", message: '주 단추를 누르면 연결 화면이 열린다' }
+    ]
+  },
+  {
+    name: 'first-run-filled',
+    viewport: '1304x800',
+    steps: [
+      ...FRESH(url('dashboard')),
+      { wait: { until: "document.querySelector('#dash-brief') !== null" } },
+      { assert: "document.querySelector('.first-run') === null", message: '세이브를 적용하고 내 팀을 알면 길잡이가 없고 브리핑이 온다' },
+      { wait: { until: "document.querySelector('.game-cards .gc-grid') !== null", timeout: 8000 } },
+      { assert: NO_OLD_WORDS, message: '채워진 대시보드에도 옛 말이 없다' },
+      { assert: "document.querySelectorAll('.main [title]').length === 0", message: '대시보드에 기본 풍선(title)이 하나도 없다(풍선은 data-tip이다)' },
+      {
+        assert: "document.querySelectorAll('.rec-card .rec-total .score-cell').length === document.querySelectorAll('.rec-card').length && document.querySelectorAll('.rec-card').length > 0",
+        message: '영입 추천 줄마다 점수 칸(ScoreCell)이 하나씩 있다'
+      },
+      {
+        assert: "[...document.querySelectorAll('.rec-total .score-cell-value')].every((el) => getComputedStyle(el).fontWeight === '800' && getComputedStyle(el).color === getComputedStyle(el.closest('.rec-card')).color)",
+        message: '점수 숫자는 가장 굵은 800이고 색을 입히지 않았다(카드 글자색 그대로)'
+      },
+      { assert: "[...document.querySelectorAll('.rec-total .ui-tag')].every((el) => el.textContent.trim().length > 0)", message: '점수 아래에 등급 태그가 있다' },
+      { assert: "document.querySelectorAll('.rec-tier').length === 0", message: '옛 등급 글자(.rec-tier)가 남아 있지 않다' },
+      {
+        assert: "[...document.querySelectorAll('#dash-overpaid .rank li p.num .money')].length > 0 && [...document.querySelectorAll('#dash-overpaid .rank li p.num .money')].every((el) => getComputedStyle(el).whiteSpace === 'nowrap')",
+        message: '금액은 .money라 단위가 다음 줄로 떨어지지 않는다'
+      },
+      { shot: 'end' }
+    ]
+  },
+  {
+    name: 'first-run-off-old',
+    viewport: '1304x800',
+    steps: [
+      // 게임이 꺼진 평소 상태: 구단 카드는 지우지 않고 한 줄로 까닭을 적는다(중립 점과 보조 글자색)
+      ...FRESH(url('dashboard', 'off')),
+      { wait: { until: "document.querySelector('.game-cards-off') !== null" } },
+      { assert: "document.querySelector('.game-cards-off .dot.idle') !== null && document.querySelector('.game-cards-off').textContent.includes('FM을 켜고 세이브를 불러오면')", message: '?off: 구단 카드 자리에 중립 한 줄 안내가 있다' },
+      { assert: NO_OLD_WORDS, message: '?off: 옛 말이 없다' },
+      // 옛 플러그인: 꺼진 기능 표지(중립 태그와 바꾸는 법). 버전 숫자는 풍선에만
+      { goto: url('dashboard', 'old'), fresh: true },
+      { wait: { until: "document.querySelector('.feature-off') !== null", timeout: 8000 } },
+      { assert: "document.querySelector('.feature-off .ui-tag').textContent.trim() === '플러그인을 바꾸면 보입니다' && document.querySelector('.feature-off .ui-tag').classList.contains('ui-tag-neutral')", message: '?old: 구단 카드 자리에 중립 태그 하나(플러그인을 바꾸면 보입니다)가 있다' },
+      { assert: "document.querySelector('.feature-off-how').textContent.trim() === '바꾸는 법' && document.querySelector('.feature-off-how').getBoundingClientRect().height >= 32", message: "?old: '바꾸는 법' 단추가 있고 누를 곳이 32px 이상이다" },
+      { assert: "!/\\d+\\.\\d+\\.\\d+/.test(document.querySelector('.feature-off').textContent)", message: '?old: 화면에 보이는 글에는 버전 숫자가 없다' },
+      { assert: "/0\\.11\\.0/.test(document.querySelector('.feature-off .ui-tag').dataset.tip) && /0\\.8\\.0/.test(document.querySelector('.feature-off .ui-tag').dataset.tip)", message: '?old: 버전 숫자(필요한 0.11.0, 지금 0.8.0)는 풍선(data-tip)에만 있다' },
+      { assert: "document.querySelector('.game-cards .gc-off') !== null && !document.querySelector('.game-cards').textContent.includes('FM을 완전히 껐다가')", message: '?old: 옛 안내 문장 대신 표지가 있다' },
+      { hover: '.feature-off .ui-tag' },
+      { wait: 600 },
+      { assert: `${BUBBLE_OPEN} !== null && ${BUBBLE_OPEN}.textContent.includes('0.11.0')`, message: '?old: 태그에 마우스를 올리면 버전 숫자가 든 풍선이 뜬다' },
+      { shot: 'tag' },
+      { click: '.feature-off-how' },
+      { assert: "document.querySelector('.conn').getAttribute('aria-current') === 'page'", message: "?old: '바꾸는 법'을 누르면 연결 화면이 열린다" }
+    ]
+  },
+  {
+    name: 'first-run-reading',
+    viewport: '1304x800',
+    steps: [
+      // 값이 도는 동안: 0.2초 안에 끝나는 일에는 읽는 중 표시를 띄우지 않고, 끝나면 사라진다
+      ...FRESH(url('dashboard')),
+      { wait: { until: "document.querySelector('#dash-brief') !== null" } },
+      { wait: { until: "document.querySelector('.game-cards .gc-grid') !== null", timeout: 8000 } },
+      { assert: "document.querySelector('.ui-loading') === null", message: '값이 다 오면 읽는 중 표시가 남아 있지 않다' }
+    ]
+  }
+]
+
+/** 증거 사진(shots/S/first-run): 대시보드 ?empty, ?off, ?old를 두 크기 × 두 테마로. 이름은 <상태>-<크기>-<테마> */
+const photos = [
+  {
+    name: 'photo-first-run',
+    steps: SIZES.flatMap((size) =>
+      ['blue', 'black'].flatMap((theme) =>
+        ['empty', 'off', 'old'].flatMap((state) => [
+          { viewport: size },
+          ...FRESH(`/?${state}${theme === 'black' ? '&theme=black' : ''}#dashboard`),
+          { wait: { until: "document.querySelector('.page-head h1') !== null" } },
+          { wait: 900 },
+          { shot: `${state}-${size}-${theme}` }
+        ])
+      )
+    )
+  }
+]
+
 export default {
   unit: 'S',
-  scenarios: [...shell]
+  scenarios: [...shell, ...firstRun, ...photos]
 }

@@ -1,6 +1,7 @@
-import { CircleAlert } from 'lucide-react'
 import { ClubLogo } from '@/components/ClubLogo'
 import { MetaLine } from '@/components/MetaLine'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { Loading } from '@/components/ui/Loading'
 import type { SeasonDate, SeasonMatch, SeasonResult } from '@shared/season'
 
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토']
@@ -26,9 +27,9 @@ const opponentName = (match: SeasonMatch): string => match.opponent || '이름�
 
 function ResultBadge(props: { match: SeasonMatch }) {
   const { result } = props.match
-  if (!result) return <span className="form-badge none" title="점수를 읽지 못한 경기">-</span>
+  if (!result) return <span className="form-badge none" data-tip="점수 정보가 없는 경기">-</span>
   return (
-    <span className={`form-badge ${result}`} title={RESULT_WORD[result]}>
+    <span className={`form-badge ${result}`} data-tip={RESULT_WORD[result]}>
       {RESULT_LABEL[result]}
     </span>
   )
@@ -59,21 +60,26 @@ function NextMatch(props: { match: SeasonMatch; today?: SeasonDate }) {
   )
 }
 
-/** 홈 화면의 경기 센터: 다음 경기, 최근 5경기, 앞으로의 경기, 그리고 리그 순위 */
-export function SeasonCenter(props: { season: SeasonResult | null; applied: boolean; loading: boolean }) {
-  const { season, applied, loading } = props
+/**
+ * 대시보드의 경기 센터: 다음 경기, 최근 5경기, 앞으로의 경기, 그리고 리그 순위.
+ * 읽는 중은 Loading(0.2초 안에 끝나면 아무것도 그리지 않는다), 읽지 못했으면 이유 한 줄과 '다시 읽기' 단추(onRetry)가 있는 EmptyState다.
+ */
+export function SeasonCenter(props: { season: SeasonResult | null; applied: boolean; loading: boolean; onRetry?: () => void }) {
+  const { season, applied, loading, onRetry } = props
 
   let body
   if (!applied) {
-    body = <p className="muted">세이브를 적용하면 내 팀의 경기 일정과 리그 순위가 여기에 나옵니다.</p>
+    body = <EmptyState compact reason="first" title="세이브를 적용하면 내 팀의 경기 일정과 리그 순위가 여기에 나옵니다." />
   } else if (season === null) {
-    body = <p className="muted">{loading ? '세이브에서 경기 기록을 읽는 중입니다.' : '경기 기록을 아직 읽지 않았습니다.'}</p>
+    body = <Loading busy={loading} what="경기 기록" />
   } else if (!season.ok) {
     body = (
-      <p className="chat-caution" role="status">
-        <CircleAlert size={15} />
-        {season.message ?? '경기 기록을 읽지 못했습니다.'}
-      </p>
+      <EmptyState
+        compact
+        reason="problem"
+        title={season.message ?? '경기 기록을 읽지 못했습니다.'}
+        action={onRetry ? { label: '다시 읽기', onClick: onRetry } : undefined}
+      />
     )
   } else {
     const { recent, upcoming, today } = season
@@ -173,13 +179,13 @@ export function SeasonCenter(props: { season: SeasonResult | null; applied: bool
                     <tr>
                       <th scope="col" className="pos">순위</th>
                       <th scope="col" className="team">팀</th>
-                      <th scope="col" title="치른 경기">경기</th>
+                      <th scope="col" data-tip="치른 경기">경기</th>
                       <th scope="col">승</th>
                       <th scope="col">무</th>
                       <th scope="col">패</th>
-                      <th scope="col" title="득점">득점</th>
-                      <th scope="col" title="실점">실점</th>
-                      <th scope="col" title="득점에서 실점을 뺀 값">득실</th>
+                      <th scope="col">득점</th>
+                      <th scope="col">실점</th>
+                      <th scope="col" data-tip="득점에서 실점을 뺀 값">득실</th>
                       <th scope="col" className="points">승점</th>
                     </tr>
                   </thead>

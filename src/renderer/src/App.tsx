@@ -124,13 +124,13 @@ export function App() {
     <div className="app">
       <Sidebar route={route} onNavigate={navigate} link={link} />
       <main className="main">
-        {blockedTitle && <SaveProblem title={blockedTitle} check={check} onGoHome={() => navigate('home')} />}
+        {blockedTitle && <SaveProblem title={blockedTitle} check={check} onConnect={() => navigate('home')} />}
         {!blockedTitle && route === 'dashboard' && (
           <Dashboard
             dataKey={dataKey}
             link={link}
             settings={settings}
-            onGoStart={() => navigate('home')}
+            onConnect={() => navigate('home')}
             onGoSquad={() => navigate('squad')}
             onFindTargets={(slot) => {
               setTargetSlot({ ...slot, at: Date.now() })

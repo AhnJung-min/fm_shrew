@@ -1,5 +1,5 @@
-import { CircleAlert, CircleCheck, Info, OctagonAlert, TriangleAlert, type LucideIcon } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { CircleCheck, Info, OctagonAlert, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   NO_DASHBOARD,
   type DashboardData,
@@ -11,7 +11,7 @@ import {
   type Tone
 } from '@shared/dashboard'
 import type { LinkStatus } from '@shared/game'
-import { withJosa } from '@shared/korean'
+import { josa } from '@shared/korean'
 import { formatPounds } from '@shared/playerView'
 import { RECOMMEND_TIER_LABEL, REALISM_LABEL, TIER_MEANING } from '@shared/recommend'
 import type { SeasonResult } from '@shared/season'
@@ -19,12 +19,18 @@ import type { Settings, SquadResult } from '@shared/types'
 import { benchLine } from '@shared/world'
 import { api } from '@/api'
 import { ClubLogo } from '@/components/ClubLogo'
+import { FirstRunGuide } from '@/components/FirstRunGuide'
 import { GameCards } from '@/components/GameCards'
 import { MetaLine } from '@/components/MetaLine'
 import { PlayerDrawer } from '@/components/PlayerDrawer'
 import { PlayerFace } from '@/components/PlayerFace'
+import { MenuNotice } from '@/components/shell/MenuNotice'
 import { PageHead } from '@/components/shell/PageHead'
 import { SeasonCenter } from '@/components/SeasonCenter'
+import { ScoreCell } from '@/components/table/ScoreCell'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { Loading } from '@/components/ui/Loading'
+import { Tag, TIER_TONE, UnknownTag } from '@/components/ui/Tag'
 import { formatTime } from '@/lib/format'
 import '@/styles/season.css'
 import '@/styles/dashboard.css'
@@ -36,7 +42,9 @@ const TONE_ICON: Record<Tone, LucideIcon> = { good: CircleCheck, warn: TriangleA
 
 const dateText = (date: DashDate): string => `${date.year}.${date.month}.${date.day}`
 const isoDate = (date: DashDate): string => `${date.year}-${String(date.month).padStart(2, '0')}-${String(date.day).padStart(2, '0')}`
-const pounds = (value: number | null): string => (value ? formatPounds(value) || '확인 못 함' : '확인 못 함')
+/** 값을 읽지 못해 모르는 것은 '정보 없음'(값이 원래 없는 것은 '없음')이다. 칸마다 둘 중 맞는 말을 쓴다 */
+const NO_INFO = '정보 없음'
+const pounds = (value: number | null): string => (value ? formatPounds(value) || NO_INFO : NO_INFO)
 
 function monthsLeft(days: number): string {
   if (days < 0) return '이미 끝남'
@@ -48,7 +56,7 @@ function monthsLeft(days: number): string {
 function Card(props: {
   id?: string
   title: string
-  hint: string
+  hint: ReactNode
   source: string
   wide?: boolean
   hero?: boolean
@@ -75,15 +83,23 @@ function Card(props: {
   )
 }
 
+/** 목록 안의 비어 있는 칸(0명) 한 줄. 카드 전체가 비었거나 읽지 못한 경우는 EmptyState를 쓴다 */
 function Empty(props: { children: ReactNode }) {
   return <p className="dash-empty">{props.children}</p>
+}
+
+/** 금액 한 칸(주급 등): 단위가 다음 줄로 떨어지지 않게 붙이고(.money), 값을 모르면 정보 없음이다. prefix는 금액 앞에 붙는 낱말('주급 ') */
+function Money(props: { value: number | null; prefix?: string }) {
+  const text = pounds(props.value)
+  const prefix = props.prefix ?? ''
+  return text === NO_INFO ? <span className="muted">{`${prefix}${NO_INFO}`}</span> : <span className="money">{`${prefix}${text}`}</span>
 }
 
 /** 선수 이름 단추: 누르면 선수 정보를 연다 */
 function Who(props: { player: Pick<DashPlayer, 'uid' | 'name'>; onOpen: (uid: number) => void }) {
   const { player, onOpen } = props
   return (
-    <button className="dash-name" onClick={() => onOpen(player.uid)} title="선수 정보 보기">
+    <button className="dash-name" onClick={() => onOpen(player.uid)} data-tip="선수 정보 보기">
       {player.name}
     </button>
   )
@@ -109,21 +125,26 @@ export function Dashboard(props: {
   dataKey: string
   link: LinkStatus
   settings: Settings
-  onGoStart: () => void
+  /** 연결 화면을 연다(첫 실행 길잡이의 주 단추) */
+  onConnect: () => void
   onGoSquad: () => void
   onFindTargets: (slot: { formation: string; index: number }) => void
 }) {
-  const { dataKey, link, settings, onGoStart, onGoSquad, onFindTargets } = props
+  const { dataKey, link, settings, onConnect, onGoSquad, onFindTargets } = props
   const [data, setData] = useState<DashboardData | null>(null)
   const [season, setSeason] = useState<SeasonResult | null>(null)
   const [loading, setLoading] = useState(true)
   const [squad, setSquad] = useState<SquadResult | null>(null)
   const [opened, setOpened] = useState<number | null>(null)
+  /** '다시 읽기'를 누를 때마다 하나 올라 자료를 다시 청하게 한다 */
+  const [reloadKey, setReloadKey] = useState(0)
+  const reload = useCallback(() => setReloadKey((current) => current + 1), [])
   const seasonRef = useRef<HTMLDivElement>(null)
-  const applied = link.data.save !== null
+  /** 세이브를 적용했고 내 팀도 안다: 그때부터 대시보드가 채워진다. 아니면 첫 실행 길잡이 하나만 그린다 */
+  const ready = link.data.save !== null && link.data.hasTeam
 
   useEffect(() => {
-    if (!applied) {
+    if (!ready) {
       setData(null)
       setSeason(null)
       setLoading(false)
@@ -147,26 +168,19 @@ export function Dashboard(props: {
     return () => {
       alive = false
     }
-    // 세이브·게임 값이 바뀌거나 전술 설정을 고치면 다시 받는다
-  }, [dataKey, applied, link.busy, settings.formation, settings.slotRoles, settings.roleWeights])
+    // 세이브·게임 값이 바뀌거나 전술 설정을 고치거나 '다시 읽기'를 누르면 다시 받는다
+  }, [dataKey, ready, link.busy, reloadKey, settings.formation, settings.slotRoles, settings.roleWeights])
 
-  if (!applied) {
+  if (!ready) {
     return (
       <>
         <PageHead>
           <h1>대시보드</h1>
           <span className="page-sub">구단 현황과 할 일을 한눈에 봅니다.</span>
         </PageHead>
-        <div className="page-body">
-          <div className="empty guide">
-            <strong>세이브를 적용하면 대시보드가 채워집니다</strong>
-            시작 화면에서 FM이 켜져 있는지 확인하고, 쓸 세이브를 골라 적용해 주세요.
-            <p style={{ marginTop: 14, textAlign: 'center' }}>
-              <button className="btn primary" onClick={onGoStart}>
-                시작 화면으로
-              </button>
-            </p>
-          </div>
+        <div className="page-body first-run-body">
+          <MenuNotice />
+          <FirstRunGuide link={link} onConnect={onConnect} />
         </div>
       </>
     )
@@ -179,13 +193,17 @@ export function Dashboard(props: {
 
   let body: ReactNode
   if (!data) {
-    body = <Empty>{loading || link.busy ? '세이브에서 구단 자료를 계산하는 중입니다.' : '대시보드 자료를 아직 읽지 않았습니다.'}</Empty>
+    // 0.2초 안에 끝나면 아무것도 그리지 않는다(깜빡이지 않게)
+    body = (
+      <div className="dash-wide">
+        <Loading busy={loading || link.busy} what="구단 자료" />
+      </div>
+    )
   } else if (!data.ok) {
     body = (
-      <p className="chat-caution" role="status">
-        <CircleAlert size={15} />
-        {data.message ?? '대시보드 자료를 만들지 못했습니다.'}
-      </p>
+      <div className="dash-wide">
+        <EmptyState reason="problem" title={data.message ?? '대시보드 자료를 만들지 못했습니다.'} action={{ label: '다시 읽기', onClick: reload }} />
+      </div>
     )
   } else {
     body = (
@@ -199,6 +217,7 @@ export function Dashboard(props: {
         onOpen={setOpened}
         onGoSquad={onGoSquad}
         onFindTargets={onFindTargets}
+        onRetrySeason={reload}
         seasonRef={seasonRef}
       />
     )
@@ -216,7 +235,10 @@ export function Dashboard(props: {
           </span>
         )}
       </PageHead>
-      <div className="page-body dash">{body}</div>
+      <div className="page-body dash">
+        <MenuNotice />
+        {body}
+      </div>
       {selected && squad?.ok && (
         <div className="dash-drawer">
           <PlayerDrawer columns={squad.columns} row={selected} onClose={() => setOpened(null)} />
@@ -236,9 +258,11 @@ function Cards(props: {
   onOpen: (uid: number) => void
   onGoSquad: () => void
   onFindTargets: (slot: { formation: string; index: number }) => void
+  /** 경기 기록을 읽지 못했을 때 '다시 읽기' */
+  onRetrySeason: () => void
   seasonRef: React.RefObject<HTMLDivElement | null>
 }) {
-  const { data, link, season, saveSource, abilitySource, loading, onOpen, onGoSquad, onFindTargets, seasonRef } = props
+  const { data, link, season, saveSource, abilitySource, loading, onOpen, onGoSquad, onFindTargets, onRetrySeason, seasonRef } = props
   const { squad, contracts, surplus, overpaid, recommend, brief } = data
   const loans = squad.loans
 
@@ -261,7 +285,7 @@ function Cards(props: {
               <span className="dash-grow" />
               <span className="dash-inline">
                 <ClubLogo uid={entry.otherClubUid} size={18} />
-                {entry.otherClub || '구단 확인 못 함'}
+                {entry.otherClub || `구단 ${NO_INFO}`}
               </span>
             </li>
           ))}
@@ -288,16 +312,23 @@ function Cards(props: {
               <Who player={row} onOpen={onOpen} />
               <span className="dash-grow" />
               {row.loan && (
-                <span
-                  className="tag"
-                  title={`임대로 온 선수라 계약이 끝나는 날이 아니라 임대가 끝나 원 소속 팀${row.loan.from ? `(${row.loan.from})` : ''}으로 돌아가는 날입니다. 세이브에 임대 만료일이 없어 오늘 이후 첫 6월 30일로 어림한 날짜입니다(추정).`}
-                >
-                  임대 복귀(추정)
+                <span className="dash-loan">
+                  <Tag
+                    tone="neutral"
+                    tip={`임대로 온 선수라 계약이 끝나는 날이 아니라 임대가 끝나 원 소속 팀${row.loan.from ? `(${row.loan.from})` : ''}으로 돌아가는 날입니다. 세이브에 임대 만료일이 없어 오늘 이후 첫 6월 30일로 어림한 날짜입니다.`}
+                  >
+                    임대 복귀
+                  </Tag>
+                  <UnknownTag kind="estimate" />
                 </span>
               )}
               <span className="num">{dateText(row.end)}</span>
               <span className="faint num dash-w">{monthsLeft(row.daysLeft)}</span>
-              <span className="num dash-w">{row.loan ? (row.loan.from ? `원 소속 ${row.loan.from}` : '원 소속 팀으로') : row.wage ? `주급 ${pounds(row.wage)}` : '주급 확인 못 함'}</span>
+              {row.loan || !row.wage ? (
+                <span className="num dash-w">{row.loan ? (row.loan.from ? `원 소속 ${row.loan.from}` : '원 소속 팀으로') : `주급 ${NO_INFO}`}</span>
+              ) : (
+                <span className="money dash-w">주급 {pounds(row.wage)}</span>
+              )}
             </li>
           ))}
           {list.length > 10 && <li className="faint">외 {list.length - 10}명</li>}
@@ -322,7 +353,7 @@ function Cards(props: {
         }
       >
         {brief.length === 0 ? (
-          <Empty>이 세이브에서 요약할 만한 경기·계약 자료를 찾지 못했습니다.</Empty>
+          <EmptyState compact reason="first" title="이 세이브에서 요약할 만한 경기와 계약 자료를 찾지 못했습니다." />
         ) : (
           <ul className="brief">
             {brief.map((line) => {
@@ -376,7 +407,8 @@ function Cards(props: {
           </p>
         )}
         {!recommend.ok || recommend.rows.length === 0 ? (
-          <Empty>{recommend.message ?? '추천할 선수를 찾지 못했습니다.'}</Empty>
+          // 분석하지 못했으면 문제, 분석했는데 조건에 맞는 선수가 없으면 걸러진 것이다
+          <EmptyState compact reason={recommend.ok ? 'filtered' : 'problem'} title={recommend.message ?? '추천할 선수를 찾지 못했습니다.'} />
         ) : (
           <ul className="rec-cards">
             {recommend.rows.map((row) => {
@@ -390,19 +422,19 @@ function Cards(props: {
                         <MetaLine items={[row.age !== null ? `${row.age}세` : '', row.position]} />
                       </span>
                     </div>
+                    {/* 굵은 숫자와 등급 태그(표의 점수 칸과 같은 부품). 숫자에는 색을 입히지 않고 뜻 색은 태그에만 쓴다 */}
                     <div className="rec-total">
-                      <strong className="num">{Math.round(row.total)}</strong>
-                      <span className={`rec-tier tier-${row.tier}`}>{RECOMMEND_TIER_LABEL[row.tier]}</span>
+                      <ScoreCell value={Math.round(row.total)} tag={{ text: RECOMMEND_TIER_LABEL[row.tier], tone: TIER_TONE[row.tier] }} />
                     </div>
                   </div>
                   <div className="rec-club">
                     <ClubLogo uid={row.clubUid} size={20} />
-                    <span>{row.club || '소속 확인 못 함'}</span>
+                    <span>{row.club || `소속 ${NO_INFO}`}</span>
                     {row.loanedTo && <span className="faint">임대 중: {row.loanedTo}</span>}
                     {row.realism.low && (
-                      <span className="tag warn" title={row.realism.reasons.join(' / ')}>
+                      <Tag tone="warn" tip={row.realism.reasons.join(' / ')}>
                         {REALISM_LABEL}
-                      </span>
+                      </Tag>
                     )}
                   </div>
                   {row.realism.low && <p className="faint">{row.realism.reasons.join('. ')}. 등급은 고려까지로 제한했습니다.</p>}
@@ -415,7 +447,7 @@ function Cards(props: {
                         row.gapEff !== null && (
                           <span
                             key="gap"
-                            title={row.gap !== null ? `화면에 보이는 적합도끼리는 ${row.gap > 0 ? '+' : row.gap < 0 ? '−' : ''}${Math.abs(row.gap).toFixed(1)}` : undefined}
+                            data-tip={row.gap !== null ? `화면에 보이는 적합도끼리는 ${row.gap > 0 ? '+' : row.gap < 0 ? '−' : ''}${Math.abs(row.gap).toFixed(1)}` : undefined}
                           >
                             주전과 적합도 {row.gapEff > 0 ? '+' : ''}
                             {row.gapEff.toFixed(1)}
@@ -435,11 +467,22 @@ function Cards(props: {
         wide
         id="dash-contracts"
         title="계약 만료 예정"
-        hint={`오늘부터 1년 안, 그 뒤 1년 안에 계약이 끝나는 1군 선수입니다. 임대로 온 선수는 임대가 끝나 원 소속 팀으로 돌아가는 날(세이브에 만료일이 없어 오늘 이후 첫 6월 30일로 어림한 추정)로 넣고 “임대 복귀” 표지를 붙입니다.${contracts.wageWithin1y ? ` 1년 안에 끝나는 계약의 주급 합계는 ${pounds(contracts.wageWithin1y)}입니다(임대 복귀 선수는 뺍니다).` : ''}`}
+        hint={
+          <>
+            오늘부터 1년 안, 그 뒤 1년 안에 계약이 끝나는 1군 선수입니다. 임대로 온 선수는 임대가 끝나 원 소속 팀으로 돌아가는 날(세이브에 만료일이 없어 오늘 이후 첫 6월 30일로 어림한 추정)로 넣고
+            “임대 복귀” 표지를 붙입니다.
+            {contracts.wageWithin1y ? (
+              <>
+                {' '}
+                1년 안에 끝나는 계약의 주급 합계는 <Money value={contracts.wageWithin1y} />입니다(임대 복귀 선수는 뺍니다).
+              </>
+            ) : null}
+          </>
+        }
         source={saveSource}
       >
         {contracts.known === 0 ? (
-          <Empty>계약 만료일을 확인 못 함</Empty>
+          <EmptyState compact reason="first" title={`계약 만료일 ${NO_INFO}`} />
         ) : (
           <>
             <div className="dash-two">
@@ -474,18 +517,18 @@ function Cards(props: {
           <div>
             <span className="dash-stat-label">임대 영입</span>
             <strong className="dash-big num">{loans ? loans.in.length : '–'}</strong>
-            <span className="dash-unit">{loans ? '명' : '확인 못 함'}</span>
+            <span className="dash-unit">{loans ? '명' : NO_INFO}</span>
           </div>
           <div>
             <span className="dash-stat-label">임대 방출</span>
             <strong className="dash-big num">{loans ? loans.out.length : '–'}</strong>
-            <span className="dash-unit">{loans ? '명' : '확인 못 함'}</span>
+            <span className="dash-unit">{loans ? '명' : NO_INFO}</span>
           </div>
         </div>
         <ul className="dash-teams">
           {squad.teams.map((team) => (
             <li key={team.teamId}>
-              <span>{team.first ? `${team.name || '1군'} (1군)` : team.name || '산하 팀 (이름 확인 못 함)'}</span>
+              <span>{team.first ? `${team.name || '1군'} (1군)` : team.name || `산하 팀 (이름 ${NO_INFO})`}</span>
               <span className="dash-grow" />
               <span className="num">{team.players}명</span>
               <span className="faint num dash-w">{team.averageAge !== null ? `평균 ${team.averageAge}세` : ''}</span>
@@ -504,7 +547,7 @@ function Cards(props: {
             </p>
           </>
         ) : (
-          <p className="dash-note">{squad.loanNote ?? '임대 선수는 확인 못 함'}</p>
+          <p className="dash-note">{squad.loanNote ?? `임대 선수 ${NO_INFO}`}</p>
         )}
       </Card>
 
@@ -515,7 +558,7 @@ function Cards(props: {
         source={saveSource}
       >
         {squad.ages.known === 0 ? (
-          <Empty>선수 나이를 확인 못 함</Empty>
+          <EmptyState compact reason="first" title={`선수 나이 ${NO_INFO}`} />
         ) : (
           <>
             <div className="bands">
@@ -554,7 +597,7 @@ function Cards(props: {
       </Card>
 
       <div className="dash-season" ref={seasonRef}>
-        <SeasonCenter season={season} applied loading={loading} />
+        <SeasonCenter season={season} applied loading={loading} onRetry={onRetrySeason} />
       </div>
 
       <Card
@@ -569,9 +612,9 @@ function Cards(props: {
         }
       >
         {!surplus.ok ? (
-          <Empty>{surplus.message}</Empty>
+          <EmptyState compact reason="problem" title={surplus.message ?? '정리 후보를 가리지 못했습니다.'} />
         ) : surplus.rows.length === 0 ? (
-          <Empty>지금 전술에서 정리를 권할 선수는 없습니다.</Empty>
+          <EmptyState compact reason="done" title="지금 전술에서 정리를 권할 선수는 없습니다." />
         ) : (
           <ol className="rank">
             {surplus.rows.map((row) => (
@@ -582,7 +625,7 @@ function Cards(props: {
                     <MetaLine items={metaItems(row)} />
                   </span>
                   <span className="dash-grow" />
-                  <span className="rank-score num" title="정리 후보 점수(0~100). 높을수록 정리할 만합니다">
+                  <span className="rank-score num" data-tip="정리 후보 점수(0~100). 높을수록 정리할 만합니다">
                     {Math.round(row.score)}
                     <small>점</small>
                   </span>
@@ -592,9 +635,9 @@ function Cards(props: {
                   <MetaLine
                     items={[
                       '점수 구성',
-                      `${FIT_PART_LABEL[row.fit]} ${row.parts.fit}점${row.unknown.includes('fit') ? '(확인 못 함, 보통으로 봄)' : ''}`,
-                      `주급 ${row.parts.wage}점${row.unknown.includes('wage') ? '(확인 못 함, 보통으로 봄)' : ''}`,
-                      `나이와 정체 ${row.parts.age}점${row.unknown.includes('age') ? '(확인 못 함, 보통으로 봄)' : ''}`
+                      `${FIT_PART_LABEL[row.fit]} ${row.parts.fit}점${row.unknown.includes('fit') ? `(${NO_INFO}, 보통으로 봄)` : ''}`,
+                      `주급 ${row.parts.wage}점${row.unknown.includes('wage') ? `(${NO_INFO}, 보통으로 봄)` : ''}`,
+                      `나이와 정체 ${row.parts.age}점${row.unknown.includes('age') ? `(${NO_INFO}, 보통으로 봄)` : ''}`
                     ]}
                   />
                 </p>
@@ -674,9 +717,9 @@ function Cards(props: {
         }
       >
         {!overpaid.ok ? (
-          <Empty>{overpaid.message}</Empty>
+          <EmptyState compact reason="problem" title={overpaid.message ?? '주급이 많은 선수를 가리지 못했습니다.'} />
         ) : overpaid.rows.length === 0 ? (
-          <Empty>기대 주급을 눈에 띄게 넘겨 받는 선수가 없습니다.</Empty>
+          <EmptyState compact reason="done" title="기대 주급을 눈에 띄게 넘겨 받는 선수가 없습니다." />
         ) : (
           <ol className="rank">
             {overpaid.rows.map((row) => (
@@ -687,15 +730,16 @@ function Cards(props: {
                     <MetaLine items={metaItems(row)} />
                   </span>
                   <span className="dash-grow" />
-                  <span className="rank-score num" title="같은 리그에서 능력과 나이가 비슷한 선수의 기대 주급의 몇 배를 받는가">
+                  <span className="rank-score num" data-tip="같은 리그에서 능력과 나이가 비슷한 선수의 기대 주급의 몇 배를 받는가">
                     {row.ratio.toFixed(2)}
                     <small>배</small>
                   </span>
                 </div>
                 <p className="num">
-                  {withJosa(`주급 ${pounds(row.wage)}`, '은/는')} 같은 리그에서 현재 능력 {row.ca}
-                  {row.age !== null ? `, ${row.age}세` : ''}인 선수의 기대 주급 {pounds(row.expected)}의 {row.ratio.toFixed(2)}배입니다
-                  {row.strong ? '(강한 의심)' : ''}. 기대보다 {pounds(row.excess)} 많습니다.
+                  <Money value={row.wage} prefix="주급 " />
+                  {josa(`주급 ${pounds(row.wage)}`, '은/는')} 같은 리그에서 현재 능력 {row.ca}
+                  {row.age !== null ? `, ${row.age}세` : ''}인 선수의 기대 주급 <Money value={row.expected} />의 {row.ratio.toFixed(2)}배입니다
+                  {row.strong ? '(강한 의심)' : ''}. 기대보다 <Money value={row.excess} /> 많습니다.
                 </p>
               </li>
             ))}
