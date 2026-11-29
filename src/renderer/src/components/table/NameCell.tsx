@@ -3,7 +3,8 @@ import { splitName } from '@/lib/table/nameText'
 
 /**
  * 표의 이름 칸(모양은 styles/table.css의 .name-cell). 칸이 좁아 넘치면 선수를 가려내는 성(마지막 낱말)을 다 보이고 앞쪽(이름)을 줄인다('Ém… Vaubrunel-Castagnère').
- * 성 하나가 칸보다 길면 그 끝을 줄인다. 줄었을 때만 마우스를 올리면 온 이름이 풍선으로 뜬다(줄지 않은 이름에는 풍선이 없다).
+ * 성 하나가 칸보다 길면 그 끝을 줄인다(그때 앞 이름은 폭 0이 되고, 띄움도 함께 사라져 글이 다른 줄과 같은 왼쪽 끝에서 시작한다).
+ * 줄었을 때만 마우스를 올리면 온 이름이 풍선으로 뜬다(줄지 않은 이름에는 풍선이 없다).
  * 어디를 줄일지는 lib/table/nameText.ts의 splitName이 정한다.
  */
 export function NameCell(props: { name: string }) {
@@ -12,7 +13,8 @@ export function NameCell(props: { name: string }) {
     <span className="name-cell" onPointerOver={tipIfCut}>
       {head && (
         <>
-          <span className="name-cell-head">{head}</span>{' '}
+          <span className="name-cell-head">{head}</span>
+          <span className="name-cell-gap" aria-hidden="true" />{' '}
         </>
       )}
       <span className="name-cell-tail">{tail}</span>

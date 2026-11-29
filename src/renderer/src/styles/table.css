@@ -223,12 +223,18 @@
   min-width: 0;
   white-space: nowrap;
 }
+/* 줄어드는 차례: 앞 이름이 먼저 줄고(줄이는 몫을 100배로 받는다), 앞 이름이 폭 0이 된 뒤에야 띄움이 줄어든다.
+   띄움을 앞 이름의 바깥 여백(margin)으로 두면 앞 이름이 폭 0이 되어도 여백이 남아, 성이 칸보다 긴 줄의 글이
+   다른 줄보다 0.3em 오른쪽에서 시작했다(왼쪽 끝이 들쭉날쭉) */
 .name-cell-head {
-  flex: 0 1 auto;
+  flex: 0 100 auto;
   min-width: 0;
-  margin-right: 0.3em;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.name-cell-gap {
+  flex: 0 1 0.3em;
+  min-width: 0;
 }
 .name-cell-tail {
   flex: 0 0 auto;

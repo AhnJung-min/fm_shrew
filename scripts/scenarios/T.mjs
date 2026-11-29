@@ -76,6 +76,19 @@ const FOCUS_BEFORE_FRAME = `(() => {
   list[at - 1].focus()
 })()`
 
+/** 이름 칸의 글이 시작하는 가로 자리(앞 이름이 있으면 앞 이름, 폭 0으로 줄었으면 성)를 줄마다 재서 흩어진 정도를 본다 */
+const NAME_START = `(() => {
+  const cells = [...document.querySelectorAll('.ptable tbody tr.row .name-cell')]
+  const starts = cells.map((cell) => {
+    const head = cell.querySelector('.name-cell-head')
+    const tail = cell.querySelector('.name-cell-tail')
+    return (head && head.getBoundingClientRect().width >= 1 ? head : tail).getBoundingClientRect().left
+  })
+  const collapsed = cells.filter((cell) => { const head = cell.querySelector('.name-cell-head'); return !!head && head.getBoundingClientRect().width < 1 }).length
+  const tailCut = cells.filter((cell) => { const tail = cell.querySelector('.name-cell-tail'); return tail.scrollWidth > tail.clientWidth + 0.5 }).length
+  return { cells: cells.length, collapsed, tailCut, spread: Math.round((Math.max(...starts) - Math.min(...starts)) * 10) / 10, width: Math.round(cells[0].getBoundingClientRect().width) }
+})()`
+
 /** 처음 보는 상태로 연다: 이 PC에 기억한 취향(localStorage)이 앞 시나리오에서 남지 않게 비우고 다시 불러온다 */
 const FRESH = (url) => [{ goto: url, fresh: true }, { eval: 'localStorage.clear()' }, { goto: url, fresh: true }]
 
@@ -443,10 +456,19 @@ export default {
           message: "긴 이름('오스발도 켈리마르 벤투리노 사우다드')은 앞쪽을 줄이고 성('사우다드')을 다 보인다"
         },
         { assert: "document.querySelector('tr.row[data-uid=\"1064\"] .name-cell').getAttribute('data-tip') === null", message: '줄지 않은 이름에는 풍선이 없다' },
+        // 이름 칸이 150px일 때: 성 하나가 칸보다 길어 앞 이름이 폭 0까지 줄어도 그 줄의 글이 다른 줄과 같은 왼쪽 끝에서 시작한다(띄움이 남아 밀리지 않는다)
+        { measure: { name: 'name-cell-150', eval: NAME_START } },
+        { assert: `${NAME_START}.cells >= 5 && ${NAME_START}.collapsed >= 1`, message: '(준비) 이름 칸 150px에서 앞 이름이 폭 0으로 줄어든 줄이 있다' },
+        { assert: `${NAME_START}.spread < 0.6`, message: '앞 이름이 사라진 줄도 글이 다른 줄과 같은 왼쪽 끝에서 시작한다(150px)' },
         { hover: 'tr.row[data-uid="1148"] .name-cell' },
         { wait: 700 },
         { assert: `${BUBBLE_OPEN} !== null && ${BUBBLE_OPEN}.textContent === '오스발도 켈리마르 벤투리노 사우다드'`, message: '줄어든 이름에 마우스를 올리면 온 이름이 풍선으로 뜬다' },
-        { shot: 'name-tip' }
+        { shot: 'name-tip' },
+        // 창이 닫혀 이름 칸이 200px일 때도 같다
+        ...FRESH('/#targets'),
+        waitRows(3),
+        { measure: { name: 'name-cell-200', eval: NAME_START } },
+        { assert: `${NAME_START}.spread < 0.6`, message: '이름 칸 200px에서도 글이 모두 같은 왼쪽 끝에서 시작한다' }
       ]
     },
     {
