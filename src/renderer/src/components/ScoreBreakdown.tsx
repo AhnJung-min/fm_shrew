@@ -108,7 +108,7 @@ export function ScoreBreakdown(props: ScoreBreakdownProps) {
           {loss && <span className="bd-loss">{loss}</span>}
         </button>
         {open && more && (
-          <button type="button" className="btn ghost bd-more" onClick={more.onOpen}>
+          <button type="button" className="btn ghost bd-more" aria-haspopup="dialog" onClick={more.onOpen}>
             {more.label}
           </button>
         )}

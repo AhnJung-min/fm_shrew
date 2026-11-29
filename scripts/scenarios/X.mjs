@@ -94,6 +94,13 @@ const photos = [
     { eval: "(() => { const summary = document.querySelector('.reco-explain summary'); if (summary && !summary.parentElement.open) summary.click() })()" },
     { wait: 300 }
   ]),
+  // 계산 방법 창의 아래쪽(점수 차이를 재는 눈금, 등급, 영입 현실성, 비용 기준): 창 안을 끝까지 내려서 본다. 새 화면에서만 있어 앞 사진은 없다
+  photo('targets-method-end', ['1304x800'], (theme) => [
+    { goto: url('targets', 'scene=method', themeQuery(theme)), fresh: true },
+    { wait: { until: "document.querySelector('dialog[open]') !== null" } },
+    { eval: "document.querySelector('dialog[open] .float-dialog-panel').scrollTop = 99999" },
+    { wait: 300 }
+  ]),
   // 값을 몰라 보통으로 본 줄의 표본(빗금 막대): 새 화면에서만 의미가 있어 앞 사진은 없다
   photo('targets-unknown', ['1304x800'], (theme) => [
     { goto: url('targets', 'scene=breakdown-open', themeQuery(theme)), fresh: true },

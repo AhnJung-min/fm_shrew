@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { K } from '@shared/ledger'
+import { withJosa } from '@shared/korean'
+import { signed } from '@shared/numberFormat'
 import { TERM_HELP } from '@shared/recommend'
 import { NEED_FACTOR_HELP, NEED_FACTOR_LABEL, NEED_LEVELS, type LineId, type LineSummary, type NeedFactorId, type SlotAnalysis, type TacticAnalysis } from '@shared/tactic'
 import { MetaLine } from '@/components/MetaLine'
@@ -180,9 +182,8 @@ function TacticMethod(props: { analysis: TacticAnalysis }) {
           <h3 className="bd-method-sub">줄끼리 견주는 법</h3>
           <p className="bd-method-text">
             역할마다 점수 눈금이 달라, 줄끼리는 같은 역할 상위권 평균과 견준 표준편차(점수가 보통 흩어지는 폭)의 몇 배인지로 비교했습니다.{' '}
-            {normSlot?.normSource === 'world' && `모든 역할을 현재 능력 ${normSlot.norm.caRef} 이상 선수의 평균에 맞췄습니다. `}
-            {strongest.label}은 {strongest.zAverage! >= 0 ? '+' : ''}
-            {strongest.zAverage!.toFixed(1)} 표준편차(적합도 평균 {strongest.fitAverage}점), {weakest.label}은 {weakest.zAverage!.toFixed(1)} 표준편차(적합도 평균 {weakest.fitAverage}점)입니다.
+            {normSlot?.normSource === 'world' ? `모든 역할을 현재 능력 ${normSlot.norm.caRef} 이상 선수의 평균에 맞췄습니다. ` : ''}
+            {`${withJosa(strongest.label, '은/는')} ${signed(strongest.zAverage!)} 표준편차(적합도 평균 ${strongest.fitAverage}점), ${withJosa(weakest.label, '은/는')} ${signed(weakest.zAverage!)} 표준편차(적합도 평균 ${weakest.fitAverage}점)입니다.`}
           </p>
         </section>
       )}
@@ -215,7 +216,7 @@ export function TacticPanel(props: {
     <section className="tactic-panel" aria-label="전술 분석">
       <div className="tactic-head">
         <h2 className="tactics-side-title">전술 분석 ({analysis.formation.label})</h2>
-        <button type="button" className="btn ghost" onClick={() => setMethodOpen(true)}>
+        <button type="button" className="btn ghost" aria-haspopup="dialog" onClick={() => setMethodOpen(true)}>
           계산 방법
         </button>
       </div>

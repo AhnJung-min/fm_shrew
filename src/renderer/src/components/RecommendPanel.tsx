@@ -82,7 +82,7 @@ function RecommendMethod(props: { category: CandidateCategory; baseline: SquadMo
         <p className="bd-method-text">
           등급은 점수의 절대값이 아니라, 같은 유형의 자격을 갖춘 선수 전체 안에서의 순위로 매깁니다: 상위 {percent(K.TIER_CUMULATIVE_SHARE[0])}%는 강력 추천, 다음{' '}
           {percent(K.TIER_CUMULATIVE_SHARE[1] - K.TIER_CUMULATIVE_SHARE[0])}%는 추천, 다음 {percent(K.TIER_CUMULATIVE_SHARE[2] - K.TIER_CUMULATIVE_SHARE[1])}%는 고려, 나머지는 보류입니다.
-          후보 수가 적어도 모든 등급이 나오도록 인원은 올림해서 셉니다. 점수가 {K.TIER_MIN_TOTAL}점 미만이면 순위와 상관없이 보류입니다.
+          후보 수가 적어도 모든 등급이 나오도록 인원은 올림해서 셉니다. 점수가 {K.TIER_MIN_TOTAL}점 미만이면 순위와 상관없이 보류입니다.{' '}
           {REALISM_LABEL} 선수는 순위 칸을 쓰지 않습니다. 등급의 경계는 영입이 현실적인 선수들로만 정하고, 낮은 선수는 그 안에서 같은 순위로 놓았다가 “고려”까지로 제한합니다.
         </p>
         <p className="bd-method-text">{TIER_MEANING[category]}</p>
@@ -208,7 +208,7 @@ export function RecommendPanel(props: {
       ) : (
         <div className="reco-empty">
           <span className="muted">표에서 선수를 누르면 추천 점수가 어떻게 나왔는지 항목별로 보입니다.</span>
-          <button type="button" className="btn ghost" onClick={() => setMethodOpen(true)}>
+          <button type="button" className="btn ghost" aria-haspopup="dialog" onClick={() => setMethodOpen(true)}>
             계산 방법
           </button>
         </div>
