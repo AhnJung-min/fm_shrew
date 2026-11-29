@@ -32,7 +32,7 @@ import { writePref } from '@/lib/localPref'
 import { playerPanel, seedFromRow, usePanel, type OpenedFrom } from '@/lib/playerPanel'
 import { bestRoleBasis } from '@/lib/playerSummary'
 import { POSITION_VIEW_KEY, scenePickedUid, squadScreen, useScreen } from '@/lib/screenState'
-import { resolveSlot, slotStore, STALE_SLOT_NOTE, useSlotChoice } from '@/lib/slotStore'
+import { resolveSlot, slotStore, useSlotChoice } from '@/lib/slotStore'
 import { scopeTable } from '@/lib/table/tableState'
 import { hiddenGroupsOf, SQUAD_VIEW_OPTIONS, squadColumns, squadViewOf, writeSquadView, type SquadView } from '@/lib/viewPresets'
 import '@/styles/squad.css'
@@ -238,7 +238,8 @@ export function Squad(props: {
     [snapshot, analysis, formation.label]
   )
 
-  // 보강할 자리: 영입 후보와 함께 쓰는 자리 저장소에서 읽는다. 전술판이 펼쳐 보이는 자리도 이것이다(포메이션이 다르면 가장 급한 자리)
+  // 보강할 자리: 영입 후보와 함께 쓰는 자리 저장소에서 읽는다. 전술판이 펼쳐 보이는 자리도 이것이다(포메이션이 다르면 낡은 참조라 가장 급한 자리를 보이고,
+  // 영입 후보가 한 줄로 알린다. 전술판은 예전처럼 포메이션을 바꾸면 펼친 자리가 닫힌다)
   const slot = useMemo(() => (analysis ? resolveSlot(choice, analysis.groups, analysis.groupsByNeed, formation.id) : null), [analysis, choice, formation.id])
   const focusedSlot = choice.kind === 'slot' && choice.ref.formation === formation.id ? choice.ref.index : null
   const focusSlot = (index: number | null): void => slotStore.set(index === null ? { kind: 'auto' } : { kind: 'slot', ref: { formation: formation.id, index } })
@@ -364,7 +365,6 @@ export function Squad(props: {
           </span>
         )}
       </PageHead>
-      {slot?.stale && <p className="ctx-head-note">{STALE_SLOT_NOTE}</p>}
 
       {view === 'table' && (
         <div className="toolbar">
