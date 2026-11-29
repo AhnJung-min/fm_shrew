@@ -260,10 +260,13 @@ export function Targets(props: {
     () => (keyOnly ? keyColumns(queryRole, settings.roleWeights) : COLUMNS),
     [keyOnly, queryRole, settings.roleWeights]
   )
-  // 보이지 않게 된 열로 정렬해 두었으면 정렬을 푼다(안 보이는 기준으로 줄이 섞여 보이지 않게)
+  // 보이지 않게 된 열로 정렬해 두었으면 정렬을 푼다(안 보이는 기준으로 줄이 섞여 보이지 않게). 보강할 자리가 정해지기 전에는 그 자리 역할의
+  // 주요 능력치 열이 아직 정해지지 않았으므로(임시 열 목록이다) 검사하지 않는다: 다른 화면에 갔다 다시 열 때 임시 목록으로 검사하면
+  // 자리 역할의 능력치로 줄 세운 정렬이 풀리고 표가 맨 위로 간다
   useEffect(() => {
+    if (!squadLoaded) return
     if (sort && !tableColumns.some((column) => column.header === sort.header)) patch({ sort: null })
-  }, [sort, tableColumns, patch])
+  }, [squadLoaded, sort, tableColumns, patch])
 
   const query: CandidateQuery = useMemo(
     () => ({

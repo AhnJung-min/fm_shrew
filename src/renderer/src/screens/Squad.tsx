@@ -163,10 +163,12 @@ export function Squad(props: {
   /** 표에 그리는 열: 최적 역할은 점수 칸 안에 있으므로 따로 열로 두지 않는다 */
   const tableColumns = useMemo(() => columns.filter((col) => col.field !== 'fitRole'), [columns])
 
-  // 보이지 않게 된 열로 정렬해 두었으면 정렬을 푼다
+  // 보이지 않게 된 열로 정렬해 두었으면 정렬을 푼다. 자료를 받기 전에는 어떤 열이 있는지 모르므로(열 목록이 비어 있다) 검사하지 않는다:
+  // 다른 화면에 갔다 다시 열 때 그 빈 목록으로 검사하면 기억해 둔 정렬이 풀리고 표가 맨 위로 간다
   useEffect(() => {
+    if (!shown) return
     if (sort && !columns.some((column) => column.header === sort.header)) patch({ sort: null })
-  }, [sort, columns, patch])
+  }, [shown, sort, columns, patch])
 
   // 열어 둔 선수가 새로 받은 명단에 없으면(방출·이적) 창을 닫는다. 있으면 그대로 둔다(3분마다 값을 다시 받아도 창이 닫히지 않는다)
   useEffect(() => {

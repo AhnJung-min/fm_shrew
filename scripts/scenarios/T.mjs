@@ -210,10 +210,16 @@ export default {
         { wait: { until: "document.querySelector('[aria-label=\"포지션별 주요 능력치\"] button[aria-pressed=true]')?.textContent.includes('수비')", timeout: 3000 } },
         { click: { selector: '[aria-label="포지션별 주요 능력치"] button', text: '전체' } },
         { wait: { until: `${ROW_COUNT} > 10`, timeout: 3000 } },
+        // 스쿼드의 정렬(나이)과 보던 줄: 화면에 다시 들어올 때 자료를 받기 전의 빈 열 목록으로 정렬을 풀면 표가 맨 위로 간다
+        { click: { selector: 'thead tr.heads th', text: '나이' } },
+        { wait: { until: "!!document.querySelector('thead tr.heads th[aria-sort]')", timeout: 3000 } },
         { eval: `${FRAME}.scrollTop = 250` },
         { wait: 300 },
-        { click: 'tr.row[data-uid="1010"] td.sticky-col' },
+        // 나이순이라 어느 선수가 어느 줄인지 정해 두지 않는다: 붙은 머리글 아래에 온전히 보이는 세 번째 줄을 누른다
+        { eval: `(() => { const head = ${FRAME}.querySelector('thead').getBoundingClientRect(); const tr = [...${FRAME}.querySelectorAll('tbody tr.row')].filter((row) => row.getBoundingClientRect().top >= head.bottom + 0.5)[2]; window.__squadPick = Number(tr.dataset.uid); tr.querySelector('td.sticky-col').click() })()` },
         { wait: { until: `${DRAWER} !== null`, timeout: 4000 } },
+        { measure: { name: 'squad-state', eval: `(window.__squadMem = { sort: document.querySelector('thead tr.heads th[aria-sort]')?.textContent.trim(), scrollTop: ${FRAME}.scrollTop, uid: window.__squadPick, order: [...document.querySelectorAll('.ptable tbody tr.row')].map((tr) => tr.dataset.uid).join(',') })` } },
+        { assert: `window.__squadMem.sort === '나이' && window.__squadMem.scrollTop >= 150 && ${SELECTED_UID} === window.__squadPick`, message: '(준비) 스쿼드를 나이로 정렬하고 아래로 내려 한 선수의 창을 열었다' },
         // 영입 후보로 돌아온다
         { eval: "location.hash = '#targets'" },
         waitRows(3),
@@ -224,9 +230,35 @@ export default {
         // 스쿼드로 다시
         { eval: "location.hash = '#squad'" },
         waitRows(10),
-        { assert: `Math.abs(${FRAME}.scrollTop - 250) < 1`, message: '스쿼드로 돌아와도 보던 자리(scrollTop 250)가 그대로다' },
-        { assert: `${SELECTED_UID} === 1010 && ${DRAWER} !== null`, message: '스쿼드로 돌아와도 열어 둔 선수의 창이 그대로다' },
+        { wait: 500 },
+        { assert: "document.querySelector('thead tr.heads th[aria-sort]')?.textContent.trim() === window.__squadMem.sort", message: '스쿼드로 돌아와도 정렬(나이)이 그대로다' },
+        { assert: `Math.abs(${FRAME}.scrollTop - window.__squadMem.scrollTop) < 1`, message: '스쿼드로 돌아와도 보던 자리(scrollTop)가 그대로다' },
+        { assert: `[...document.querySelectorAll('.ptable tbody tr.row')].map((tr) => tr.dataset.uid).join(',') === window.__squadMem.order`, message: '스쿼드로 돌아와도 줄 순서(나이 정렬)가 그대로다' },
+        { assert: `${SELECTED_UID} === window.__squadMem.uid && ${DRAWER} !== null`, message: '스쿼드로 돌아와도 열어 둔 선수의 창이 그대로다' },
         { assert: "document.querySelector('[aria-label=\"포지션별 주요 능력치\"] button[aria-pressed=true]')?.textContent.includes('전체')", message: '포지션별 보기가 그대로다' },
+        { eval: 'localStorage.clear()' }
+      ]
+    },
+    {
+      // 보강할 자리 역할의 주요 능력치(패스)로 줄 세운 정렬도 화면을 오간 뒤 그대로다:
+      // 화면에 다시 들어올 때 자리가 정해지기 전의 임시 열 목록으로 정렬을 풀면 능력치 정렬이 사라지고 표가 맨 위로 간다
+      name: 'state-memory-role-sort',
+      viewport: '1304x800',
+      steps: [
+        ...FRESH('/#targets'),
+        waitRows(3),
+        { wait: { until: "[...document.querySelectorAll('thead tr.heads th')].some((th) => th.textContent.trim() === '패스')", timeout: 4000 } },
+        { click: { selector: 'thead tr.heads th', text: '패스' } },
+        { wait: { until: "document.querySelector('thead tr.heads th[aria-sort]')?.textContent.trim() === '패스'", timeout: 3000 } },
+        { wait: 300 },
+        { measure: { name: 'targets-role-sort', eval: `(window.__targetsMem = { sort: document.querySelector('thead tr.heads th[aria-sort]')?.textContent.trim(), order: [...document.querySelectorAll('.ptable tbody tr.row')].map((tr) => tr.dataset.uid).join(',') })` } },
+        { eval: "location.hash = '#squad'" },
+        waitRows(10),
+        { eval: "location.hash = '#targets'" },
+        waitRows(3),
+        { wait: 600 },
+        { assert: "document.querySelector('thead tr.heads th[aria-sort]')?.textContent.trim() === '패스'", message: '영입 후보로 돌아와도 자리 역할의 능력치(패스)로 한 정렬이 그대로다' },
+        { assert: `[...document.querySelectorAll('.ptable tbody tr.row')].map((tr) => tr.dataset.uid).join(',') === window.__targetsMem.order`, message: '영입 후보로 돌아와도 줄 순서(패스 정렬)가 그대로다' },
         { eval: 'localStorage.clear()' }
       ]
     },
