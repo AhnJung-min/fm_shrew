@@ -288,11 +288,31 @@ describe('칸 옮기기: 한 국면만 바뀌고 다른 국면은 그대로다',
     expect(after.tactic.slots[8].ip.roleId).toBe('ip.AttackingMidfielder')
     expect(after.tactic.slots[9].ip.roleId).toBe('ip.CentralDefender')
     expect(result.adjustments).toHaveLength(2)
-    expect(result.adjustments[0]).toContain('8번째 자리의 공 소유 시 역할 와이드 센터백은')
-    expect(result.adjustments[1]).toContain('9번째 자리의 공 소유 시 역할 센터백은')
+    // 칸을 옮기지 않은 이웃 자리(8번째)는 "새 칸"이 아니라 같은 줄의 자리 수가 바뀐 탓이라고 알린다
+    expect(result.adjustments[0]).toBe('같은 줄의 가운데 자리 수가 바뀌어 8번째 자리의 공 소유 시 역할 와이드 센터백은 이 칸에서 고를 수 없게 되어 센터백으로 바꿨습니다.')
+    expect(after.tactic.slots[7].ip.cell).toEqual(before.tactic.slots[7].ip.cell)
+    // 칸을 옮긴 자리(9번째)는 새 칸에서 고를 수 없다고 알린다
+    expect(result.adjustments[1]).toBe('9번째 자리의 공 소유 시 역할 센터백은 새 칸에서 고를 수 없어 공격형 미드필더로 바꿨습니다.')
     expect(validateTactic(after.tactic, catalog)).toEqual([])
     // 공 미소유 시는 그대로(그 국면의 칸 수는 변하지 않았다)
     expect(after.tactic.slots.map((slot) => slot.oop)).toEqual(before.tactic.slots.map((slot) => slot.oop))
+  })
+
+  it('이웃 자리 알림은 줄에 들어가는 쪽에서도 같다(가운데 수비 둘 → 셋): 옮기지 않은 자리는 같은 줄 탓, 옮긴 자리는 새 칸 탓으로 알린다', () => {
+    const before = start('4-2-3-1')
+    expect([7, 8].map((index) => slotKindOf(before.tactic, index, 'ip'))).toEqual(['DC.pair', 'DC.pair'])
+    // 전진형 센터백(DC.pair의 목록에만 있다)을 8번째에 놓고, 최전방 하나를 수비 줄 한가운데로 보낸다
+    const libero = accepted(chooseRole(before, catalog, 'ip', 7, 'ip.Libero'))
+    const result = moveSlot(libero, catalog, 'ip', 0, cell('D', 'C'))
+    const after = accepted(result)
+    expect([7, 0, 8].map((index) => slotKindOf(after.tactic, index, 'ip'))).toEqual(['DC.trio.side', 'DC.trio.centre', 'DC.trio.side'])
+    expect(after.tactic.slots[7].ip.roleId).toBe(catalog.defaultRole('DC', 'ip', 'DC.trio.side'))
+    expect(after.tactic.slots[7].ip.cell).toEqual(before.tactic.slots[7].ip.cell)
+    expect(result.adjustments).toEqual([
+      '1번째 자리의 공 소유 시 역할 센터 포워드는 새 칸에서 고를 수 없어 센터백으로 바꿨습니다.',
+      '같은 줄의 가운데 자리 수가 바뀌어 8번째 자리의 공 소유 시 역할 전진형 센터백은 이 칸에서 고를 수 없게 되어 센터백으로 바꿨습니다.'
+    ])
+    expect(validateTactic(after.tactic, catalog)).toEqual([])
   })
 
   it('거절: 다른 자리가 있는 칸, 골키퍼 자리, 골키퍼 칸, 없는 칸, 없는 자리·국면. 거절하면 초안은 그대로(같은 객체)이다', () => {
@@ -691,6 +711,36 @@ describe('검사: 필드 10 + 골키퍼 1(A-02)', () => {
     }
     expect(draft).toEqual(start('3-5-2'))
     expect(lineupOf(draft.tactic)).toEqual(FULL)
+  })
+
+  it('편집기의 동작으로는 고칠 수 없는 초안이 있다: 골키퍼 칸이 없거나 둘이거나 국면마다 골키퍼 자리가 다르거나 자리 수가 11이 아니면 어떤 동작을 거듭해도 그 까닭이 남는다(화면은 프리셋에서 다시 시작하기를 권한다)', () => {
+    const random = seeded(2024)
+    const pick = <T,>(list: readonly T[]): T => list[Math.floor(random() * list.length)]
+    const grid: Cell[] = (['ST', 'AM', 'M', 'DM', 'D', 'GK'] as const).flatMap((line) => (['L', 'CL', 'C', 'CR', 'R'] as const).map((lane) => cell(line, lane)))
+    let changes = 0
+    for (const shape of shapes) {
+      const stuck = shape.codes.filter((code) => code === 'goalkeeper' || code === 'slotCount')
+      expect(stuck.length, shape.name).toBeGreaterThan(0)
+      let draft = draftFromTactic(shape.tactic)
+      for (let step = 0; step < 150; step++) {
+        const phase = pick(PHASES)
+        const count = draft.tactic.slots.length
+        const index = Math.floor(random() * count)
+        const kind = Math.floor(random() * 4)
+        let result: EditResult
+        if (kind === 0) result = moveSlot(draft, catalog, phase, index, pick(grid))
+        else if (kind === 1) result = swapSlots(draft, catalog, phase, index, Math.floor(random() * count))
+        else if (kind === 2) result = chooseRole(draft, catalog, phase, index, pick([...roleOptions(draft.tactic, catalog, phase, index).map((option) => option.roleId), 'ip.없는역할']))
+        else result = setShare(draft, pick([null, 0, 50, 100]))
+        if (result.changed) changes++
+        draft = result.draft
+        const check = checkDraft(draft, catalog)
+        expect(check.canSave, `${shape.name} ${step}번째`).toBe(false)
+        expect(check.blocking.map((problem) => problem.code), `${shape.name} ${step}번째`).toEqual(expect.arrayContaining(stuck))
+      }
+    }
+    // 시험이 실제로 동작을 여러 번 받아들였는지 센다(거절만 하다 끝나면 아무것도 보여 주지 못한다)
+    expect(changes).toBeGreaterThan(100)
   })
 })
 

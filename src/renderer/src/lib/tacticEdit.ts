@@ -36,6 +36,9 @@ import {
  *   그 칸의 기본 역할로 바꾸고 무엇을 바꿨는지 알린다(adjustments). 칸 종류가 그대로인 자리의 역할은 건드리지 않는다.
  * - 거절한 동작은 받은 초안을 그대로(같은 객체) 돌려주고 까닭을 reason에 적는다. 이미 그 값이라 바뀌는 것이 없으면 reason 없이 그대로 돌려준다.
  * - 되돌리기: 바뀐 동작마다 이전 전술을 UNDO_LIMIT개까지 남긴다(거절·변화 없음은 남기지 않는다).
+ * - 이 동작들로 고칠 수 없는 초안이 있다: 골키퍼 칸이 없거나 둘이거나, 국면마다 골키퍼 자리가 다르거나, 자리 수가 11이 아닌 초안(손으로 고친 설정이나 이상한 가져오기에서만 온다).
+ *   자리를 더하고 빼는 동작도, 골키퍼 칸에 들고 나는 동작도 없기 때문이다. checkDraft의 blocking에 goalkeeper나 slotCount가 있으면 화면은 자리를 가리키며 고치라고 하지 말고
+ *   프리셋에서 다시 시작하기(draftFromPreset)를 권한다.
  *
  * 검사(checkDraft)와 저장(saveDraft)
  * - 저장은 막는 문제가 하나도 없을 때만이다. 필드 10 + 골키퍼 1(A-02)은 validateTactic이 지키고(자리 11개, 국면마다 골키퍼 칸 하나, 골키퍼 자리는 두 국면 모두
@@ -78,7 +81,7 @@ const NO_CELL = '그런 칸은 없습니다.'
 const KEEPER_FIXED = '골키퍼는 골키퍼 칸에서 옮길 수 없습니다.'
 const KEEPER_SWAP = '골키퍼는 다른 자리와 바꿀 수 없습니다.'
 const KEEPER_CELL = '골키퍼 칸에는 골키퍼만 놓을 수 있습니다.'
-const OCCUPIED = '이미 다른 자리가 있는 칸입니다. 서로 바꾸려면 두 자리를 바꾸기로 옮겨 주세요.'
+const OCCUPIED = '이미 다른 자리가 있는 칸입니다. 빈 칸으로 옮기거나 그 자리와 맞바꿔 주세요.'
 const BAD_CELL = '칸이 올바르지 않은 자리는 바꿀 수 없습니다. 빈 칸으로 옮겨 주세요.'
 const NAME_EMPTY = '전술 이름을 비워 둘 수 없습니다.'
 const NAME_LONG = `전술 이름은 ${TACTIC_NAME_MAX}글자까지 쓸 수 있습니다.`
@@ -344,7 +347,14 @@ function refit(before: Tactic, after: Tactic, catalog: RoleCatalog, phase: Phase
     const fallback = catalog.defaultRole(position, phase, kind)
     if (!fallback || fallback === current) return
     slots[index] = withSpot(slot, phase, { ...slot[phase], roleId: fallback })
-    adjustments.push(`${index + 1}번째 자리의 ${PHASE_NAME[phase]} 역할 ${withJosa(labelOf(catalog, current), '은/는')} 새 칸에서 고를 수 없어 ${withJosa(labelOf(catalog, fallback), '으로/로')} 바꿨습니다.`)
+    const role = `${index + 1}번째 자리의 ${PHASE_NAME[phase]} 역할 ${withJosa(labelOf(catalog, current), '은/는')}`
+    const to = withJosa(labelOf(catalog, fallback), '으로/로')
+    // 칸을 옮기지 않은 이웃 자리는 "새 칸"이 아니라 같은 줄의 자리 수가 바뀐 탓이라고 알린다
+    adjustments.push(
+      sameCell(before.slots[index]?.[phase]?.cell, slot[phase].cell)
+        ? `같은 줄의 가운데 자리 수가 바뀌어 ${role} 이 칸에서 고를 수 없게 되어 ${to} 바꿨습니다.`
+        : `${role} 새 칸에서 고를 수 없어 ${to} 바꿨습니다.`
+    )
   })
   return { tactic: adjustments.length > 0 ? { ...after, slots } : after, adjustments }
 }
