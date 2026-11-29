@@ -4,7 +4,9 @@
   이름이 keys-로 시작하는 것은 단언이고, photo-로 시작하는 것은 증거 사진이다(1304×800과 960×700, 블루와 블랙).
   단언이 하나라도 틀리면 이 명령은 0이 아닌 값으로 끝난다.
   미리보기의 장면 열쇠: ?scene=editor-edits, ?scene=editor-applied, ?compare=번호,번호,번호(에디터의 고친 값, 반영 뒤 상태 줄, 비교 세 명).
+  이 단위가 더한 장면: ?scene=editor-failed(일부만 반영된 결과 줄), ?scene=apply-failed(연결 화면의 적용 실패와 다음 할 일 단추).
   연결 화면의 여섯 상태(기본, ?empty, ?off, ?off&seen, ?old, ?noteam)와 백업 화면은 shoot의 core·states 묶음으로 찍는다.
+  레이더 글자의 그려진 크기(RADAR_TEXT_MIN)는 SVG 글자의 계산된 크기 × 그려진 배율이고, 960×700과 380×520에서 모두 12.5px 이상이어야 한다.
 */
 
 const SIZES = ['1304x800', '960x700']
@@ -119,6 +121,23 @@ const keys = [
       { assert: "document.querySelector('.ed-save-line').getAttribute('role') === 'status'", message: '저장 상태 줄은 낭독이 읽는 상태(role=status)다' },
       { assert: "getComputedStyle(document.querySelector('.ed-save-line')).color !== getComputedStyle(document.querySelector('.chat-caution') || document.body).color", message: '저장 상태 줄은 경고색이 아니다(중립색)' },
       { assert: `(() => { const r = document.querySelector('.ed-save-line').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth })()`, message: '960×700에서도 저장 상태 줄이 화면 안에 있다' },
+      { shot: 'end' }
+    ]
+  },
+  {
+    name: 'keys-editor-failed',
+    viewport: '1304x800',
+    steps: [
+      { goto: url('editor', 'scene=editor-failed'), fresh: true },
+      { wait: { until: "document.querySelector('.ed-report li') !== null", timeout: 8000 } },
+      { assert: "document.querySelectorAll('.ed-report li').length === 3", message: '?scene=editor-failed: 선수마다 결과 줄이 하나씩 셋이다' },
+      { assert: "document.querySelector('.ed-report li:nth-child(1)').textContent.includes('반영한 항목은 현재 능력입니다. 반영하지 못한 항목은 능력치입니다.')", message: '일부만 들어간 선수는 들어간 항목과 못 들어간 항목을 각각 한 문장으로 적는다' },
+      { assert: "document.querySelector('.ed-report li:nth-child(2)').textContent.includes('모두 반영했습니다.')", message: '모두 들어간 선수는 한 마디다' },
+      { assert: "document.querySelector('.ed-report li:nth-child(3)').textContent.includes('반영한 항목은 없습니다. 반영하지 못한 항목은 능력치입니다.')", message: '하나도 못 들어간 선수는 반영한 항목이 없다고 적는다' },
+      { assert: "!document.querySelector('.ed-report').textContent.includes('·')", message: '반영 결과 줄에 가운뎃점이 없다(쉼표와 문장)' },
+      { assert: "document.querySelector('.ed-report').getAttribute('role') === 'alert'", message: '일부만 들어간 결과는 알림(role=alert)이다' },
+      { assert: `${BUTTON_TEXT}.includes('게임에 반영 2명, 9칸')`, message: '못 들어간 두 선수의 고친 값은 남아 있고 단추의 개수도 남은 것만 센다(2명, 9칸)' },
+      { assert: "document.querySelector('.ed-save-line') !== null", message: '값이 하나라도 들어갔으면 저장 상태 줄이 있다' },
       { shot: 'end' }
     ]
   },
@@ -307,6 +326,11 @@ const photos = [
     { goto: url('editor', 'scene=editor-applied', themeQuery(theme)), fresh: true },
     { wait: { until: "document.querySelector('.ed-save-line') !== null", timeout: 8000 } },
     { assert: "document.querySelector('.ed-save-line') !== null", message: '반영한 뒤 저장 상태 줄이 있다' }
+  ]),
+  photo('editor-failed', (theme) => [
+    { goto: url('editor', 'scene=editor-failed', themeQuery(theme)), fresh: true },
+    { wait: { until: "document.querySelector('.ed-report li') !== null", timeout: 8000 } },
+    { assert: "document.querySelectorAll('.ed-report li').length === 3", message: '일부만 들어간 결과 줄이 보인다' }
   ]),
   photo('editor-radar', (theme) => [
     { goto: url('editor', 'scene=editor-edits', themeQuery(theme)), fresh: true },

@@ -1,6 +1,6 @@
 import { CircleAlert, RotateCcw, Search, Trash2, Zap } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { EditorApplyReport } from '@shared/connect'
+import type { EditorApplyReport, EditorPlayerResult } from '@shared/connect'
 import { versionOlder, type LinkStatus } from '@shared/game'
 import { EDITOR_SAFE_PLUGIN } from '@shared/pluginGates'
 import {
@@ -357,6 +357,9 @@ function ApplyReport(props: { report: EditorApplyReport; onClose: () => void }) 
   )
 }
 
+/** 미리보기에서 고친 값을 미리 채워 두는 장면 열쇠(?scene=) */
+const SCENES = ['editor-edits', 'editor-applied', 'editor-failed']
+
 /** 고쳐 둔 값이 보이는 장면용: 값을 delta만큼 올리고, 끝값을 넘으면 그만큼 내린다 */
 const nudge = (value: number, delta: number, min: number, max: number): number => (value + delta <= max && value + delta >= min ? value + delta : value - delta)
 
@@ -411,12 +414,13 @@ export function Editor(props: {
     onOpened()
   }, [openUid, items, open, onOpened])
 
-  // 미리보기 장면 ?scene=editor-edits, ?scene=editor-applied: 사진용으로 선수 셋의 값을 고쳐 두고(뒤쪽은 게임에 반영까지 한 상태로) 시작한다.
-  // 필드 플레이어 셋을 골라 현재·잠재 능력, 능력치, 포지션 숙련도를 모두 12칸 고친다. 앱에서는 sceneParam이 늘 null이다.
+  // 미리보기 장면 ?scene=editor-edits, ?scene=editor-applied, ?scene=editor-failed: 사진용으로 선수 셋의 값을 고쳐 두고
+  // (뒤의 둘은 게임에 반영까지 한 상태로: 모두 들어갔거나, 일부만 들어간 결과 줄까지) 시작한다.
+  // 필드 플레이어 셋을 골라 현재와 잠재 능력, 능력치, 포지션 숙련도를 모두 12칸 고친다. 앱에서는 sceneParam이 늘 null이다.
   const sceneName = sceneParam('scene')
   const sceneRan = useRef(false)
   useEffect(() => {
-    if (sceneRan.current || (sceneName !== 'editor-edits' && sceneName !== 'editor-applied') || items === null || items.length === 0) return
+    if (sceneRan.current || !SCENES.includes(sceneName ?? '') || items === null || items.length === 0) return
     sceneRan.current = true
     void (async () => {
       const picked = items.filter((item) => !item.position.startsWith('GK')).slice(0, 3)
@@ -444,6 +448,18 @@ export function Editor(props: {
       if (loaded[0]) setPlayer(loaded[0])
       if (sceneName === 'editor-applied') {
         editorStore.applied(await api.editorApplyReport(editsOf(editorStore.get())))
+      } else if (sceneName === 'editor-failed') {
+        // 일부만 들어간 결과: 첫째는 일부, 둘째는 모두, 셋째는 하나도 못 들어갔다(못 들어간 선수의 고친 값은 그대로 남는다)
+        const outcome: Array<Pick<EditorPlayerResult, 'status' | 'written' | 'failed' | 'note'>> = [
+          { status: 'partial', written: ['ca'], failed: ['attributes'] },
+          { status: 'written', written: ['pa', 'positions'], failed: [] },
+          { status: 'failed', written: [], failed: ['attributes'], note: '게임이 값을 돌려주지 않았습니다.' }
+        ]
+        editorStore.applied({
+          ok: false,
+          message: '일부만 반영했습니다.',
+          players: loaded.map((each, order) => ({ uid: each.uid, name: each.name, ...outcome[order] }))
+        })
       }
     })()
   }, [items, sceneName])
