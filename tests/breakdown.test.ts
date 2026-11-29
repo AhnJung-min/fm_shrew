@@ -22,6 +22,7 @@ import {
   biggestLoss,
   formulaLine,
   lossLine,
+  markEstimates,
   needRows,
   pointsText,
   recommendFormula,
@@ -226,6 +227,40 @@ describe('recommendRows: 항목 여섯 줄', () => {
     expect(maturity.state).toBe('skipped')
     expect(maturity.max).toBe(0)
     expect(rows.filter((each) => each.state === 'skipped')).toHaveLength(1)
+  })
+})
+
+describe('markEstimates: 어림한 값으로 셈한 줄의 추정 표지', () => {
+  const expectedWage = (): number => 30_000
+
+  it('자유 계약 선수의 비용 줄은 기대 주급으로 어림했으므로 추정이다(그 밖의 줄은 아니다)', () => {
+    const reco = recommend(input({ hasClub: false, wage: null }), context({ expectedWage }))
+    const rows = markEstimates(recommendRows(reco, 'free'), { freeAgent: true, wage: null })
+    expect(rows.filter((each) => each.estimate).map((each) => each.id)).toEqual(['cost'])
+    // 합계와 점수는 그대로다(표지만 더한다)
+    expect(rows.map((each) => each.points)).toEqual(recommendRows(reco, 'free').map((each) => each.points))
+  })
+
+  it('기대 주급을 구하지 못해 보통으로 본 비용 줄은 추정이 아니라 정보 없음이다', () => {
+    const reco = recommend(input({ hasClub: false, wage: null }), context())
+    const rows = markEstimates(recommendRows(reco, 'free'), { freeAgent: true, wage: null })
+    expect(rows.find((each) => each.id === 'cost')!.state).toBe('unknown')
+    expect(rows.some((each) => each.estimate)).toBe(false)
+  })
+
+  it('세이브에 주급이 적힌 선수와 소속이 있는 선수는 표지를 달지 않는다', () => {
+    const reco = recommend(input({ hasClub: false, wage: 25_000 }), context({ expectedWage }))
+    expect(markEstimates(recommendRows(reco, 'free'), { freeAgent: true, wage: 25_000 }).some((each) => each.estimate)).toBe(false)
+    const club = recommend(input({ hasClub: true }), context({ expectedWage }))
+    expect(markEstimates(recommendRows(club, 'all'), { freeAgent: false, wage: null }).some((each) => each.estimate)).toBe(false)
+  })
+
+  it('받은 줄을 바꾸지 않는다(새 배열과 새 줄만 만든다)', () => {
+    const reco = recommend(input({ hasClub: false, wage: null }), context({ expectedWage }))
+    const before = recommendRows(reco, 'free')
+    const snapshot = JSON.stringify(before)
+    markEstimates(before, { freeAgent: true, wage: null })
+    expect(JSON.stringify(before)).toBe(snapshot)
   })
 })
 

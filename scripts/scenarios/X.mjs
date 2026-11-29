@@ -121,6 +121,17 @@ const photos = [
     { wait: { until: "document.querySelector('.tp-slot') !== null" } },
     { wait: 200 }
   ]),
+  // 범위로 나온 능력치가 섞인 적합도의 표본(점선 밑줄): 미리보기 자료에는 그런 선수가 없어 몇 숫자에 같은 CSS 클래스를 더해 본다. 새 화면에서만 의미가 있어 앞 사진은 없다
+  photo('squad-estimate', ['1304x800'], (theme) => [
+    { goto: url('squad', themeQuery(theme)), fresh: true },
+    { wait: { until: "document.querySelectorAll('.ptable tbody tr.row').length > 3" } },
+    { click: { selector: '[aria-label="보기 방식"] button', text: '전술판' } },
+    { wait: { until: "document.querySelector('.tp-slot') !== null" } },
+    {
+      eval: "(() => { for (const el of [...document.querySelectorAll('.tp-fit b')].slice(0, 3)) el.classList.add('tp-est'); for (const el of [...document.querySelectorAll('.tp-bscore')].slice(0, 3)) el.classList.add('tp-est') })()"
+    },
+    { wait: 200 }
+  ]),
   // 전술 분석의 계산 방법 창(새 화면에서만: 앞 화면에는 같은 글이 접이식이었다)
   photo('squad-method', ['1304x800'], (theme) => [
     { goto: url('squad', themeQuery(theme)), fresh: true },
@@ -157,6 +168,7 @@ const breakdownChecks = (size, theme) => [
   { assert: "/^점수를 가장 많이 깎은 항목: .+ \\d+(\\.\\d)? \\/ \\d+(\\.\\d)?$/.test(document.querySelector('.bd-loss').textContent.trim())", message: `${size} ${theme}: 접힌 줄에 '점수를 가장 많이 깎은 항목: 이름 받은 점수 / 만점'이 있다` },
   { assert: "getComputedStyle(document.querySelector('.bd-total')).color === getComputedStyle(document.querySelector('.bd-title')).color", message: `${size} ${theme}: 총점에는 등급 색을 입히지 않았다(제목과 같은 글자색)` },
   { assert: NO_STATS_WORDS, message: `${size} ${theme}: 접힌 줄에 표준편차와 σ가 없다` },
+  { assert: "document.querySelectorAll('.reco [title]').length === 0", message: `${size} ${theme}: 점수 풀이에 기본 풍선(title)이 남아 있지 않다` },
   // 960 폭에서는 옛 선수 정보 창(물결 4가 붙는 창으로 바꾼다)이 오른쪽 절반을 덮어서, 한 줄의 가운데가 아니라 왼쪽 꺾쇠를 누른다
   { click: '.bd-chevron' },
   { assert: "document.querySelector('.bd-body') !== null && document.querySelector('.bd-toggle').getAttribute('aria-expanded') === 'true'", message: `${size} ${theme}: 한 번 눌러 펼쳐진다` },
@@ -188,14 +200,20 @@ const breakdownChecks = (size, theme) => [
   { assert: "document.querySelector('.bd-line').textContent.includes('상위 5%까지 강력 추천') && document.querySelector('.bd-line').textContent.includes('20%까지 추천') && document.querySelector('.bd-line').textContent.includes('50%까지 고려')", message: `${size} ${theme}: 등급 한 문장이 대장의 5%, 20%, 50%를 쓴다` },
   { assert: NO_STATS_WORDS, message: `${size} ${theme}: 펼친 풀이에도 표준편차와 σ가 없다` },
   {
+    assert: "[...document.querySelectorAll('.bd-row .bd-est .ui-tag')].map((el) => el.textContent.trim()).join(',') === '추정' && document.querySelector('.bd-est').closest('.bd-row').querySelector('.bd-label').textContent.trim() === '비용 부담'",
+    message: `${size} ${theme}: 자유 계약 선수의 어림 주급으로 셈한 비용 줄에 '추정' 태그가 하나 붙는다`
+  },
+  {
     assert: `(() => {
       ${CONTRAST}
-      const tag = document.querySelector('.bd-flag')
-      const style = getComputedStyle(tag)
       const base = getComputedStyle(document.querySelector('.reco')).backgroundColor
-      return ratio(paint([style.color]), paint([base, style.backgroundColor])) >= 4.5
+      const tags = [...document.querySelectorAll('.bd-flag, .bd-est .ui-tag')]
+      return tags.length >= 2 && tags.every((tag) => {
+        const style = getComputedStyle(tag)
+        return ratio(paint([style.color]), paint([base, style.backgroundColor])) >= 4.5
+      })
     })()`,
-    message: `${size} ${theme}: 등급 태그의 글자 대비가 4.5 이상이다`
+    message: `${size} ${theme}: 등급 태그와 추정 태그의 글자 대비가 모두 4.5 이상이다`
   },
   { eval: ADD_UNKNOWN_ROW },
   {

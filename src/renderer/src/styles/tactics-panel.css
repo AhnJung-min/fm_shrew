@@ -17,9 +17,11 @@
   text-align: left;
   cursor: pointer;
 }
+/* 숫자는 굵기를 직접 적는다(b의 기본값 bolder는 눌린 단추의 700에 얹혀 900이 된다) */
 .tp-need b {
   color: var(--text);
   font-size: 14px;
+  font-weight: var(--fw-title);
 }
 .tp-need:hover {
   color: var(--text);
@@ -48,6 +50,7 @@
 .need-badge b {
   color: var(--text);
   font-size: 14px;
+  font-weight: var(--fw-title);
 }
 
 .tactic-panel {

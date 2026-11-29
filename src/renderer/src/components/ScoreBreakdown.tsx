@@ -2,7 +2,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
 import { Dialog } from '@/components/float/Dialog'
 import { HelpTip } from '@/components/ui/HelpTip'
-import { Tag, type Tone } from '@/components/ui/Tag'
+import { Tag, UnknownTag, type Tone } from '@/components/ui/Tag'
 import { biggestLoss, formulaLine, lossLine, pointsText, SKIPPED_ROW_WORD, UNKNOWN_ROW_WORD, type BreakdownFormula, type BreakdownRow } from '@/lib/breakdown'
 import '@/styles/breakdown.css'
 
@@ -63,7 +63,14 @@ function Row(props: { row: BreakdownRow }) {
         {row.state === 'unknown' && <span className="bd-points-word">{`${UNKNOWN_ROW_WORD} `}</span>}
         <span className="num">{row.state === 'skipped' ? SKIPPED_ROW_WORD : pointsText(row)}</span>
       </span>
-      <span className="bd-note">{row.note}</span>
+      <span className="bd-note">
+        {row.estimate && (
+          <span className="bd-est">
+            <UnknownTag kind="estimate" />
+          </span>
+        )}
+        {row.note}
+      </span>
     </li>
   )
 }

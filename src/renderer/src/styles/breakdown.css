@@ -178,6 +178,13 @@
   line-height: var(--lh-short);
 }
 
+/* 앱이 어림한 값으로 셈한 줄의 '추정' 태그: 설명 글 앞에 붙는다(중립색) */
+.bd-est {
+  display: inline-block;
+  margin-right: var(--sp-2);
+  vertical-align: middle;
+}
+
 /* 이 유형에서 셈하지 않은 줄 */
 .bd-row-skipped .bd-label,
 .bd-row-skipped .bd-points {
@@ -234,6 +241,26 @@
   }
   .bd-note {
     grid-column: 4;
+  }
+}
+
+/* 고대비(forced-colors): 배경색은 모두 같은 바탕색으로 바뀌고 그라디언트(빗금)도 그려지지 않아 막대가 사라진다.
+   윤곽과 채운 몫을 시스템 색으로 그리고, 값을 몰라 보통으로 본 줄은 점선 윤곽과 옅은 채움으로 가른다 */
+@media (forced-colors: active) {
+  .bd-bar {
+    box-sizing: border-box;
+    border: 1px solid CanvasText;
+  }
+  .bd-fill {
+    background: CanvasText;
+  }
+  .bd-bar-unknown {
+    border-style: dashed;
+  }
+  .bd-bar-unknown .bd-fill {
+    background: CanvasText;
+    box-shadow: none;
+    opacity: 0.45;
   }
 }
 

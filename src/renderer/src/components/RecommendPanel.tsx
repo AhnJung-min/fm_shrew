@@ -17,7 +17,7 @@ import { CATEGORY_LABEL, type CandidateCategory, type CandidateRow } from '@shar
 import { K } from '@shared/ledger'
 import { MethodDialog, ScoreBreakdown } from '@/components/ScoreBreakdown'
 import { Tag, TIER_TONE } from '@/components/ui/Tag'
-import { recommendFormula, recommendRows, recommendTierLine, unknownLine } from '@/lib/breakdown'
+import { markEstimates, recommendFormula, recommendRows, recommendTierLine, unknownLine } from '@/lib/breakdown'
 import { termTip } from '@/lib/glossary'
 import { sceneParam } from '@/lib/preview'
 
@@ -177,7 +177,7 @@ export function RecommendPanel(props: {
   const [open, setOpen] = useState(() => ['breakdown-open', 'method'].includes(sceneParam('scene') ?? ''))
   const [methodOpen, setMethodOpen] = useState(() => sceneParam('scene') === 'method')
   const reco = row?.recommend ?? null
-  const rows = reco ? recommendRows(reco, category) : []
+  const rows = reco && row ? markEstimates(recommendRows(reco, category), { freeAgent: row.club === CATEGORY_LABEL.free, wage: row.wage }) : []
   const tier = row && reco ? recommendTierLine({ qualified: ranked, tier: row.tier, realism: reco.realism, total: reco.total }) : null
   return (
     <section className="reco" aria-label="추천 점수 풀이">

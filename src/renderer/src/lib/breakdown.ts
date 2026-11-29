@@ -24,6 +24,8 @@ export interface BreakdownRow {
   state: 'counted' | 'unknown' | 'skipped'
   /** 항목 이름에 올리면 뜨는 풍선 글(없을 수 있다) */
   help?: string
+  /** 앱이 어림한 값으로 셈한 줄이면 참(설명 앞에 중립색 '추정' 태그가 붙는다). 값을 몰라 보통으로 본 줄(unknown)은 추정이 아니라 '정보 없음'이다 */
+  estimate?: boolean
 }
 
 /** 합계식: 항목 합 × 보정 … = 합계. 값이 1인 보정은 식에 적지 않는다 */
@@ -99,6 +101,15 @@ export function recommendRows(reco: Recommendation, category: CandidateCategory)
     state: !each.counted ? 'skipped' : each.assumed ? 'unknown' : 'counted',
     help: componentHelp(each.id, category)
   }))
+}
+
+/**
+ * 앱이 어림한 값으로 셈한 줄에 '추정' 표지를 단다. 자유 계약 선수는 세이브에 주급이 적혀 있지 않아 같은 리그의 기대 주급으로 어림하므로,
+ * 그 어림이 셈에 든 비용 줄이 추정이다(기대 주급을 구하지 못해 보통으로 본 줄은 unknown이라 추정이 아니다).
+ */
+export function markEstimates(rows: BreakdownRow[], candidate: { freeAgent: boolean; wage: number | null }): BreakdownRow[] {
+  if (!candidate.freeAgent || candidate.wage !== null) return rows
+  return rows.map((row) => (row.id === 'cost' && row.state === 'counted' ? { ...row, estimate: true } : row))
 }
 
 /** 추천 점수의 합계식: 항목 합에 숙련이 낮은 자리의 보정을 곱한 값이 총점이다(보정이 1이면 식에 적히지 않는다) */
