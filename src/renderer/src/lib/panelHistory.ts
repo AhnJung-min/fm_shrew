@@ -63,7 +63,11 @@ export interface PanelLike {
 
 /**
  * 선수 차례와 선수 정보 창을 잇는다. 돌려주는 함수를 부르면 끊는다. App이 한 번 부른다.
- * 둘 사이에서 서로 되받아 다시 바꾸는 일이 없도록, 같은 값을 다시 넣는 것은 저장소가 알리지 않는 성질(nav.player, playerPanel.open)에 기댄다.
+ * 둘 사이에서 서로 되받아 다시 바꾸는 고리가 생기지 않는 것은 세 자리 덕분이다.
+ * 첫째, nav.player는 지금 칸과 같은 선수를 다시 적어도 알리지 않는다(navStep이 같은 상태를 돌려준다).
+ * 둘째, applyEntry는 칸의 선수가 이미 열려 있으면 다시 열지 않는다(open?.uid === entry.player).
+ * 셋째, 이미 닫힌 창을 닫는 것은 playerPanel.close가 알리지 않는다.
+ * playerPanel.open은 같은 선수를 다시 열어도 늘 새 요청으로 알리므로 이 고리를 막아 주지 않는다. 이 틀을 넓힐 때는 이 세 자리가 그대로인지 본다.
  */
 export function connectPanelHistory(navStore: Nav = appNav, panel: PanelLike = appPanel): () => void {
   const memory = createRequestMemory(REQUEST_KEEP)
