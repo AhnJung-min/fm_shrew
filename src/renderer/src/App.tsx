@@ -140,12 +140,11 @@ export function App() {
 
   // 키보드로 화면을 옮긴 뒤 초점이 문서 몸통으로 떨어져 있으면(옮기기 전의 단추나 표가 사라졌다) 화면 본문으로 돌려놓는다:
   // 그래야 다음 Tab이 새 화면에서 시작하고 화면 낭독도 화면이 바뀐 것을 안다. 새 화면이 스스로 초점을 가져갔으면(표 틀 등) 건드리지 않는다
-  const firstRoute = useRef(true)
+  // (개발 판의 StrictMode는 효과를 두 번 돌리므로, 처음 화면인가가 아니라 지난번과 화면이 달라졌는가로 가른다)
+  const shownRoute = useRef(route)
   useEffect(() => {
-    if (firstRoute.current) {
-      firstRoute.current = false
-      return
-    }
+    if (shownRoute.current === route) return
+    shownRoute.current = route
     const frame = requestAnimationFrame(() => {
       const active = document.activeElement
       if (!active || active === document.body) mainRef.current?.focus({ preventScroll: true })
