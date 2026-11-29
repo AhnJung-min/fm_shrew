@@ -197,7 +197,7 @@ export function RecommendPanel(props: {
           formula={recommendFormula(reco)}
           tierLine={tier.line}
           downgrade={tier.downgrade}
-          unknownLine={unknownLine(rows) ?? undefined}
+          unknownLine={unknownLine(rows, reco.base) ?? undefined}
           open={open}
           onToggle={setOpen}
           help={termTip('recommend')}

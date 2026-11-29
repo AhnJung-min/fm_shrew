@@ -90,7 +90,7 @@ function SlotDetail(props: {
         summary={null}
         pointsHead="더한 점수 / 최대"
         rows={rows}
-        unknownLine={unknownLine(rows) ?? undefined}
+        unknownLine={unknownLine(rows, slot.need) ?? undefined}
         open={open}
         onToggle={setOpen}
         help={termTip('need')}

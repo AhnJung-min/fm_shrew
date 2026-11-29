@@ -81,13 +81,17 @@ export function formulaLine(formula: BreakdownFormula): string {
   return `항목 합 ${formula.base.toFixed(1)}${steps.join('')} = ${formula.total.toFixed(1)}`
 }
 
-/** 합계에 든 모르는 몫을 한 문장으로. 모르는 값을 보통으로 본 줄이 없으면 null */
-export function unknownLine(rows: readonly BreakdownRow[]): string | null {
+/**
+ * 합계에 든 모르는 몫을 한 문장으로. 모르는 값을 보통으로 본 줄이 없으면 null.
+ * sum은 '항목 점수의 합'이다. 줄 점수는 하나씩 반올림해 둔 값이라 줄을 다시 더하면 합계식의 '항목 합'과 0.1점 어긋날 수 있으므로,
+ * 풀이의 합계(추천 점수의 항목 합, 보강 필요도)를 아는 쪽은 그 값을 넘긴다. 안 넘기면 줄 점수를 더한다.
+ */
+export function unknownLine(rows: readonly BreakdownRow[], sum?: number): string | null {
   const unknown = rows.filter((row) => row.state === 'unknown')
   if (unknown.length === 0) return null
-  const sum = (list: readonly BreakdownRow[]): number => list.reduce((total, row) => total + Math.round(row.points * 10), 0) / 10
-  const all = sum(rows.filter((row) => row.state !== 'skipped'))
-  return `정보가 없어 보통으로 본 항목은 ${unknown.map((row) => row.label).join(', ')}이고, 항목 점수의 합 ${all.toFixed(1)}점 가운데 ${sum(unknown).toFixed(1)}점이 그 몫입니다.`
+  const add = (list: readonly BreakdownRow[]): number => list.reduce((total, row) => total + Math.round(row.points * 10), 0) / 10
+  const all = sum ?? add(rows.filter((row) => row.state !== 'skipped'))
+  return `정보가 없어 보통으로 본 항목은 ${unknown.map((row) => row.label).join(', ')}이고, 항목 점수의 합 ${all.toFixed(1)}점 가운데 ${add(unknown).toFixed(1)}점이 그 몫입니다.`
 }
 
 /** 추천 점수의 항목 여섯 줄 */

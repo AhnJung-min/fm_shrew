@@ -282,11 +282,72 @@ describe('unknownLine: 모르는 몫 한 문장', () => {
   it('실제 입력에서도 모르는 점수의 합이 항목 점수의 합 안에 든다', () => {
     const reco = recommend(input({ traits: noTraits }), context())
     const rows = recommendRows(reco, 'all')
-    const line = unknownLine(rows)!
-    const all = rows.reduce((sum, each) => sum + each.points, 0)
+    const line = unknownLine(rows, reco.base)!
     const guessed = rows.filter((each) => each.state === 'unknown').reduce((sum, each) => sum + each.points, 0)
-    expect(line).toContain(`${all.toFixed(1)}점 가운데 ${guessed.toFixed(1)}점`)
+    expect(line).toContain(`${reco.base.toFixed(1)}점 가운데 ${guessed.toFixed(1)}점`)
     expect(line).toContain('신뢰성')
+  })
+
+  it('합을 넘기면 줄을 다시 더하지 않고 그 값을 적는다(안 넘기면 줄 점수를 더한다)', () => {
+    const rows = [row({ id: 'a', label: '즉시 전력', points: 30, max: 40 }), row({ id: 'b', label: '비용 부담', points: 7, max: 14, state: 'unknown' })]
+    expect(unknownLine(rows)).toContain('항목 점수의 합 37.0점 가운데 7.0점')
+    // 줄 점수는 하나씩 반올림된 값이라 다시 더하면 반올림 전 합과 0.1점 어긋날 수 있다. 합계를 아는 쪽이 그 값을 넘긴다
+    expect(unknownLine(rows, 37.1)).toContain('항목 점수의 합 37.1점 가운데 7.0점')
+  })
+
+  it('추천 점수 풀이에서는 문장 속 항목 점수의 합이 바로 위 합계식의 항목 합(reco.base)과 같다(0.1점도 어긋나지 않는다)', () => {
+    const random = rng(23)
+    let withUnknown = 0
+    let drifted = 0
+    for (let i = 0; i < 400; i++) {
+      const category = CATEGORIES[i % CATEGORIES.length]
+      const reco = recommend(
+        input({
+          category,
+          roleScore: 35 + random() * 60,
+          roleRating: 1 + Math.floor(random() * 20),
+          age: random() < 0.3 ? null : 17 + Math.floor(random() * 20),
+          ca: 90 + Math.floor(random() * 90),
+          pa: 100 + Math.floor(random() * 90),
+          wage: random() < 0.15 ? null : Math.round(10_000 + random() * 200_000),
+          traits: random() < 0.4 ? noTraits : goodTraits
+        }),
+        context({ need: random() < 0.5 ? null : Math.round(random() * 100) })
+      )
+      const rows = recommendRows(reco, category)
+      const line = unknownLine(rows, reco.base)
+      if (line === null) continue
+      withUnknown++
+      const formula = formulaLine(recommendFormula(reco))
+      expect(formula.startsWith(`항목 합 ${reco.base.toFixed(1)}`), formula).toBe(true)
+      expect(line, line).toContain(`항목 점수의 합 ${reco.base.toFixed(1)}점 가운데`)
+      // 줄 점수를 다시 더하면 어긋나는 입력이 실제로 있어야, 위 단언이 합을 넘기는 길을 본 것이다
+      const readded = rows.filter((each) => each.state !== 'skipped').reduce((sum, each) => sum + each.points, 0)
+      if (Math.abs(readded - reco.base) > 0.05) {
+        drifted++
+        expect(unknownLine(rows), '합을 안 넘기면 합계식과 다른 값이 적힌다').not.toBe(line)
+      }
+    }
+    expect(withUnknown).toBeGreaterThan(100)
+    expect(drifted).toBeGreaterThan(10)
+  })
+
+  it('보강 필요도 풀이에서는 문장 속 항목 점수의 합이 그 자리의 필요도(slot.need)다', () => {
+    const analysis = analysisOf(squad({ end: null }))
+    const starters = analysis.slots.filter((each) => each.slot.starter)
+    expect(starters.length).toBeGreaterThan(5)
+    for (const slot of starters) {
+      const line = unknownLine(needRows(slot), slot.need)
+      expect(line, `${slot.label}: 계약 만료일을 모르는 주전의 풀이에는 모르는 몫 문장이 있다`).not.toBeNull()
+      expect(line).toContain(`항목 점수의 합 ${slot.need.toFixed(1)}점 가운데`)
+    }
+  })
+
+  it('부르는 쪽(영입 후보 풀이, 전술판의 자리 풀이)이 풀이의 합계를 넘긴다', () => {
+    // 미리보기 자료에는 모르는 값이 없어 화면 시나리오로는 이 문장이 보이지 않는다. 합을 안 넘기면 줄을 다시 더한 값이 적혀 합계식과 0.1점 어긋난다
+    const base = join(__dirname, '..', 'src', 'renderer', 'src', 'components')
+    expect(readFileSync(join(base, 'RecommendPanel.tsx'), 'utf8')).toContain('unknownLine(rows, reco.base)')
+    expect(readFileSync(join(base, 'TacticPanel.tsx'), 'utf8')).toContain('unknownLine(rows, slot.need)')
   })
 
   it("모르는 값의 말은 '정보 없음'이다", () => {
