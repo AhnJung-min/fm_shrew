@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { GOALKEEPER_AXES, OUTFIELD_AXES } from '../src/shared/profile'
-import { compareShapes, labelWidth, radarLayout, radarPoint, RADAR_LABEL_AT, RADAR_MAX } from '../src/renderer/src/lib/compareChart'
+import { clampSubjectIndex, compareShapes, labelWidth, radarLayout, radarPoint, RADAR_LABEL_AT, RADAR_MAX } from '../src/renderer/src/lib/compareChart'
 
 const names = ['가상선수A', '가상선수B', '가상선수C']
 
@@ -60,6 +60,61 @@ describe('compareShapes: 누가 점선이고 누가 실선인가', () => {
         expect(basis).not.toBe(subject)
       }
     }
+  })
+})
+
+describe('clampSubjectIndex: 담은 선수가 줄면 실선 자리도 끝으로 당긴다', () => {
+  it('첫째는 기준이라 1 아래는 1로, 목록 끝을 넘으면 마지막 자리로, 숫자가 아니면 1로 맞춘다', () => {
+    expect(clampSubjectIndex(3, 2)).toBe(2)
+    expect(clampSubjectIndex(3, 1)).toBe(1)
+    expect(clampSubjectIndex(3, 0)).toBe(1)
+    expect(clampSubjectIndex(3, -4)).toBe(1)
+    expect(clampSubjectIndex(2, 2)).toBe(1)
+    expect(clampSubjectIndex(3, 9)).toBe(2)
+    expect(clampSubjectIndex(3, 1.9)).toBe(1)
+    expect(clampSubjectIndex(3, Number.NaN)).toBe(1)
+    expect(clampSubjectIndex(3, Number.POSITIVE_INFINITY)).toBe(1)
+  })
+
+  it('선수가 없거나 한 명이어도 1 아래로 내려가지 않는다', () => {
+    expect(clampSubjectIndex(0, 2)).toBe(1)
+    expect(clampSubjectIndex(1, 2)).toBe(1)
+  })
+
+  it('compareShapes가 쓰는 자리와 같다(같은 규칙을 한 곳에 둔다)', () => {
+    for (let count = 2; count <= 3; count++) {
+      for (let pick = -1; pick <= 4; pick++) {
+        const list = names.slice(0, count)
+        expect(compareShapes(list, pick).subject).toBe(list[clampSubjectIndex(count, pick)])
+      }
+    }
+  })
+
+  it('셋 중 셋째를 실선으로 고르고 기준을 뺐다가 선수를 다시 담아도 고른 선수가 실선이다', () => {
+    // 화면이 하는 대로: 담은 선수가 줄 때마다 기억한 자리를 당겨 두고, 늘 때는 그대로 둔다
+    let list = ['가상선수A', '가상선수B', '가상선수C']
+    let slot = 2
+    expect(compareShapes(list, slot).subject).toBe('가상선수C')
+
+    list = list.filter((name) => name !== '가상선수A')
+    slot = clampSubjectIndex(list.length, slot)
+    expect(compareShapes(list, slot)).toEqual({ basis: '가상선수B', subject: '가상선수C' })
+
+    const staleSlot = 2
+    list = [...list, '가상선수D']
+    expect(compareShapes(list, slot).subject).toBe('가상선수C')
+    // 끝을 넘은 자리를 그대로 두었다면 새로 담은 선수가 실선을 가로챈다: 이 시험이 막는 일
+    expect(compareShapes(list, staleSlot).subject).toBe('가상선수D')
+  })
+
+  it('실선이던 사람이 빠지면 같은 자리의 다음 사람이, 마지막 사람이었으면 새 마지막 사람이 실선이 된다', () => {
+    let list = ['가상선수A', '가상선수B', '가상선수C']
+    let slot = 2
+    list = list.filter((name) => name !== '가상선수C')
+    slot = clampSubjectIndex(list.length, slot)
+    expect(compareShapes(list, slot).subject).toBe('가상선수B')
+    list = [...list, '가상선수D']
+    expect(compareShapes(list, slot).subject).toBe('가상선수B')
   })
 })
 

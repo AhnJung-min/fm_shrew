@@ -8,17 +8,25 @@
  */
 
 /**
+ * 실선으로 볼 자리(subjectIndex)를 담은 선수 수(count)에 맞춘다: 첫째는 기준이라 1 아래는 1로, 목록 끝을 넘으면 마지막 자리로, 숫자가 아니면 1로.
+ * 화면은 담은 선수가 줄 때마다 기억한 자리를 이 값으로 당겨 둔다. 끝을 넘은 자리를 그대로 두면 선수를 다시 담을 때 그 자리가 새로 담은 선수를 가리켜,
+ * 사용자가 고르지 않았는데 실선이 바뀐다.
+ */
+export function clampSubjectIndex(count: number, subjectIndex: number): number {
+  const last = Math.max(1, count - 1)
+  return Number.isFinite(subjectIndex) ? Math.min(last, Math.max(1, Math.trunc(subjectIndex))) : 1
+}
+
+/**
  * 담은 선수들 가운데 어느 선수가 기준(점선)이고 어느 선수가 실선인가.
  * - 한 명이면 실선만이다(기준이 없다).
- * - 둘 이상이면 첫째가 기준(점선), subjectIndex 자리의 선수가 실선이다. 첫째는 기준이라 실선이 될 수 없어 1 아래는 1로 맞춘다.
- * - 고른 자리가 목록 끝을 넘으면 마지막 선수다. 고른 사람이 빠지면 뒷사람이 그 자리로 당겨져 오므로 같은 자리가 저절로 다음 사람을 가리킨다.
+ * - 둘 이상이면 첫째가 기준(점선), subjectIndex 자리의 선수가 실선이다(자리는 clampSubjectIndex로 맞춘다).
+ * - 고른 사람이 빠지면 뒷사람이 그 자리로 당겨져 오므로 같은 자리가 저절로 다음 사람을 가리킨다.
  */
 export function compareShapes<T>(players: readonly T[], subjectIndex: number): { basis: T | null; subject: T | null } {
   if (players.length === 0) return { basis: null, subject: null }
   if (players.length === 1) return { basis: null, subject: players[0] }
-  const last = players.length - 1
-  const at = Number.isFinite(subjectIndex) ? Math.min(last, Math.max(1, Math.trunc(subjectIndex))) : 1
-  return { basis: players[0], subject: players[at] }
+  return { basis: players[0], subject: players[clampSubjectIndex(players.length, subjectIndex)] }
 }
 
 /** 축 값의 최댓값(능력치 1~20)과 눈금 */

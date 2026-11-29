@@ -14,7 +14,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { Loading } from '@/components/ui/Loading'
 import { Tag } from '@/components/ui/Tag'
 import { runAction } from '@/lib/actions'
-import { compareShapes } from '@/lib/compareChart'
+import { clampSubjectIndex, compareShapes } from '@/lib/compareChart'
 import { attrBand, attrText } from '@/lib/format'
 import { sceneParam } from '@/lib/preview'
 
@@ -81,6 +81,11 @@ export function Compare(props: {
         best: bestRoleOf(row, snapshot.columns, settings.roleWeights)
       }))
   }, [snapshot, idxs, settings.roleWeights])
+
+  // 담은 선수가 줄면 기억한 실선 자리도 끝으로 당겨 둔다(끝을 넘은 자리가 남으면 선수를 다시 담을 때 새로 담은 선수가 실선을 가로챈다)
+  useEffect(() => {
+    setSubjectIndex((index) => clampSubjectIndex(players.length, index))
+  }, [players.length])
 
   if (snapshot && !snapshot.ok) {
     return (
