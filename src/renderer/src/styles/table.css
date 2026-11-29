@@ -22,6 +22,22 @@
 .table-wrap:has(> .drawer) > .tactics {
   grid-template-columns: minmax(0, 1fr);
 }
+/*
+  뎁스 차트도 같다: 경기장의 가로 바닥(720px)과 자리 상자의 기본 폭(216px)은 창이 없을 때의 값이라, 창이 붙으면 차트가 172px쯤 가로로 밀려
+  오른쪽 자리(오른쪽 공격, 오른쪽 수비)의 점수와 '약한 자리' 표지가 밀어야 보였다. 창이 붙은 동안은 바닥을 없애고, 줄에 다 못 들어가는 자리 상자는
+  다음 줄로 넘겨(자리 상자는 가장 좁은 폭 168px로 놓는다) 차트가 표 폭 안에 들어간다. 창이 얹히는 폭(1180px 미만)에서는 그대로 둔다.
+*/
+@media (min-width: 1180px) {
+  .table-wrap:has(> .drawer) > .depth .pitch {
+    min-width: 0;
+  }
+  .table-wrap:has(> .drawer) > .depth .pitch-row {
+    flex-wrap: wrap;
+  }
+  .table-wrap:has(> .drawer) > .depth .depth-slot {
+    flex-basis: 168px;
+  }
+}
 
 /* 표 자리가 비었을 때(읽는 중, 조건에 맞는 선수 없음): 표가 있을 자리 한가운데에 한 덩어리 */
 .table-empty {
