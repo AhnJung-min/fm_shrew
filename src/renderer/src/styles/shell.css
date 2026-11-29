@@ -302,8 +302,17 @@
   font-weight: var(--fw-title);
   line-height: var(--lh-short);
 }
+/* 옛 플러그인은 아이콘이 든 주황 배지로 보인다(진짜 문제라 이 상태에만 면과 테두리를 칠한다) */
 .conn[data-tone='warn'] .conn-title {
+  align-items: center;
+  padding: 4px 8px;
+  border: 1px solid var(--warn-edge);
+  border-radius: var(--radius-xs);
+  background: var(--warn-soft);
   color: var(--warn);
+}
+.conn[data-tone='warn'] .conn-title svg {
+  margin-top: 0;
 }
 .conn-title svg,
 .conn-collapsed > svg {
@@ -336,6 +345,14 @@
   width: 40px;
   height: 40px;
   padding: 0;
+}
+/* 접힌 모양에서도 옛 플러그인은 주황 면과 테두리의 세모 배지다 */
+.conn-collapsed[data-tone='warn'] {
+  border-color: var(--warn-edge);
+  background: var(--warn-soft);
+}
+.conn-collapsed[data-tone='warn']:hover {
+  border-color: var(--warn);
 }
 .conn-collapsed .conn-dot {
   margin: 0;

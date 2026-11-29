@@ -1,7 +1,8 @@
 /*
   단위 S(껍데기와 대시보드 첫 실행: 사이드바, 연결 단추, 화면 차례, 화면 머리, 길잡이)의 시나리오. scripts/ui-shots.mjs의 run이 읽는다.
     node scripts/ui-shots.mjs run scripts/scenarios/S.mjs --url http://127.0.0.1:<포트> --out <폴더> [--only 이름,이름]
-  이름이 shell-로 시작하는 것은 껍데기(사이드바, 연결 단추, 뒤로, 머리), first-run-으로 시작하는 것은 대시보드 첫 실행의 단언이다.
+  이름이 shell-로 시작하는 것은 껍데기(사이드바, 연결 단추, 뒤로, 머리), first-run-으로 시작하는 것은 대시보드 첫 실행(길잡이, 한 번 알림, 말,
+  꺼진 기능 표지)의 단언이고, photo-로 시작하는 것은 증거 사진이다(photo-first-run: 대시보드 ?empty ?off ?old를 두 크기 × 두 테마로).
   단언이 하나라도 틀리면 이 명령은 0이 아닌 값으로 끝난다. 잰 값(사이드바의 남는 높이 등)은 results.json의 measures에 남는다.
 
   주의: 하네스는 한 번 켠 브라우저의 같은 프로필로 시나리오를 잇따라 돌리고 localStorage를 비우지 않는다.
@@ -491,7 +492,11 @@ const firstRun = [
   }
 ]
 
-/** 증거 사진(shots/S/first-run): 대시보드 ?empty, ?off, ?old를 두 크기 × 두 테마로. 이름은 <상태>-<크기>-<테마> */
+/**
+ * 증거 사진(shots/S/first-run): 대시보드 ?empty(길잡이), ?off(구단 카드 자리의 한 줄 안내), ?old(꺼진 기능 표지)를 두 크기 × 두 테마로.
+ * ?off와 ?old는 구단 카드가 화면 가운데에 오게 내려서 찍는다. 이름은 <상태>-<크기>-<테마>(카드 사진은 <상태>-cards-<크기>-<테마>)
+ */
+const CARDS_IN_VIEW = "(() => { const el = document.querySelector('.game-cards, .game-cards-off'); if (el) el.scrollIntoView({ block: 'center' }) })()"
 const photos = [
   {
     name: 'photo-first-run',
@@ -502,7 +507,8 @@ const photos = [
           ...FRESH(`/?${state}${theme === 'black' ? '&theme=black' : ''}#dashboard`),
           { wait: { until: "document.querySelector('.page-head h1') !== null" } },
           { wait: 900 },
-          { shot: `${state}-${size}-${theme}` }
+          ...(state === 'empty' ? [] : [{ eval: CARDS_IN_VIEW }, { wait: 300 }]),
+          { shot: state === 'empty' ? `${state}-${size}-${theme}` : `${state}-cards-${size}-${theme}` }
         ])
       )
     )

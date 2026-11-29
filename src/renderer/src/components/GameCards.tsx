@@ -257,6 +257,15 @@ function Paths(props: { paths: Record<string, string> }) {
   )
 }
 
+/** 이 까닭으로 비었을 때 '다시 읽기'가 다음 할 일이 아닌 것들(꺼진 기능, 게임이 있어야 채워짐, 연결 문제) */
+const NOT_RETRY: readonly (ClubSnapshot['reason'] & string)[] = ['old', 'off', 'notLoaded', 'noSave', 'noTeam', 'otherTeam']
+
+/** 카드 안에 '다시 읽기' 단추가 따로 있는가. 있으면 머리의 같은 단추는 감춘다(같은 일을 하는 단추가 둘 보이지 않게) */
+function retryInside(snapshot: ClubSnapshot | null, loading: boolean): boolean {
+  if (snapshot === null) return !loading
+  return !snapshot.ok && !NOT_RETRY.includes(snapshot.reason ?? 'noAnswer')
+}
+
 /**
  * 카드가 비어 있는 까닭 한 줄과 다음 할 일. 꺼진 기능은 지우지 않고 그 자리에서 까닭을 말한다(플러그인이 낮으면 FeatureOffTag).
  * 게임이 있어야 채워지는 것은 중립색이고, 연결 문제는 '연결 확인', 읽다가 실패했으면 '다시 읽기'가 다음 할 일이다.
@@ -337,9 +346,11 @@ export function GameCards(props: { link: LinkStatus }) {
     <section className="dash-card game-cards" aria-label="구단 현황" aria-busy={loading}>
       <header className="gc-head">
         <h2>구단 재정·시설과 선수단 건강</h2>
-        <button type="button" className="gc-refresh" onClick={() => void load(true)} disabled={loading}>
-          {loadingShown ? '읽는 중…' : '다시 읽기'}
-        </button>
+        {!retryInside(snapshot, loading) && (
+          <button type="button" className="gc-refresh" onClick={() => void load(true)} disabled={loading}>
+            {loadingShown ? '읽는 중…' : '다시 읽기'}
+          </button>
+        )}
       </header>
       {snapshot === null ? (
         loading ? (
