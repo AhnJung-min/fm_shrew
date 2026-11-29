@@ -608,6 +608,27 @@ const keys = [
     ]
   },
   {
+    // 대시보드: 이름과 영입 추천 줄을 누르면 선수 정보 창이 오른쪽에 얹힌다(붙는 자리가 없다). 옛 서랍(.dash-drawer)은 없다
+    name: 'keys-dashboard-panel',
+    viewport: '1304x800',
+    steps: [
+      ...FRESH(url('dashboard')),
+      { wait: { until: "document.querySelector('.dash-name') !== null && document.querySelector('.rec-card') !== null" } },
+      { assert: "!document.querySelector('.dash-drawer')", message: '옛 대시보드 서랍(.dash-drawer)이 없다' },
+      { assert: "document.querySelectorAll('.rec-card .dash-name').length >= 1", message: '영입 추천 줄의 이름도 눌러 여는 단추다' },
+      { click: '.rec-card .dash-name' },
+      { wait: { until: "document.querySelector('.pl-host .player-drawer') !== null" } },
+      { assert: "getComputedStyle(document.querySelector('.pl-host')).position === 'fixed' && document.querySelectorAll('.player-drawer').length === 1", message: '영입 추천 줄의 이름: 대시보드에는 붙는 자리가 없어 창이 오른쪽에 하나 얹힌다' },
+      { assert: "!document.querySelector('.pl-foot') || ![...document.querySelectorAll('.pl-foot .btn')].some((b) => b.textContent.includes('비교에 담기'))", message: '내 팀 밖의 영입 추천 선수에는 비교에 담기가 없다' },
+      { key: 'Escape' },
+      { assert: `${PANEL} === null`, message: 'Esc로 닫힌다' },
+      { click: '.dash-sub .dash-name' },
+      { wait: { until: "document.querySelector('.pl-host .player-drawer .pl-cols') !== null" } },
+      { assert: "[...document.querySelectorAll('.pl-foot .btn')].some((b) => b.textContent.includes('비교에 담기'))", message: '내 팀 선수(계약 만료 줄)의 창에는 비교에 담기가 있다' },
+      { shot: 'end' }
+    ]
+  },
+  {
     // 뒤로 가기와 선수 차례: 찾기 → 다른 선수 → Alt+← → 앞 선수, 마우스 옆 단추도 같다, 표에서 연 줄은 차례를 쌓지 않는다
     name: 'keys-history',
     viewport: '1304x800',
@@ -670,6 +691,47 @@ const keys = [
       { click: '.page-back' },
       { wait: { until: `${NAV_CURRENT} === 'targets' || ${NAV_CURRENT} === 'dashboard'` } },
       { assert: `${NAV_CURRENT} === 'targets'`, message: '그 앞은 영입 후보 처음 칸이다' }
+    ]
+  },
+  {
+    // 다른 세이브를 적용하면(연결 화면): 고른 자리, 비교에 담은 선수, 열린 선수 정보 창, 화면 차례의 열린 선수가 모두 비워진다(선수 번호와 자리 번호가 다른 사람·자리를 가리킬 수 있다)
+    name: 'keys-save-change',
+    viewport: '1304x800',
+    steps: [
+      ...FRESH(url('targets')),
+      waitRows(2),
+      ...PICK_SLOT(2),
+      { assert: `${PICKER}.querySelector('.ctx-slot-auto') === null`, message: '(준비) 영입 후보에서 자리를 골랐다' },
+      { click: '.table-scroll tbody tr.row td.sticky-col' },
+      waitPanel,
+      { click: '.nav-item[data-route="squad"]' },
+      waitRows(10),
+      { click: '.table-scroll tbody tr.row td.sticky-col' },
+      waitPanel,
+      { click: { selector: '.pl-foot .btn', text: '비교에 담기' } },
+      { wait: { until: "[...document.querySelectorAll('.pl-foot .btn')].some((b) => b.textContent.includes('비교 보기 (1명)'))" } },
+      // 연결 화면에서 둘째 세이브를 적용한다
+      { click: '.conn' },
+      { wait: { until: "document.querySelectorAll('.save-list input[type=radio]').length >= 2", timeout: 8000 } },
+      { click: { selector: '.save-row', nth: 1 } },
+      { click: { selector: 'button', text: '적용' } },
+      { wait: { until: "!!document.querySelector('.save-row.on')", timeout: 8000 } },
+      { wait: 1500 },
+      { assert: `${PANEL} === null`, message: '다른 세이브를 적용하면 열린 선수 정보 창이 닫힌다' },
+      { click: '.nav-item[data-route="targets"]' },
+      waitRows(1),
+      { assert: `${PANEL} === null && ${PICKER}.querySelector('.ctx-slot-auto') !== null`, message: '영입 후보로 와도 창은 닫혀 있고 자리는 가장 급한 자리로 돌아와 있다' },
+      { click: '.nav-item[data-route="squad"]' },
+      waitRows(10),
+      { assert: `${PANEL} === null`, message: '스쿼드의 창도 닫혀 있다' },
+      { click: '.table-scroll tbody tr.row td.sticky-col' },
+      waitPanel,
+      { assert: "[...document.querySelectorAll('.pl-foot .btn')].some((b) => b.textContent.includes('비교에 담기')) && ![...document.querySelectorAll('.pl-foot .btn')].some((b) => b.textContent.includes('비교 보기'))", message: '비교에 담은 선수도 비워졌다(비교에 담기만 있고 비교 보기가 없다)' },
+      { key: 'Escape' },
+      // 뒤로 가기가 지난 세이브의 선수 번호로 창을 열지 않는다
+      { eval: "document.querySelector('.page-back').focus()" },
+      ...repeat(6, () => [{ key: 'Enter' }, { wait: 250 }]),
+      { assert: `${PANEL} === null`, message: '뒤로 가서 칸을 거슬러 가도 지난 세이브의 선수 창이 열리지 않는다' }
     ]
   },
   {
