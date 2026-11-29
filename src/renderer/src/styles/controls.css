@@ -157,11 +157,11 @@ input[type='radio'] {
   opacity: 0.75;
 }
 
+/* overflow: hidden으로 둥근 모서리를 자르지 않는다: 초점 링(2px, 간격 2px)이 단추 바깥에 그려지다 잘렸다. 대신 양끝 단추가 제 모서리를 둥글린다 */
 .segmented {
   display: inline-flex;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-s);
-  overflow: hidden;
 }
 .segmented button {
   height: 34px;
@@ -175,6 +175,15 @@ input[type='radio'] {
 .segmented button:hover {
   background: var(--hover);
   color: var(--text);
+}
+.segmented button:first-child {
+  border-radius: calc(var(--radius-s) - 1px) 0 0 calc(var(--radius-s) - 1px);
+}
+.segmented button:last-child {
+  border-radius: 0 calc(var(--radius-s) - 1px) calc(var(--radius-s) - 1px) 0;
+}
+.segmented button:only-child {
+  border-radius: calc(var(--radius-s) - 1px);
 }
 .segmented button + button {
   border-left: 1px solid var(--line-strong);

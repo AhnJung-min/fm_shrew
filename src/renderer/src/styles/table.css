@@ -15,6 +15,14 @@
   display: flex;
 }
 
+/*
+  선수 정보 창이 표 옆에 붙은 동안(1180px 이상) 전술판은 한 단이다: 두 단(경기장과 340px 옆 패널)은 화면 폭만 보고 정해져서
+  창(460px)이 붙으면 경기장 칸 하나만 줄어 선수 이름이 잘리고 읽을 수 없었다. 한 단이면 경기장이 표 폭만큼 남고 옆 패널은 그 아래로 내려간다.
+*/
+.table-wrap:has(> .drawer) > .tactics {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 /* 표 자리가 비었을 때(읽는 중, 조건에 맞는 선수 없음): 표가 있을 자리 한가운데에 한 덩어리 */
 .table-empty {
   flex: 1;
@@ -73,7 +81,7 @@
   overflow: visible;
 }
 /* 묶음 이름: 묶음이 고정 칸 밑으로 밀려 들어가도 고정 칸 바로 오른쪽에 붙어 따라온다(묶음 칸 안에서만) */
-.band-label {
+.ptable .band-label {
   position: sticky;
   left: calc(var(--pin-width) + 10px);
   display: inline-block;

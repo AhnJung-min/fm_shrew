@@ -42,6 +42,7 @@ export function RoutePanel(props: { route: Route; dataKey: string; actions?: Pan
       basis={request.basis}
       dataKey={dataKey}
       focusOnOpen={focusOnOpen}
+      focusKey={request}
       onClose={() => playerPanel.close(route)}
       actions={edit || more ? (
         <>

@@ -44,6 +44,32 @@
   box-shadow: var(--shadow-float);
 }
 
+/*
+  선수 정보 창이 열려 있는 동안(표 옆에 붙은 창이든 좁은 폭에서 오른쪽에 얹힌 창이든 폭은 460px이다) 펼친 풀이는 창이 차지한 자리를 비킨다.
+  펼친 몸통이 창의 이름과 닫기 단추를 덮거나(붙은 창), 창이 풀이의 총점·계산 방법·물음표를 덮지 않게(얹힌 창) 한다.
+  얹히는 폭(901~1179px)에서는 접힌 줄과 펼친 머리도 창 왼쪽에 들어가게 오른쪽 여백을 늘리고, 펼치면 계산 방법 단추가 아랫줄로 내려갈 수 있다.
+*/
+.targets-scroll:has(> .table-wrap > .drawer) .reco .bd-body {
+  right: 460px;
+}
+@media (min-width: 901px) and (max-width: 1179px) {
+  .targets-scroll:has(> .table-wrap > .drawer) .reco {
+    padding-right: calc(460px + var(--sp-4));
+  }
+  .targets-scroll:has(> .table-wrap > .drawer) .reco .bd-head {
+    flex-wrap: wrap;
+  }
+  /* 창 왼쪽에 남는 폭이 좁아서(960px에서 260px 남짓) 몸통의 좌우 여백도 좁힌다 */
+  .targets-scroll:has(> .table-wrap > .drawer) .reco .bd-body {
+    padding-left: var(--sp-3);
+    padding-right: var(--sp-3);
+  }
+  /* 접힌 줄은 한 줄이 되게(펼친 묶음 단추 둘이 한 줄에 못 들어가면 아랫줄로) 기본 폭을 작게 잡는다 */
+  .targets-scroll:has(> .table-wrap > .drawer) .reco .bd-toggle {
+    flex: 1 1 8rem;
+  }
+}
+
 /* 풀이 끝의 참고 글: 숙련·나이 감점 설명과 임대 안내 */
 .reco-fit-note {
   margin: 0;

@@ -2,6 +2,7 @@ import { X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { bestRoleOf } from '@shared/depth'
 import { GROUP_LABEL } from '@shared/fields'
+import type { LinkStatus } from '@shared/game'
 import { keyAttributesOf } from '@shared/keyAttributes'
 import { parsePositions } from '@shared/positions'
 import { GOALKEEPER_AXES, OUTFIELD_AXES, profileOf } from '@shared/profile'
@@ -15,14 +16,13 @@ import { Loading } from '@/components/ui/Loading'
 import { Tag } from '@/components/ui/Tag'
 import { runAction } from '@/lib/actions'
 import { clampSubjectIndex, compareShapes } from '@/lib/compareChart'
+import { MAX_COMPARE } from '@/lib/compareStore'
 import { attrBand, attrText } from '@/lib/format'
+import { useLinkView } from '@/lib/linkState'
 import { sceneParam } from '@/lib/preview'
 
-/**
- * 한 번에 비교하는 선수는 셋까지다. 그림은 두 모양(기준과 보는 선수)이고 셋째 선수의 값은 오른쪽 표가 보여 주므로,
- * 표에서 한눈에 견줄 수 있는 수로 정했다(색을 나눠야 해서 정한 수가 아니다).
- */
-export const MAX_COMPARE = 3
+/** 한 번에 비교하는 선수의 수는 담은 목록(lib/compareStore.ts)이 정한다. 옛 import가 그대로 돌도록 여기서도 다시 내보낸다 */
+export { MAX_COMPARE }
 const ATTR_GROUPS: ColumnGroup[] = ['technical', 'mental', 'physical', 'goalkeeping']
 
 /** 연결 화면을 연다. 그 동작을 듣는 곳이 아직 없으면 주소로 옮긴다(세이브를 고르는 곳은 연결 화면이다) */
@@ -39,8 +39,11 @@ export function Compare(props: {
   onIdxs: (idxs: number[]) => void
   settings: Settings
   onGoSquad: () => void
+  /** 연결 상태. 내 팀을 아직 모를 때 빈 화면의 단추를 '내 팀 확인'으로 말하려고 읽는다 */
+  link: LinkStatus
 }) {
-  const { dataKey, idxs, onIdxs, settings, onGoSquad } = props
+  const { dataKey, idxs, onIdxs, settings, onGoSquad, link } = props
+  const linkView = useLinkView(link)
   const [snapshot, setSnapshot] = useState<SquadResult | null>(null)
   /** 담은 선수들 가운데 실선으로 볼 선수의 자리(1부터. 첫째는 기준이다). 고른 사람이 빠지면 뒷사람이 그 자리로 와서 다음 사람이 된다 */
   const [subjectIndex, setSubjectIndex] = useState(1)
@@ -95,7 +98,7 @@ export function Compare(props: {
           <span className="page-sub">내 팀 선수를 최대 {MAX_COMPARE}명까지 나란히 놓고 성향과 능력치를 비교합니다.</span>
         </PageHead>
         <div className="page-body">
-          <EmptyState reason="first" title="비교할 선수가 아직 없습니다" body={snapshot.message} action={{ label: '세이브 고르기', onClick: openConnect, primary: true }} />
+          <EmptyState reason="first" title="비교할 선수가 아직 없습니다" body={snapshot.message} action={{ label: linkView.kind === 'noTeam' ? '내 팀 확인' : '세이브 고르기', onClick: openConnect, primary: true }} />
         </div>
       </>
     )

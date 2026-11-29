@@ -1,7 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { HIDDEN_HELP, hiddenBand, WON_RATE_TEXT } from '@shared/playerView'
-import type { CellValue, ColumnInfo, PlayerRow } from '@shared/types'
+import type { CellValue } from '@shared/types'
 import type { SaveAttributeId } from '@shared/world'
 import { AttributeColumns } from '@/components/AttributeColumns'
 import { ClubLogo } from '@/components/ClubLogo'
@@ -17,25 +17,13 @@ import { UnknownTag } from '@/components/ui/Tag'
 import { hasOpenLayer } from '@/lib/floating'
 import { attrBand, attrText, attrTitle } from '@/lib/format'
 import { termTip } from '@/lib/glossary'
-import { metaOf, playerPanel, seedFromRow, type DrawerBasis, type PlayerSeed } from '@/lib/playerPanel'
+import { metaOf, playerPanel, type DrawerBasis, type PlayerSeed } from '@/lib/playerPanel'
 import { buildDrawerView, HIDDEN_BAND_WORD, notableHidden, strengthsAndWeaknesses, type AttrPoint, type DrawerView, type Shown } from '@/lib/playerSummary'
 import '@/styles/player.css'
 
-/** 선수 한 명의 상세. 선수 비교에 담는 단추의 값(물결 4에서 선수 차례가 옮겨 가기 전의 옛 꼴) */
-export interface DrawerCompare {
-  included: boolean
-  count: number
-  full: boolean
-  onToggle: () => void
-  onOpen: () => void
-}
-
 export interface PlayerDrawerProps {
-  /**
-   * 선수 고유 번호. 번호로 세이브에서 정보를 찾는다(null이면 먼저 그릴 값만 보인다).
-   * 옛 꼴(row)로 부르면서 넘기지 않으면 줄 번호(row.idx)를 쓴다(스쿼드 표에서는 선수 번호와 같다).
-   */
-  uid?: number | null
+  /** 선수 고유 번호. 번호로 세이브에서 정보를 찾는다(null이면 먼저 그릴 값만 보인다) */
+  uid: number | null
   /** 게임에 물은 답이 오기 전에 먼저 그릴 값(깜빡임 막기). 답 요청은 0.15초 늦추고 마지막 선수의 답만 쓴다 */
   seed?: PlayerSeed
   /** 큰 숫자 아래 기준 한 줄과 핵심 능력치(강점·약점, 굵은 이름). 없으면 그 줄들을 두지 않는다 */
@@ -43,18 +31,12 @@ export interface PlayerDrawerProps {
   /** 바뀌면 창을 닫지 않고 정보를 다시 받는다(세이브가 바뀌거나 3분마다 게임 값이 새로 올 때) */
   dataKey?: string
   onClose: () => void
-  /** 아래 단추 줄에 더할 단추 */
+  /** 아래 단추 줄에 더할 단추(비교에 담기, 에디터에서 열기 같은 것은 여는 쪽이 만든다) */
   actions?: ReactNode
   /** 열릴 때 창으로 초점을 옮길까(찾기 창과 목록에서 열 때). 표에서 열 때는 표가 초점을 쥐고 있어야 한다 */
   focusOnOpen?: boolean
-
-  // 물결 3 동안의 옛 꼴(스쿼드, 영입 후보, 대시보드가 아직 쓴다). 물결 4에서 모두 옮긴 뒤 지운다
-  columns?: ColumnInfo[]
-  row?: PlayerRow
-  /** 선수 비교에 담는 단추를 보여 줄 때만 넘긴다 */
-  compare?: DrawerCompare
-  /** 그 밖에 이 선수로 할 수 있는 일(단추) */
-  action?: ReactNode
+  /** 열기 요청 하나를 가리키는 값(요청 객체). 바뀌면 같은 선수를 다시 열어도 새 요청으로 보고 초점을 한 번 가져간다. 다시 그려질 때는 같은 값이 온다 */
+  focusKey?: unknown
 }
 
 /** 모르는 값은 낱말 셋(정보 없음, 없음)으로, 값이 있으면 글로 */
@@ -70,15 +52,13 @@ function ShownValue(props: { shown: Shown; className?: string }) {
  * 먼저 그릴 값(seed)으로 큰 숫자와 능력치를 바로 그리고, 게임에 물은 답이 오면 그 값으로 바꾼다.
  */
 export function PlayerDrawer(props: PlayerDrawerProps) {
-  const { onClose, basis, dataKey, actions, compare, action, columns, row, focusOnOpen = false } = props
-  const seed = useMemo<PlayerSeed | undefined>(() => props.seed ?? (row ? (columns ? seedFromRow(row, columns) : { name: row.name }) : undefined), [props.seed, row, columns])
-  const uid = props.uid === undefined ? (row ? row.idx : null) : props.uid
+  const { onClose, basis, dataKey, actions, focusOnOpen = false, focusKey, seed, uid } = props
 
   const profile = useProfile(uid, dataKey, seed?.name)
   const view = useMemo(() => buildDrawerView(seed, profile), [seed, profile])
   const waiting = profile === undefined
   const root = useRef<HTMLElement>(null)
-  usePanelFocus(root, focusOnOpen, uid)
+  usePanelFocus(root, focusOnOpen, uid, focusKey)
   // 다른 선수로 넘어가면 창 안을 맨 위로 되돌린다(앞 선수의 중간쯤에서 시작하지 않게)
   const body = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -227,32 +207,7 @@ export function PlayerDrawer(props: PlayerDrawerProps) {
         {view.attributes.some((each) => view.cells[each.id]?.range) && <p className="pl-note">점선 밑줄이 있는 값은 스카우트 정보가 부족해 범위로 나온 능력치입니다.</p>}
       </div>
 
-      {(compare || action || actions) && (
-        <div className="pl-foot">
-          {compare && (
-            <>
-              {!compare.included && compare.full ? (
-                <span data-tip="비교는 세 명까지 담을 수 있습니다">
-                  <button type="button" className="btn" disabled>
-                    비교에 담기
-                  </button>
-                </span>
-              ) : (
-                <button type="button" className="btn" onClick={compare.onToggle}>
-                  {compare.included ? '비교에서 빼기' : '비교에 담기'}
-                </button>
-              )}
-              {compare.count > 0 && (
-                <button type="button" className="btn ghost" onClick={compare.onOpen}>
-                  비교 보기 ({compare.count}명)
-                </button>
-              )}
-            </>
-          )}
-          {action}
-          {actions}
-        </div>
-      )}
+      {actions && <div className="pl-foot">{actions}</div>}
     </aside>
   )
 }

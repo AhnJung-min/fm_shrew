@@ -18,6 +18,7 @@ import { K } from '@shared/ledger'
 import { MethodDialog, ScoreBreakdown } from '@/components/ScoreBreakdown'
 import { Tag, TIER_TONE } from '@/components/ui/Tag'
 import { markEstimates, recommendFormula, recommendRows, recommendTierLine, unknownLine } from '@/lib/breakdown'
+import { hasOpenLayer } from '@/lib/floating'
 import { termTip } from '@/lib/glossary'
 import { sceneParam } from '@/lib/preview'
 
@@ -161,7 +162,9 @@ function RecommendNotes(props: { row: CandidateRow; reco: Recommendation }) {
 
 /**
  * 고른 선수의 추천 점수 풀이. 접어 둔 한 줄로 시작해, 펼치면 항목별 점수와 합계식, 등급 한 문장, 경고를 보여 준다(점수 풀이 부품 ScoreBreakdown).
- * 펼친 풀이는 표를 밀어내지 않고 표 위에 덮어 얹는다. 점수가 어떻게 계산되는지는 '계산 방법' 단추로 여는 창에 있다.
+ * 펼친 풀이는 표를 밀어내지 않고 표 위에 덮어 얹는다(선수 정보 창이 열려 있으면 그 창의 자리는 비킨다: reco.css). 그래서 표 위에 오래 두지 않는다:
+ * Esc를 누르거나 초점이 풀이 밖(표, 선수 정보 창)으로 나가면 접고, 고른 선수가 바뀌면(쓰는 쪽이 key를 바꿔) 접힌 채로 다시 시작한다.
+ * 점수가 어떻게 계산되는지는 '계산 방법' 단추로 여는 창에 있다.
  * 미리보기 장면: ?scene=breakdown-open은 풀이가 처음부터 펼쳐져 있고(줄을 고르면 보인다), ?scene=method는 계산 방법 창이 처음부터 열려 있다.
  */
 export function RecommendPanel(props: {
@@ -180,7 +183,22 @@ export function RecommendPanel(props: {
   const rows = reco && row ? markEstimates(recommendRows(reco, category), { freeAgent: row.club === CATEGORY_LABEL.free, wage: row.wage }) : []
   const tier = row && reco ? recommendTierLine({ qualified: ranked, tier: row.tier, realism: reco.realism, total: reco.total }) : null
   return (
-    <section className="reco" aria-label="추천 점수 풀이">
+    <section
+      className="reco"
+      aria-label="추천 점수 풀이"
+      onKeyDown={(event) => {
+        // Esc: 펼친 풀이를 접고 초점을 펼침 단추에 둔다(창이나 풍선이 떠 있으면 그것이 먼저 닫혀야 하므로 건드리지 않는다)
+        if (event.key !== 'Escape' || !open || event.defaultPrevented || hasOpenLayer()) return
+        event.preventDefault()
+        setOpen(false)
+        event.currentTarget.querySelector<HTMLElement>('.bd-toggle')?.focus()
+      }}
+      onBlur={(event) => {
+        // 초점이 풀이 밖의 다른 요소(표 틀, 선수 정보 창의 단추)로 나가면 접는다: 펼친 몸통은 표 위에 얹혀 있어 표의 지금 줄과 창의 단추를 가린다
+        const next = event.relatedTarget
+        if (open && next instanceof Node && !event.currentTarget.contains(next)) setOpen(false)
+      }}
+    >
       {row && reco && tier ? (
         <ScoreBreakdown
           title={`${row.name}의 추천 점수`}
