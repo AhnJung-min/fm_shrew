@@ -406,7 +406,7 @@ export function Squad(props: {
             선수단 진단
           </button>
           <div className="spacer" />
-          {fitted && (
+          {fitted && tableColumns.some((col) => col.isAttr) && (
             <div className="legend" aria-label="능력치 표시 기준">
               {LEGEND.map((each) => (
                 <span key={each.band} className={`attr-chip ${each.band}`} data-tip={each.word}>
