@@ -158,7 +158,8 @@ export function PlayerTable(props: PlayerTableProps) {
   const positionHeader = columns.find((col) => col.field === 'position')?.header
   const keeperOf = (row: PlayerRow): boolean | null => {
     if (row.ratings && row.ratings.length > 0) return isGoalkeeper(row.ratings)
-    return positionHeader ? parsePositions(row.cells[positionHeader]?.raw ?? '').includes('GK') : null
+    const position = positionHeader ? (row.cells[positionHeader]?.raw ?? '') : ''
+    return position === '' ? null : parsePositions(position).includes('GK')
   }
 
   // 표가 보이는 크기를 재서 그린다(줄 수, 고정 칸의 폭). 서랍이 붙고 떨어져 폭이 바뀌면 고정 칸을 다시 정한다
