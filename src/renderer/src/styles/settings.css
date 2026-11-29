@@ -6,3 +6,68 @@
   max-width: 820px;
 }
 
+/* ---------- 용어 풀이: 낱말, 한 문장, 자세히(접이식 하나). 낱말 사전(lib/glossary.ts)의 글을 그대로 보인다 ---------- */
+
+.gloss-lead {
+  margin: 0 0 var(--sp-2);
+  line-height: var(--lh-para);
+}
+
+.gloss {
+  display: grid;
+  margin: 0;
+}
+
+.gloss-item {
+  display: grid;
+  grid-template-columns: minmax(7.5em, 11em) minmax(0, 1fr);
+  gap: var(--sp-1) var(--sp-4);
+  padding-block: var(--sp-3);
+  border-top: 1px solid var(--line);
+}
+
+.gloss-item:first-child {
+  border-top: 0;
+}
+
+.gloss-word {
+  margin: 0;
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-para);
+}
+
+.gloss-text {
+  min-width: 0;
+  margin: 0;
+}
+
+.gloss-short {
+  max-width: 60ch;
+  margin: 0;
+  line-height: var(--lh-para);
+}
+
+.gloss-more {
+  margin-top: var(--sp-1);
+}
+
+.gloss-more summary {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+
+.gloss-more p {
+  max-width: 60ch;
+  margin: var(--sp-1) 0 0;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-para);
+}
+
+/* 아주 좁은 창에서는 낱말 아래에 풀이를 쌓는다 */
+@media (max-width: 560px) {
+  .gloss-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

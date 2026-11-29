@@ -1,26 +1,27 @@
 import { FORMATIONS, type DepthPlayer } from '@shared/depth'
-import { TERM_HELP } from '@shared/recommend'
 import { ROLE_BY_ID, rolesFor } from '@shared/roles'
 import type { SlotAnalysis, TacticAnalysis } from '@shared/tactic'
 import type { ColumnInfo, PlayerRow, Settings } from '@shared/types'
-import { attrBand } from '@/lib/format'
+import { NEED_TONE, Tag, type Tone } from '@/components/ui/Tag'
+import { termTip } from '@/lib/glossary'
 
-/** 적합도(0~100)를 능력치와 같은 네 단계 색으로. 숫자와 "적합도"라는 글자도 함께 보인다. */
-function fitBand(score: number): string {
-  return attrBand(Math.max(1, Math.min(20, Math.round(score / 5))))
-}
-
+/**
+ * 적합도: '적합도' 낱말과 숫자 하나. 숫자에는 단계 색을 입히지 않는다(뜻 색은 낱말 태그에만 쓴다).
+ * 범위로 나온 능력치가 섞인 값은 앞에 물결표를 붙이는 대신 숫자에 점선 밑줄을 긋는다.
+ */
 function Fit(props: { player: DepthPlayer }) {
   const { player } = props
+  const detail = player.uncertain ? `이 선수는 ${player.score.toFixed(1)}점이고, 범위로 나온 능력치가 섞여 있어 추정입니다.` : `이 선수는 ${player.score.toFixed(1)}점입니다.`
   return (
-    <span
-      className={`tp-fit ${fitBand(player.score)}`}
-      title={`${TERM_HELP.fit} 이 선수는 ${player.score.toFixed(1)}점${player.uncertain ? ' (범위로 나온 능력치가 섞여 있어 정확하지 않을 수 있음)' : ''}.`}
-    >
-      적합도 <b className="num">{player.uncertain ? '~' : ''}{Math.round(player.score)}</b>
+    <span className="tp-fit" data-tip={`${termTip('fit')} ${detail}`}>
+      적합도{' '}
+      <b className={player.uncertain ? 'num tp-est' : 'num'}>{Math.round(player.score)}</b>
     </span>
   )
 }
+
+/** 슬롯 안의 표지(낱말 태그): 뛸 선수가 없거나 약한 자리는 위험색, 후보가 없으면 주의색. 색만으로 알리지 않고 늘 글자가 함께 있다 */
+const FLAG_TONE: Record<string, Tone> = { none: 'bad', weak: 'bad', thin: 'warn' }
 
 function Slot(props: {
   analysis: SlotAnalysis
@@ -38,31 +39,31 @@ function Slot(props: {
   const { starter } = slot
   const ability = starter ? abilityOf(starter.idx) : null
   const flags = [
-    !starter ? { text: '뛸 선수 없음', bad: true } : null,
-    starter && slot.weak ? { text: '약한 자리', bad: true } : null,
-    slot.thin ? { text: '후보 없음', bad: false } : null
-  ].filter((flag): flag is { text: string; bad: boolean } => flag !== null)
+    !starter ? { id: 'none', text: '뛸 선수 없음' } : null,
+    starter && slot.weak ? { id: 'weak', text: '약한 자리' } : null,
+    slot.thin ? { id: 'thin', text: '후보 없음' } : null
+  ].filter((flag): flag is { id: string; text: string } => flag !== null)
 
   return (
     <section
       className={`tp-slot ${!starter || slot.weak ? 'weak' : ''} ${starter && starter.idx === selectedIdx ? 'selected' : ''} ${focused ? 'focused' : ''}`}
       aria-label={`${position} 자리`}
     >
-      <div className="tp-pos" title={position}>
+      <div className="tp-pos" data-tip={position}>
         {position}
       </div>
       {starter ? (
         <button
           className="tp-card"
           onClick={() => onPick(starter.idx)}
-          title={`${starter.name}: ${ROLE_BY_ID[slot.roleId].label} 적합도 ${starter.score.toFixed(1)}점${ability !== null ? `, 현재 능력 ${ability}` : ''}`}
-          aria-label={`${position} 주전 ${starter.name}, ${ROLE_BY_ID[slot.roleId].label} 적합도 ${Math.round(starter.score)}점${ability !== null ? `, 현재 능력 ${ability}` : ''}. 선수 정보 열기`}
+          data-tip={`${starter.name}: ${ROLE_BY_ID[slot.roleId].label} 적합도 ${starter.score.toFixed(1)}점${starter.uncertain ? '(추정)' : ''}${ability !== null ? `, 현재 능력 ${ability}` : ''}`}
+          aria-label={`${position} 주전 ${starter.name}, ${ROLE_BY_ID[slot.roleId].label} 적합도 ${Math.round(starter.score)}점${starter.uncertain ? '(추정)' : ''}${ability !== null ? `, 현재 능력 ${ability}` : ''}. 선수 정보 열기`}
         >
           <span className="tp-name">{starter.name}</span>
           <span className="tp-meta">
             <Fit player={starter} />
             {ability !== null && (
-              <span className="tp-ca" title="현재 능력 (1~200)">
+              <span className="tp-ca" data-tip={termTip('ability')}>
                 능력 <b className="num">{ability}</b>
               </span>
             )}
@@ -90,23 +91,23 @@ function Slot(props: {
       )}
 
       <button
-        className={`tp-need ${analysis.level}`}
+        className="tp-need"
         aria-pressed={focused}
         aria-label={`${position} 보강 필요도 ${Math.round(analysis.need)}점, ${analysis.levelLabel}. 자리 분석 보기`}
-        title={`${TERM_HELP.need} ${analysis.reason}`}
+        data-tip={`${termTip('need')} ${analysis.reason}`}
         onClick={() => onFocus(slot.index)}
       >
         <span>보강 필요도</span>
         <b className="num">{Math.round(analysis.need)}</b>
-        <em>{analysis.levelLabel}</em>
+        <Tag tone={NEED_TONE[analysis.level]}>{analysis.levelLabel}</Tag>
       </button>
 
       {flags.length > 0 && (
         <div className="tp-flags">
           {flags.map((flag) => (
-            <span key={flag.text} className={flag.bad ? 'bad' : 'warn'}>
+            <Tag key={flag.id} tone={FLAG_TONE[flag.id]}>
               {flag.text}
-            </span>
+            </Tag>
           ))}
         </div>
       )}
@@ -117,15 +118,12 @@ function Slot(props: {
             <li key={player.idx}>
               <button
                 onClick={() => onPick(player.idx)}
-                title={`후보 ${player.name}: 적합도 ${player.score.toFixed(1)}점`}
-                aria-label={`후보 ${player.name}, 적합도 ${Math.round(player.score)}점. 선수 정보 열기`}
+                data-tip={`후보 ${player.name}: 적합도 ${player.score.toFixed(1)}점${player.uncertain ? '(추정)' : ''}`}
+                aria-label={`후보 ${player.name}, 적합도 ${Math.round(player.score)}점${player.uncertain ? '(추정)' : ''}. 선수 정보 열기`}
               >
                 <span className="tp-brank">후보</span>
                 <span className="tp-bname">{player.name}</span>
-                <span className="tp-bscore num">
-                  {player.uncertain ? '~' : ''}
-                  {Math.round(player.score)}
-                </span>
+                <span className={player.uncertain ? 'tp-bscore num tp-est' : 'tp-bscore num'}>{Math.round(player.score)}</span>
               </button>
             </li>
           ))}
@@ -218,6 +216,7 @@ export function TacticsPitch(props: {
         <p className="muted">
           적합도는 자리 역할에 필요한 능력치로 계산한 0~100점이고, 보강 필요도는 그 자리에 선수를 더 데려와야 하는 정도입니다.
           선수를 누르면 상세 정보가, 보강 필요도를 누르면 그 자리의 분석이 열립니다.
+          점선 밑줄이 그어진 숫자는 범위로 나온 능력치가 섞여 있어 추정입니다.
         </p>
       </details>
     </div>

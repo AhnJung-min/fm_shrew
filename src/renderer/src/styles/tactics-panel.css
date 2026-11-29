@@ -1,10 +1,10 @@
 /* ---------- 전술 분석: 보강 필요도 ---------- */
 
-/* 등급은 색과 글자(시급, 보강 권장, 보통, 충분)와 숫자를 함께 쓴다 */
+/* 필요도는 '보강 필요도 숫자'와 수준 낱말 태그(시급, 보강 권장, 보통, 충분)다. 뜻 색은 태그에만 쓴다 */
 .tp-need {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 2px 6px;
   width: 100%;
   padding: 2px 0;
@@ -17,13 +17,11 @@
   text-align: left;
   cursor: pointer;
 }
+/* 숫자는 굵기를 직접 적는다(b의 기본값 bolder는 눌린 단추의 700에 얹혀 900이 된다) */
 .tp-need b {
   color: var(--text);
   font-size: 14px;
-}
-.tp-need em {
-  font-style: normal;
-  font-weight: var(--fw-strong);
+  font-weight: var(--fw-title);
 }
 .tp-need:hover {
   color: var(--text);
@@ -36,48 +34,38 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.tp-need.urgent em,
-.need-badge.urgent em {
-  color: var(--bad);
-}
-.tp-need.recommended em,
-.need-badge.recommended em {
-  color: var(--warn);
-}
-.tp-need.normal em,
-.need-badge.normal em {
-  color: var(--text-2);
-}
-.tp-need.fine em,
-.need-badge.fine em {
-  color: var(--good);
-}
 .tp-slot.focused {
   box-shadow: 0 0 0 2px var(--accent);
 }
 
+/* 숫자 하나와 수준 태그. 알약 테두리를 따로 두지 않는다(태그가 표지다) */
 .need-badge {
   display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-  padding: 1px 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: 12px;
+  align-items: center;
+  gap: 6px;
   color: var(--text-2);
   font-size: var(--fs-micro);
   white-space: nowrap;
 }
 .need-badge b {
   color: var(--text);
-  font-size: 13px;
-}
-.need-badge em {
-  font-style: normal;
-  font-weight: var(--fw-strong);
+  font-size: 14px;
+  font-weight: var(--fw-title);
 }
 
 .tactic-panel {
   margin-bottom: 20px;
+}
+/* 머리: 제목 왼쪽, '계산 방법' 단추 오른쪽 */
+.tactic-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin-bottom: 10px;
+}
+.tactic-head .tactics-side-title {
+  margin: 0;
 }
 .tactic-summary {
   margin-bottom: 14px;
@@ -116,10 +104,6 @@
   margin: 0 0 4px;
   font-size: 15px;
   font-weight: var(--fw-title);
-}
-.need-help {
-  margin: 0 0 8px;
-  font-size: 12.5px;
 }
 .need-list {
   display: grid;
@@ -202,44 +186,12 @@
   margin: 0;
   font-size: 12.5px;
 }
-.factor-list,
 .option-list {
   display: grid;
   gap: 8px;
   margin: 0 0 10px;
   padding: 0;
   list-style: none;
-}
-.factor-head {
-  display: grid;
-  grid-template-columns: 82px minmax(0, 1fr) 64px;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
-.factor-track {
-  height: 8px;
-  border-radius: 4px;
-  background: var(--raised);
-  overflow: hidden;
-}
-.factor-track span {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-}
-.factor-points {
-  text-align: right;
-  color: var(--text-2);
-}
-.factor-list p {
-  margin: 2px 0 0;
-  color: var(--text-2);
-  font-size: 12.5px;
-  line-height: 1.45;
-}
-.factor-list .skipped {
-  opacity: 0.8;
 }
 .option {
   display: flex;
