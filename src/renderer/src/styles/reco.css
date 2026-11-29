@@ -11,6 +11,10 @@
   border-bottom: 1px solid var(--line);
   background: var(--surface);
 }
+/* 풀이 틀은 안의 글자를 마우스로 눌렀을 때 초점을 받아 줄 뿐이라(tabIndex -1, Tab 차례에는 없다) 초점 링을 그리지 않는다 */
+.reco:focus {
+  outline: none;
+}
 
 /* 고른 줄이 없을 때: 한 줄 안내와 계산 방법 단추 */
 .reco-empty {

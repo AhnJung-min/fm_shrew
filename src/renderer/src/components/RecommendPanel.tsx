@@ -163,7 +163,8 @@ function RecommendNotes(props: { row: CandidateRow; reco: Recommendation }) {
 /**
  * 고른 선수의 추천 점수 풀이. 접어 둔 한 줄로 시작해, 펼치면 항목별 점수와 합계식, 등급 한 문장, 경고를 보여 준다(점수 풀이 부품 ScoreBreakdown).
  * 펼친 풀이는 표를 밀어내지 않고 표 위에 덮어 얹는다(선수 정보 창이 열려 있으면 그 창의 자리는 비킨다: reco.css). 그래서 표 위에 오래 두지 않는다:
- * Esc를 누르거나 초점이 풀이 밖(표, 선수 정보 창)으로 나가면 접고, 고른 선수가 바뀌면(쓰는 쪽이 key를 바꿔) 접힌 채로 다시 시작한다.
+ * Esc를 누르거나 초점이 풀이 밖(표, 선수 정보 창)으로 나가면 접고(풀이 안의 글자를 마우스로 눌러도 초점은 풀이 틀에 남아 접히지 않는다),
+ * 고른 선수가 바뀌면(쓰는 쪽이 key를 바꿔) 접힌 채로 다시 시작한다.
  * 점수가 어떻게 계산되는지는 '계산 방법' 단추로 여는 창에 있다.
  * 미리보기 장면: ?scene=breakdown-open은 풀이가 처음부터 펼쳐져 있고(줄을 고르면 보인다), ?scene=method는 계산 방법 창이 처음부터 열려 있다.
  */
@@ -186,6 +187,9 @@ export function RecommendPanel(props: {
     <section
       className="reco"
       aria-label="추천 점수 풀이"
+      // 초점이 닿지 않는 글자(항목 설명, 등급 문장)를 마우스로 누르면 브라우저는 가장 가까운 초점 받는 조상으로 초점을 보낸다.
+      // 풀이 틀이 그 조상이 아니면 본문(main)으로 가서 아래의 onBlur가 풀이를 접어 버리므로, 풀이 틀이 초점을 받게 한다(Tab 차례에는 들지 않는다)
+      tabIndex={-1}
       onKeyDown={(event) => {
         // Esc: 펼친 풀이를 접고 초점을 펼침 단추에 둔다(창이나 풍선이 떠 있으면 그것이 먼저 닫혀야 하므로 건드리지 않는다)
         if (event.key !== 'Escape' || !open || event.defaultPrevented || hasOpenLayer()) return
