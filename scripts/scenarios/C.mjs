@@ -604,7 +604,11 @@ const keys = [
       { assert: "document.querySelector('.bd-body') !== null && document.querySelector('.reco').contains(document.activeElement)", message: '1304×800: 합계식 글자를 눌러도 풀이가 그대로다' },
       { click: '.bd-body .bd-line' },
       { assert: "document.querySelector('.bd-body') !== null && document.querySelector('.reco').contains(document.activeElement)", message: '1304×800: 등급 문장 글자를 눌러도 풀이가 그대로다' },
-      { assert: "getComputedStyle(document.querySelector('.reco')).outlineStyle === 'none' || getComputedStyle(document.querySelector('.reco')).outlineWidth === '0px'", message: '글자를 눌러 초점을 받은 풀이 틀은 초점 링을 그리지 않는다' },
+      // 풀이 틀은 글자를 눌렀을 때 초점을 받아 줄 뿐이라 링을 그리지 않는다: 글쇠를 한 번 누른 뒤(:focus-visible이 걸리는 때) 틀로 초점을 옮겨도 윤곽선이 없다
+      { eval: 'document.activeElement.blur()' },
+      { key: 'a' },
+      { eval: "document.querySelector('.reco').focus()" },
+      { assert: "(() => { const reco = document.querySelector('.reco'); return document.activeElement === reco && reco.matches(':focus-visible') && getComputedStyle(reco).outlineStyle === 'none' })()", message: '키보드를 쓴 뒤 풀이 틀이 초점을 받아도(:focus-visible) 초점 링을 그리지 않는다' },
       // 글자를 누른 뒤에도 Esc가 풀이를 접고 초점이 펼침 단추로 간다(초점이 풀이 틀에 있어도 글쇠를 풀이가 받는다)
       { key: 'Escape' },
       { assert: "document.querySelector('.bd-body') === null && document.activeElement === document.querySelector('.bd-toggle')", message: '풀이 안의 글자를 누른 뒤에도 Esc로 접히고 초점이 펼침 단추로 간다' },
