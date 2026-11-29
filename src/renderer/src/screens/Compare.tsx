@@ -226,7 +226,7 @@ export function Compare(props: {
               </ul>
               {shapes.subject && <RadarChart axes={axes.map((axis) => axis.label)} subject={shapeOf(shapes.subject)!} basis={shapeOf(shapes.basis)} />}
               <p className="faint compare-note">
-                각 축은 관련 능력치의 평균입니다(예: 속도 = 주력·가속도·민첩성). 정확한 값은 오른쪽 표에 있습니다.
+                각 축은 관련 능력치의 평균입니다(예: 속도 = 주력, 가속도, 민첩성). 정확한 값은 오른쪽 표에 있습니다.
               </p>
             </section>
 

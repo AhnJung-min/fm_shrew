@@ -357,7 +357,7 @@ function ApplyReport(props: { report: EditorApplyReport; onClose: () => void }) 
   )
 }
 
-/** 고쳐 둔 값이 보이는 장면용: 값을 한 칸 올리고, 이미 끝값이면 내린다 */
+/** 고쳐 둔 값이 보이는 장면용: 값을 delta만큼 올리고, 끝값을 넘으면 그만큼 내린다 */
 const nudge = (value: number, delta: number, min: number, max: number): number => (value + delta <= max && value + delta >= min ? value + delta : value - delta)
 
 /**
@@ -424,7 +424,7 @@ export function Editor(props: {
       const bump = (draft: Draft, ids: string[]): void => {
         for (const id of ids) {
           const at = INDEX.get(id)
-          if (at !== undefined) draft.attributes[at] = nudge(draft.attributes[at], 5, 5, 100)
+          if (at !== undefined) draft.attributes[at] = nudge(draft.attributes[at], 20, 5, 100)
         }
       }
       loaded.forEach((each, order) => {
@@ -528,7 +528,6 @@ export function Editor(props: {
     <>
       <PageHead>
         <h1>에디터</h1>
-        {saveName && <span className="page-sub">{TRUST.game}</span>}
         <div className="spacer" />
         {pending.size > 0 && (
           <button className="btn ghost" disabled={busy} onClick={() => void discardAll()}>
@@ -614,20 +613,22 @@ export function Editor(props: {
         <section className="editor-form">
           {saveName && (
             <>
+              {/* 위쪽 안내는 믿음 문장(둘째 줄) 하나이고, 나머지는 '자세히'에 접어 둔다(C-61). 머리 줄이 길어지지 않게 머리 밑 첫 줄에 둔다 */}
+              <p className="ed-trust">{TRUST.game}</p>
+              <details className="ed-info">
+                <summary>에디터 안내 자세히</summary>
+                <ul>
+                  <li>고친 값을 켜져 있는 게임에 바로 반영합니다. 값은 게임의 지금 값에서 읽고, 세이브 파일은 건드리지 않습니다.</li>
+                  <li>숫자 칸에서 위아래 화살표 키를 누르면 1씩 바뀝니다. 마우스 휠로는 바뀌지 않습니다.</li>
+                  <li>고친 값은 다른 화면에 다녀와도 남고, 앱을 끄면 사라집니다.</li>
+                </ul>
+              </details>
               {!link.game.loaded && (
                 <p className="note-idle" role="status">
                   <span className="dot idle" aria-hidden="true" />
                   FM을 켜고 세이브를 불러와야 값을 고칠 수 있습니다. 지금은 보기만 됩니다.
                 </p>
               )}
-              <details className="ed-info">
-                <summary>에디터 안내 자세히</summary>
-                <ul>
-                  <li>고친 값을 켜져 있는 게임에 바로 반영합니다. 값은 게임의 지금 값에서 읽고, 세이브 파일은 건드리지 않습니다.</li>
-                  <li>숫자 칸에서 위·아래 화살표 키를 누르면 1씩 바뀝니다. 마우스 휠로는 바뀌지 않습니다.</li>
-                  <li>고친 값은 다른 화면에 다녀와도 남고, 앱을 끄면 사라집니다.</li>
-                </ul>
-              </details>
             </>
           )}
           {notice && (

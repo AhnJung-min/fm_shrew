@@ -72,7 +72,14 @@
   text-align: right;
 }
 
-/* 에디터 안내 자세히: 머리의 믿음 문장 한 줄 말고 나머지 안내를 접어 둔다. 카드와 같은 폭에 맞춘다 */
+/* 에디터 위의 안내: 믿음 문장 한 줄이 먼저, 나머지 안내는 '자세히'에 접어 둔다. 카드와 같은 폭에 맞춘다 */
+.ed-trust {
+  max-width: 1040px;
+  margin: 0 auto var(--sp-1);
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-para);
+}
 .ed-info {
   max-width: 1040px;
   margin: 0 auto var(--sp-3);

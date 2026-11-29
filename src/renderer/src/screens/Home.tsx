@@ -15,6 +15,7 @@ import { StepPath, type PathStep } from '@/components/ui/StepPath'
 import { Tag } from '@/components/ui/Tag'
 import { formatBytes, formatTime } from '@/lib/format'
 import { useLinkView, type LinkView } from '@/lib/linkState'
+import { sceneParam } from '@/lib/preview'
 import { TRUST } from '@/lib/trust'
 
 /** 세이브를 아직 적용하지 않았을 때 게임 쪽 말을 가리려고 linkViewOf에 끼워 넣는 빈 세이브(말에는 쓰지 않는다) */
@@ -27,6 +28,9 @@ const NO_SAVE: SaveFileInfo = { path: '', name: '', savedAt: '1970-01-01T00:00:0
 function gameViewOf(link: LinkStatus): LinkView {
   return useLinkView({ ...link, busy: false, data: { ...link.data, save: link.data.save ?? NO_SAVE, hasTeam: true } })
 }
+
+/** 공용 코드가 만든 기능 이름('몸값·주급·나라')의 가운뎃점을 쉼표로 바꿔 보인다: 글을 가운뎃점으로 잇지 않는다(C-23) */
+const withoutMiddleDot = (text: string): string => text.replaceAll('·', ', ')
 
 /** 상태의 아이콘: 색만으로 알리지 않는다(연결됨 체크, 꺼져 있음 멈춤, 옛 플러그인 경고) */
 function StateMark(props: { icon: LinkView['icon'] }) {
@@ -58,7 +62,7 @@ function NotConnectedReasons() {
 function GamePanel(props: { link: LinkStatus; view: LinkView }) {
   const { link, view } = props
   const { game } = link
-  const unmet = pluginUnmetLine(game.pluginVersion)
+  const unmet = withoutMiddleDot(pluginUnmetLine(game.pluginVersion))
   const pluginLine = game.connected && !game.pluginOld && (
     <p className="muted num">
       게임 안 플러그인은 {game.pluginVersion}입니다.{unmet && ` ${unmet}`}
@@ -79,7 +83,9 @@ function GamePanel(props: { link: LinkStatus; view: LinkView }) {
           <p className="muted">FM이 켜져 있지만 아직 세이브를 불러오지 않았습니다(메인 메뉴). 게임에서 세이브를 불러오면 능력치가 지금 값으로 바뀝니다.</p>
         )}
         {view.kind === 'pluginOld' && (
-          <p className="muted">{oldPluginNotice(game.pluginVersion)} 그 전까지는 세이브에 저장된 값만 볼 수 있고, 에디터로 값을 고칠 수 없습니다.</p>
+          <p className="muted">
+            {withoutMiddleDot(oldPluginNotice(game.pluginVersion))} 그 전까지는 세이브에 저장된 값만 볼 수 있고, 에디터로 값을 고칠 수 없습니다.
+          </p>
         )}
         {view.kind === 'gameOff' && (
           <>
@@ -118,6 +124,11 @@ export function Home(props: { status: AppStatus | null; link: LinkStatus; onNavi
 
   const loadSaves = useCallback(async (): Promise<void> => setSaves(await api.listSaves()), [])
 
+  // 미리보기 장면 ?scene=apply-failed: 적용에 실패한 뒤의 글과 다음 할 일 단추(다시 읽기, 세이브 폴더)를 사진으로 본다(앱에서는 sceneParam이 늘 null이다)
+  useEffect(() => {
+    if (sceneParam('scene') === 'apply-failed') setNotice({ text: '세이브 파일을 찾지 못했습니다.', error: true })
+  }, [])
+
   // 게임이 저장하면 목록의 저장 시각이 바뀐다
   useEffect(() => {
     void loadSaves()
@@ -126,6 +137,8 @@ export function Home(props: { status: AppStatus | null; link: LinkStatus; onNavi
   const applied = data.save?.path ?? null
   const chosen = picked ?? applied ?? saves?.[0]?.path ?? null
   const saveDir = status?.saveDir.exists ? status.saveDir.dir : null
+  /** 적용에 실패해서 오류 아래에 '다시 읽기'를 두는가(확인이 필요한 세이브는 다시 읽어도 같다) */
+  const retryHere = notice?.error === true && notice.needsConfirm !== true
 
   const apply = async (): Promise<void> => {
     if (!chosen) return
@@ -226,16 +239,19 @@ export function Home(props: { status: AppStatus | null; link: LinkStatus; onNavi
       done: data.save !== null,
       children: (
         <>
-          <div className="start-actions">
-            <button className={chosen === applied ? 'btn' : 'btn primary'} disabled={busy || !chosen} onClick={() => void apply()}>
-              {reading ? '읽는 중…' : chosen === applied ? '다시 읽기' : '적용'}
-            </button>
-            {reading ? (
-              <Loading busy={busy} what="세이브" />
-            ) : (
-              <span className="muted">고른 세이브의 모든 선수를 읽어 스쿼드, 영입 후보, 에디터를 채웁니다. 몇 초 걸립니다.</span>
-            )}
-          </div>
+          {/* 적용에 실패하면 이 단추 줄 대신 실패의 글과 다음 할 일(다시 읽기, 세이브 폴더)을 둔다. 확인이 필요한 세이브(needsConfirm)는 다시 읽어도 같으므로 단추 줄을 그대로 둔다 */}
+          {!retryHere && (
+            <div className="start-actions">
+              <button className={chosen === applied ? 'btn' : 'btn primary'} disabled={busy || !chosen} onClick={() => void apply()}>
+                {reading ? '읽는 중…' : chosen === applied ? '다시 읽기' : '적용'}
+              </button>
+              {reading ? (
+                <Loading busy={busy} what="세이브" />
+              ) : (
+                <span className="muted">고른 세이브의 모든 선수를 읽어 스쿼드, 영입 후보, 에디터를 채웁니다. 몇 초 걸립니다.</span>
+              )}
+            </div>
+          )}
           {notice && !notice.error && (
             <p className="backup-notice" role="status">
               {notice.text}
@@ -248,7 +264,7 @@ export function Home(props: { status: AppStatus | null; link: LinkStatus; onNavi
                 {notice.text}
               </p>
               <div className="start-actions">
-                {!notice.needsConfirm && (
+                {retryHere && (
                   <button className="btn" disabled={busy || !chosen} onClick={() => void apply()}>
                     다시 읽기
                   </button>

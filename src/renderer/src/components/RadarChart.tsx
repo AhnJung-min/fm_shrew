@@ -7,14 +7,18 @@ export interface RadarShape {
   values: Array<number | null>
 }
 
-/** 그림이 들어갈 칸의 폭(px). 처음에는 넉넉한 폭으로 시작해 그린 뒤 칸을 재고, 칸이 바뀌면 다시 잰다 */
+/**
+ * 그림이 들어갈 칸의 폭(px). 처음에는 넉넉한 폭으로 시작해 그린 뒤 칸을 재고, 칸이 바뀌면 다시 잰다.
+ * clientWidth는 가장 가까운 정수로 읽혀서 332.86px 칸이 333으로 나온다. 그대로 그리면 그림이 칸보다 0.14px 넓어 max-width: 100%에 눌리고,
+ * 글자가 12.5px의 99.96%(12.49px)로 줄어든다. 그래서 1px 모자라게 그려 그림이 늘 칸 안에 1:1로 들어가게 한다.
+ */
 function useBoxWidth(ref: RefObject<HTMLDivElement | null>): number {
   const [width, setWidth] = useState(400)
   useLayoutEffect(() => {
     const element = ref.current
     if (!element) return
     const read = (): void => {
-      const next = Math.floor(element.clientWidth)
+      const next = Math.floor(element.clientWidth) - 1
       if (next > 0) setWidth(next)
     }
     read()
