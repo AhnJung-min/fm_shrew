@@ -5,6 +5,7 @@ import { api } from '@/api'
 import { confirmDialog } from '@/components/float/Dialog'
 import { MetaLine } from '@/components/MetaLine'
 import { PageHead } from '@/components/shell/PageHead'
+import { Loading } from '@/components/ui/Loading'
 import { formatBytes, formatTime } from '@/lib/format'
 import { sceneParam } from '@/lib/preview'
 
@@ -131,7 +132,9 @@ export function Backups(props: { settings: Settings; onChange: (patch: Partial<S
             <h2>사본</h2>
           </div>
           {list === null ? (
-            <div className="panel-body muted">불러오는 중입니다.</div>
+            <div className="panel-body">
+              <Loading busy what="사본 목록" />
+            </div>
           ) : entries.length === 0 ? (
             <div className="panel-body">
               <p className="muted">

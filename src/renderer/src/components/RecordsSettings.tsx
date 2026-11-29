@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { SaveRecords } from '@shared/records'
 import { api } from '@/api'
 import { confirmDialog } from '@/components/float/Dialog'
+import { Loading } from '@/components/ui/Loading'
 
 /** 1MB 아래는 KB로(기록 하나가 작아서 MB로만 쓰면 0으로 보인다) */
 function size(bytes: number): string {
@@ -48,9 +49,9 @@ export function RecordsSettings() {
         </p>
       )}
       {list === null ? (
-        <p className="muted">불러오는 중입니다.</p>
+        <Loading busy what="기록" />
       ) : list.length === 0 ? (
-        <p className="muted">아직 쌓인 기록이 없습니다. 홈 화면에서 세이브를 적용하면 시작됩니다.</p>
+        <p className="muted">아직 쌓인 기록이 없습니다. 연결 화면에서 세이브를 적용하면 시작됩니다.</p>
       ) : (
         <table className="backup-table">
           <thead>

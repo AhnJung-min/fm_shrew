@@ -1,19 +1,79 @@
-/* ---------- 시작 화면: 게임 연결과 세이브 고르기 ---------- */
+/* ---------- 연결 화면: 게임 연결, 세이브 고르기, 내 팀 확인, 적용 ---------- */
 
 .start {
   display: grid;
-  gap: 14px;
+  gap: var(--sp-5);
   max-width: 860px;
 }
 .start-line {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-3);
 }
-.start .panel-body > .faint {
-  margin-top: 6px;
+/* 게임 연결 상태: 제목 한 줄과 그 아래 까닭·다음 할 일 */
+.start-state {
+  display: grid;
+  gap: var(--sp-2);
+}
+.start-state p {
+  margin: 0;
+  line-height: var(--lh-para);
+}
+.start-state .start-line strong {
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-title);
+}
+/* 상태 아이콘: 색은 뜻이 있을 때만(연결됨 초록, 옛 플러그인 주황). 꺼져 있음은 평소 상태라 중립색이다 */
+.start-mark {
+  flex: none;
   color: var(--text-2);
-  font-size: 12.5px;
+}
+.start-mark.good {
+  color: var(--good);
+}
+.start-mark.warn {
+  color: var(--warn);
+}
+/* 게임이 답하지 않는 까닭 둘과 확인하는 법 */
+.start-reasons {
+  display: grid;
+  gap: var(--sp-3);
+  margin: var(--sp-1) 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: reason;
+}
+.start-reasons li {
+  display: grid;
+  gap: 2px;
+  padding-left: var(--sp-5);
+  position: relative;
+  counter-increment: reason;
+  line-height: var(--lh-para);
+}
+.start-reasons li::before {
+  content: counter(reason) '.';
+  position: absolute;
+  left: 0;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.start-note {
+  margin-top: var(--sp-3);
+}
+/* 점선 길의 걸음 사이: 내용이 있는 걸음은 아래에 숨 쉴 자리를 둔다(점선은 걸음의 높이를 따라 이어진다) */
+.start .ui-step-body {
+  padding-bottom: var(--sp-3);
+}
+/* 믿음 문장 세 줄: 이 앱이 건드리는 것을 한 문장씩 */
+.start-trust {
+  display: grid;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  line-height: var(--lh-para);
 }
 .save-list {
   margin: 0;

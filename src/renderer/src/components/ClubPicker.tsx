@@ -4,6 +4,8 @@ import type { ClubChoice } from '@shared/connect'
 import { api } from '@/api'
 import { ClubLogo } from '@/components/ClubLogo'
 import { MetaLine } from '@/components/MetaLine'
+import { Loading, useDelayedFlag } from '@/components/ui/Loading'
+import { Tag } from '@/components/ui/Tag'
 
 /** 검색하지 않았을 때 보여 주는 구단 수(나머지는 이름으로 찾는다) */
 const SHOWN = 40
@@ -19,6 +21,7 @@ export function ClubPicker(props: { busy: boolean; savePath: string; onChosen: (
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const reading = useDelayedFlag(busy)
 
   useEffect(() => {
     let cancelled = false
@@ -68,7 +71,7 @@ export function ClubPicker(props: { busy: boolean; savePath: string; onChosen: (
         />
       </label>
       {clubs === null ? (
-        <p className="muted">구단 목록을 만드는 중입니다.</p>
+        <Loading busy what="구단 목록" />
       ) : shown.length === 0 ? (
         <p className="muted">그런 구단이 없습니다.</p>
       ) : (
@@ -79,8 +82,8 @@ export function ClubPicker(props: { busy: boolean; savePath: string; onChosen: (
                 <input type="radio" name="club" checked={picked === club.teamId} disabled={busy} onChange={() => setPicked(club.teamId)} />
                 <ClubLogo uid={club.uid} size={22} />
                 <span className="save-name">{club.name}</span>
-                {club.human && <span className="tag squad">게임에서 맡았던 구단</span>}
-                {club.women && <span className="tag">여자 팀</span>}
+                {club.human && <Tag tone="mine">게임에서 맡았던 구단</Tag>}
+                {club.women && <Tag>여자 팀</Tag>}
                 <span className="spacer" />
                 <span className="muted num">
                   <MetaLine items={[club.nation, `선수 ${club.players}명`, `체급 ${club.strength}`]} />
@@ -93,7 +96,7 @@ export function ClubPicker(props: { busy: boolean; savePath: string; onChosen: (
       {clubs !== null && !query.trim() && clubs.length > SHOWN && <p className="faint">체급이 높은 순 {SHOWN}곳만 보입니다. 나머지는 이름으로 찾으세요.</p>}
       <div className="start-actions">
         <button className="btn primary" disabled={busy || picked === null} onClick={() => void choose()}>
-          {busy ? '읽는 중…' : '이 구단으로 시작'}
+          {reading ? '읽는 중…' : '이 구단으로 시작'}
         </button>
       </div>
       {error && (
