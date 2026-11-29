@@ -12,14 +12,12 @@ function PlayerLine(props: { rank: number; player: DepthPlayer; onPick: (idx: nu
       <button
         className={`depth-player ${rank === 1 ? 'starter' : ''}`}
         onClick={() => onPick(player.idx)}
-        title={`${player.name}: 적합도 ${player.score.toFixed(1)}점${player.uncertain ? ' (범위로 나온 능력치가 섞여 있어 정확하지 않을 수 있음)' : ''}`}
+        title={`${player.name}: 적합도 ${player.score.toFixed(1)}점${player.uncertain ? ' (범위로 나온 능력치가 섞여 있어 추정한 값이라 점선 밑줄을 그었습니다)' : ''}`}
       >
         <span className="depth-rank">{rank}</span>
         <span className="depth-name">{player.name}</span>
-        <span className="depth-score num">
-          {player.uncertain ? '~' : ''}
-          {Math.round(player.score)}
-        </span>
+        {/* 범위에서 나온 값은 숫자 앞에 물결표를 붙이지 않고 점선 밑줄로 알린다 */}
+        <span className={`depth-score num${player.uncertain ? ' depth-estimate' : ''}`}>{Math.round(player.score)}</span>
       </button>
     </li>
   )

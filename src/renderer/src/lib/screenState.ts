@@ -1,0 +1,131 @@
+/**
+ * 화면 밖 작은 저장소(앱을 켜 둔 동안만 산다. editorStore와 같은 방식). 스쿼드와 영입 후보가 고른 보기·조건·정렬·열린 선수를
+ * 화면(React 부품) 밖에 두어서, 다른 화면에 갔다 와도, 게임이 3분마다 값을 다시 보내도 그대로다.
+ * 다른 세이브를 적용하면 선수 번호가 다른 사람을 가리킬 수 있어 각 화면이 scope(세이브 경로)로 비운다(App은 고치지 않는다).
+ * 앱을 다시 켤 때도 남아야 하는 취향(포지션별 보기)만 이 PC에 기억한다(localPref, 지금 있는 열쇠 그대로 읽는다).
+ */
+import { useSyncExternalStore } from 'react'
+import { POSITION_GROUPS } from '@shared/keyAttributes'
+import type { CandidateCategory } from '@shared/world'
+import type { SortState } from '@/components/PlayerTable'
+import { readPref } from './localPref'
+import { sceneParam } from './preview'
+
+export interface ScreenStore<T extends object> {
+  get(): T
+  set(patch: Partial<T>): void
+  /** 처음 값으로 되돌린다 */
+  reset(): void
+  /**
+   * 적용한 세이브가 바뀌었을 때. 다른 세이브면 처음 값으로 되돌린다. 경로가 비어 있으면(아직 읽는 중) 아무것도 하지 않고,
+   * 처음 받는 경로는 비우지 않고 기억만 한다(미리보기 장면 열쇠로 정한 처음 값을 지우지 않는다).
+   */
+  scope(savePath: string): void
+  subscribe(fn: () => void): () => void
+}
+
+/** fresh: 되돌릴 때의 처음 값(기본은 initial 그대로). 이 PC에 기억한 취향처럼 되돌릴 때마다 새로 읽어야 하는 값이 있을 때 준다 */
+export function createScreenStore<T extends object>(initial: T, fresh: () => T = () => initial): ScreenStore<T> {
+  let state = initial
+  let savePath = ''
+  const listeners = new Set<() => void>()
+  const notify = (): void => listeners.forEach((listener) => listener())
+  return {
+    get: () => state,
+    set(patch) {
+      const keys = Object.keys(patch) as Array<keyof T>
+      // 바뀐 것이 없으면 알리지 않는다(같은 값을 다시 넣어도 화면이 다시 그려지지 않게)
+      if (keys.every((key) => Object.is(state[key], patch[key]))) return
+      state = { ...state, ...patch }
+      notify()
+    },
+    reset() {
+      state = fresh()
+      notify()
+    },
+    scope(path) {
+      if (path === '' || path === savePath) return
+      const first = savePath === ''
+      savePath = path
+      if (!first) {
+        state = fresh()
+        notify()
+      }
+    },
+    subscribe(fn) {
+      listeners.add(fn)
+      return () => {
+        listeners.delete(fn)
+      }
+    }
+  }
+}
+
+/** 저장소의 값과 고치는 함수. 저장소가 바뀌면 다시 그린다 */
+export function useScreen<T extends object>(store: ScreenStore<T>): [T, (patch: Partial<T>) => void] {
+  const state = useSyncExternalStore(store.subscribe, store.get)
+  return [state, store.set]
+}
+
+export interface SquadScreen {
+  view: 'table' | 'tactics' | 'depth'
+  /** 포지션별 보기: 'all' 또는 POSITION_GROUPS의 id */
+  positionView: string
+  query: string
+  insightsOpen: boolean
+  /** 전술판에서 분석을 펼친 자리(포메이션과 함께 기억해, 포메이션을 바꾸면 닫힌다) */
+  focusedSlot: { formation: string; index: number } | null
+  sort: SortState | null
+  /** 선수 정보 창이 열려 있는 선수의 고유 번호 */
+  openUid: number | null
+}
+
+export interface TargetsScreen {
+  category: CandidateCategory
+  /** 나이 상한(글자 그대로. 비면 상한 없음) */
+  maxAge: string
+  onlyEligible: boolean
+  includeUnknownClub: boolean
+  expiringSoon: boolean
+  search: string
+  /** 보강할 자리가 없을 때 직접 고른 역할 */
+  roleId: string
+  /** 보강할 자리: 번호, 직접 고르기(manual), 가장 급한 자리(auto). 물결 4에서 C가 slotStore로 옮긴다 */
+  slotChoice: number | 'manual' | 'auto'
+  sort: SortState | null
+  openUid: number | null
+}
+
+/** "포지션별 보기"를 이 PC에 기억해 두는 이름(지금 있는 열쇠 그대로) */
+export const POSITION_VIEW_KEY = 'fmb.squad.positionView'
+
+const readPositionView = (): string => readPref(POSITION_VIEW_KEY, (raw) => (POSITION_GROUPS.some((group) => group.id === raw) ? raw : undefined), 'all')
+
+/** 미리보기 장면 ?pick=번호: 그 선수의 창을 연 채로 시작한다(앱에서는 늘 null) */
+function pickedUid(): number | null {
+  const uid = Number(sceneParam('pick'))
+  return Number.isInteger(uid) && uid > 0 ? uid : null
+}
+
+/** 미리보기 장면 ?view=table·tactics·depth: 스쿼드의 보기 방식 */
+function pickedView(): SquadScreen['view'] {
+  const view = sceneParam('view')
+  return view === 'tactics' || view === 'depth' ? view : 'table'
+}
+
+const squadFresh = (): SquadScreen => ({ view: 'table', positionView: readPositionView(), query: '', insightsOpen: false, focusedSlot: null, sort: null, openUid: null })
+const targetsFresh = (): TargetsScreen => ({
+  category: 'starter',
+  maxAge: '',
+  onlyEligible: true,
+  includeUnknownClub: false,
+  expiringSoon: false,
+  search: '',
+  roleId: 'cb',
+  slotChoice: 'auto',
+  sort: null,
+  openUid: null
+})
+
+export const squadScreen: ScreenStore<SquadScreen> = createScreenStore({ ...squadFresh(), view: pickedView(), openUid: pickedUid() }, squadFresh)
+export const targetsScreen: ScreenStore<TargetsScreen> = createScreenStore({ ...targetsFresh(), openUid: pickedUid() }, targetsFresh)

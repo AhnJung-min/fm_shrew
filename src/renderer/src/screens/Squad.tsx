@@ -1,6 +1,6 @@
 import { Search } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { bestRoleOf, FORMATION_BY_ID, FORMATIONS } from '@shared/depth'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { bestRoleOf, FORMATION_BY_ID, FORMATIONS, type BestRole } from '@shared/depth'
 import { GROUP_LABEL, GROUP_ORDER } from '@shared/fields'
 import { groupKeyAttributes, playsInGroup, POSITION_GROUPS, type PositionGroup } from '@shared/keyAttributes'
 import type { LinkStatus } from '@shared/game'
@@ -12,65 +12,64 @@ import { ClubLogo } from '@/components/ClubLogo'
 import { MetaLine } from '@/components/MetaLine'
 import { DepthChart } from '@/components/DepthChart'
 import { PlayerDrawer } from '@/components/PlayerDrawer'
-import { PlayerTable, sortRows, type SortState } from '@/components/PlayerTable'
+import { PlayerTable, sortRows } from '@/components/PlayerTable'
+import { PageHead } from '@/components/shell/PageHead'
 import { SquadInsights } from '@/components/SquadInsights'
+import { ScoreCell } from '@/components/table/ScoreCell'
 import { TacticPanel } from '@/components/TacticPanel'
 import { TacticsPitch } from '@/components/TacticsPitch'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { Loading } from '@/components/ui/Loading'
+import { writePref } from '@/lib/localPref'
+import { POSITION_VIEW_KEY, squadScreen, useScreen } from '@/lib/screenState'
+import { scopeTable } from '@/lib/table/tableState'
 import '@/styles/squad.css'
 import { MAX_COMPARE } from './Compare'
 
-type View = 'table' | 'tactics' | 'depth'
-
+/**
+ * 표에는 '최적 역할' 열이 없다: 역할 이름은 고정 점수 칸(적합도)의 숫자 옆에 적는다.
+ * 이 열은 선수 정보 창(옛 꼴)이 정보를 읽는 열 목록과, 표 위 검색('이름, 포지션, 역할 찾기')이 읽는 값에만 남는다.
+ */
 const FIT_ROLE: ColumnInfo = {
   header: '최적 역할', field: 'fitRole', group: 'info', short: '최적 역할', label: '점수가 가장 높은 역할', isAttr: false, numeric: false
 }
+/** 이름 다음에 고정하는 대표 점수 칸: 굵은 숫자와 역할 이름(약 150px, 넘치면 말줄임) */
 const FIT_SCORE: ColumnInfo = {
-  header: '적합도', field: 'fitScore', group: 'info', short: '적합도', label: '최적 역할의 적합도 (0~100)', isAttr: false, numeric: true
+  header: '적합도', field: 'fitScore', group: 'info', short: '적합도', label: '최적 역할의 적합도 (0~100)', isAttr: false, numeric: true, width: 150
+}
+
+interface Fitted {
+  /** 선수 정보 창과 찾기가 읽는 열(최적 역할 포함) */
+  columns: ColumnInfo[]
+  rows: PlayerRow[]
+  /** 선수 고유 번호 → 그 선수의 최적 역할(점수 칸이 그린다) */
+  best: Map<number, BestRole>
 }
 
 /** 선수마다 최적 역할과 적합도 열을 덧붙인다. */
-function withRoleFit(snapshot: SquadResult, weights: Settings['roleWeights']): { columns: ColumnInfo[]; rows: PlayerRow[] } {
+function withRoleFit(snapshot: SquadResult, weights: Settings['roleWeights']): Fitted {
   const positionAt = snapshot.columns.findIndex((col) => col.field === 'position')
-  if (positionAt < 0 || !snapshot.columns.some((col) => col.isAttr)) return snapshot
+  if (positionAt < 0 || !snapshot.columns.some((col) => col.isAttr)) return { columns: snapshot.columns, rows: snapshot.rows, best: new Map() }
   const columns = [...snapshot.columns]
   columns.splice(positionAt + 1, 0, FIT_ROLE, FIT_SCORE)
+  const best = new Map<number, BestRole>()
   const rows = snapshot.rows.map((row) => {
-    const best = bestRoleOf(row, snapshot.columns, weights)
+    const found = bestRoleOf(row, snapshot.columns, weights)
+    if (found) best.set(row.idx, found)
     return {
       ...row,
       cells: {
         ...row.cells,
-        [FIT_ROLE.header]: { raw: best?.label ?? '', num: null },
-        [FIT_SCORE.header]: best
-          ? { raw: `${best.uncertain ? '~' : ''}${Math.round(best.score)}`, num: best.score }
-          : { raw: '', num: null }
+        [FIT_ROLE.header]: { raw: found?.label ?? '', num: null },
+        // 범위로 나온 능력치가 섞인 적합도는 앞에 물결표를 붙이지 않고 점수 칸이 점선 밑줄로 알린다
+        [FIT_SCORE.header]: found ? { raw: String(Math.round(found.score)), num: found.score } : { raw: '', num: null }
       }
     }
   })
-  return { columns, rows }
+  return { columns, rows, best }
 }
 
 type PositionView = 'all' | PositionGroup['id']
-
-/** 포지션별 보기를 이 PC에 기억해 두는 이름(브라우저 저장소. 못 읽으면 "전체"로 시작한다) */
-const POSITION_VIEW_STORE = 'fmb.squad.positionView'
-
-function readPositionView(): PositionView {
-  try {
-    const saved = window.localStorage.getItem(POSITION_VIEW_STORE)
-    return POSITION_GROUPS.some((group) => group.id === saved) ? (saved as PositionView) : 'all'
-  } catch {
-    return 'all'
-  }
-}
-
-function writePositionView(view: PositionView): void {
-  try {
-    window.localStorage.setItem(POSITION_VIEW_STORE, view)
-  } catch {
-    // 기억하지 못해도 이번에는 고른 대로 보인다
-  }
-}
 
 /**
  * 포지션 묶음 보기: 그 묶음의 자리를 뛸 수 있는 선수만, 정보 열 뒤에 그 묶음의 주요 능력치(핵심 → 도움)만 놓는다.
@@ -115,17 +114,19 @@ export function Squad(props: {
   const { dataKey, link, settings, onSettings, onGoHome } = props
   const { compare, onToggleCompare, onOpenCompare, onFindTargets } = props
   const [snapshot, setSnapshot] = useState<SquadResult | null>(null)
-  const [view, setView] = useState<View>('table')
-  const [query, setQuery] = useState('')
+  // 보기 방식·포지션·검색어·진단·펼친 자리·정렬·열린 선수는 화면 밖 저장소가 가진다: 다른 화면에 갔다 와도, 게임이 3분마다 값을 다시 보내도 그대로다
+  const [screen, patch] = useScreen(squadScreen)
+  const { view, query, sort, openUid, focusedSlot: slotPick, insightsOpen: showInsights } = screen
+  const posView = screen.positionView as PositionView
   // 열이 많아 골키퍼 능력치와 계약 열은 처음에 접어 두고 필요할 때 켠다
   const [hidden, setHidden] = useState<Set<ColumnGroup>>(new Set(['goalkeeping', 'contract']))
-  const [showInsights, setShowInsights] = useState(false)
-  /** 포지션별 보기(전체면 모든 선수와 모든 능력치) */
-  const [posView, setPosView] = useState<PositionView>(readPositionView)
-  const [sort, setSort] = useState<SortState | null>(null)
-  const [selectedIdx, setSelectedIdx] = useState<number | null>(null)
-  /** 전술판에서 분석을 펼친 자리(포메이션과 함께 기억해, 포메이션을 바꾸면 닫힌다) */
-  const [slotPick, setSlotPick] = useState<{ formation: string; index: number } | null>(null)
+
+  // 다른 세이브를 적용했으면 기억해 둔 선택과 표의 보던 자리를 비운다(선수 번호가 다른 사람을 가리킬 수 있다)
+  const savePath = link.data.save?.path ?? ''
+  useEffect(() => {
+    squadScreen.scope(savePath)
+    scopeTable('squad', savePath)
+  }, [savePath])
 
   useEffect(() => {
     let alive = true
@@ -159,11 +160,20 @@ export function Squad(props: {
     () => shown?.columns.filter((col) => col.field === 'name' || !hidden.has(col.group)) ?? [],
     [shown, hidden]
   )
+  /** 표에 그리는 열: 최적 역할은 점수 칸 안에 있으므로 따로 열로 두지 않는다 */
+  const tableColumns = useMemo(() => columns.filter((col) => col.field !== 'fitRole'), [columns])
 
-  // 보이지 않게 된 열로 정렬해 두었으면 정렬을 푼다
+  // 보이지 않게 된 열로 정렬해 두었으면 정렬을 푼다. 자료를 받기 전에는 어떤 열이 있는지 모르므로(열 목록이 비어 있다) 검사하지 않는다:
+  // 다른 화면에 갔다 다시 열 때 그 빈 목록으로 검사하면 기억해 둔 정렬이 풀리고 표가 맨 위로 간다
   useEffect(() => {
-    if (sort && !columns.some((column) => column.header === sort.header)) setSort(null)
-  }, [sort, columns])
+    if (!shown) return
+    if (sort && !columns.some((column) => column.header === sort.header)) patch({ sort: null })
+  }, [shown, sort, columns, patch])
+
+  // 열어 둔 선수가 새로 받은 명단에 없으면(방출·이적) 창을 닫는다. 있으면 그대로 둔다(3분마다 값을 다시 받아도 창이 닫히지 않는다)
+  useEffect(() => {
+    if (fitted && openUid !== null && !fitted.rows.some((row) => row.idx === openUid)) patch({ openUid: null })
+  }, [fitted, openUid, patch])
 
   const rows = useMemo(() => {
     if (!shown) return []
@@ -200,19 +210,11 @@ export function Squad(props: {
   if (snapshot && !snapshot.ok) {
     return (
       <>
-        <header className="page-head">
+        <PageHead>
           <h1>스쿼드</h1>
-        </header>
+        </PageHead>
         <div className="page-body">
-          <div className="empty">
-            <strong>아직 보여 줄 선수가 없습니다</strong>
-            {snapshot.message}
-            <div style={{ marginTop: 14 }}>
-              <button className="btn primary" onClick={onGoHome}>
-                홈에서 세이브 고르기
-              </button>
-            </div>
-          </div>
+          <EmptyState reason="first" title="아직 보여 줄 선수가 없습니다" body={snapshot.message} action={{ label: '세이브 고르기', onClick: onGoHome, primary: true }} />
         </div>
       </>
     )
@@ -225,27 +227,50 @@ export function Squad(props: {
     setHidden(next)
   }
 
-  const selected = selectedIdx === null ? null : (fitted?.rows.find((row) => row.idx === selectedIdx) ?? null)
+  const selected = openUid === null ? null : (fitted?.rows.find((row) => row.idx === openUid) ?? null)
   const inCompare = compare
   const { data } = link
-  const pick = (idx: number): void => setSelectedIdx(selectedIdx === idx ? null : idx)
+  const pick = (idx: number): void => patch({ openUid: openUid === idx ? null : idx })
+  const close = (): void => patch({ openUid: null })
+  const setPosView = (id: PositionView): void => {
+    patch({ positionView: id })
+    writePref(POSITION_VIEW_KEY, id)
+  }
+
+  /** 사용자가 정렬이나 조건(검색어, 포지션별 보기)을 바꿨을 때만 바뀌는 열쇠: 바뀌면 표가 맨 위로 간다(게임이 값을 다시 보내거나 열 묶음을 켜고 꺼서는 바뀌지 않는다) */
+  const resetKey = JSON.stringify([query, posView, sort])
+
+  /** 점수 칸(굵은 숫자와 최적 역할 이름)을 직접 그린다. 범위로 나온 능력치가 섞인 적합도는 숫자에 점선 밑줄을 긋는다 */
+  const renderCell = (col: ColumnInfo, row: PlayerRow): ReactNode | null => {
+    if (col.field !== 'fitScore') return null
+    const best = fitted?.best.get(row.idx)
+    if (!best) return null
+    return (
+      <ScoreCell
+        value={Math.round(best.score)}
+        estimate={best.uncertain}
+        word={best.label}
+        tip={`가장 잘 맞는 역할은 ${best.label}입니다.${best.uncertain ? ' 범위로 나온 능력치가 섞여 있어 추정한 값이라 점선 밑줄을 그었습니다.' : ''}`}
+      />
+    )
+  }
 
   return (
     <>
-      <header className="page-head">
+      <PageHead>
         <h1>스쿼드</h1>
         <span className="page-sub">
           {data.save && <ClubLogo uid={snapshot?.ok ? snapshot.clubUid : undefined} size={18} />}
           {data.save && <MetaLine items={[data.club || data.save.name, data.source === 'game' ? '게임의 지금 값' : '세이브에 저장된 값']} />}
         </span>
         <div className="segmented" role="group" aria-label="보기 방식">
-          <button aria-pressed={view === 'table'} onClick={() => setView('table')}>
+          <button aria-pressed={view === 'table'} onClick={() => patch({ view: 'table' })}>
             표
           </button>
-          <button aria-pressed={view === 'tactics'} onClick={() => setView('tactics')}>
+          <button aria-pressed={view === 'tactics'} onClick={() => patch({ view: 'tactics' })}>
             전술판
           </button>
-          <button aria-pressed={view === 'depth'} onClick={() => setView('depth')}>
+          <button aria-pressed={view === 'depth'} onClick={() => patch({ view: 'depth' })}>
             뎁스 차트
           </button>
         </div>
@@ -257,7 +282,7 @@ export function Squad(props: {
               : `${fitted.rows.length}명 중 ${rows.length}명`}
           </span>
         )}
-      </header>
+      </PageHead>
 
       {view === 'table' && (
         <div className="toolbar">
@@ -269,18 +294,11 @@ export function Squad(props: {
               placeholder="이름, 포지션, 역할 찾기"
               aria-label="선수 찾기"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => patch({ query: event.target.value })}
             />
           </label>
           <div className="segmented" role="group" aria-label="포지션별 주요 능력치">
-            <button
-              aria-pressed={posView === 'all'}
-              title="모든 선수와 모든 능력치를 봅니다."
-              onClick={() => {
-                setPosView('all')
-                writePositionView('all')
-              }}
-            >
+            <button aria-pressed={posView === 'all'} title="모든 선수와 모든 능력치를 봅니다." onClick={() => setPosView('all')}>
               전체
             </button>
             {POSITION_GROUPS.map((group) => (
@@ -288,10 +306,7 @@ export function Squad(props: {
                 key={group.id}
                 aria-pressed={posView === group.id}
                 title={`${group.label}를 뛸 수 있는 선수만, ${group.label} 역할들에 중요한 능력치만 봅니다.`}
-                onClick={() => {
-                  setPosView(group.id)
-                  writePositionView(group.id)
-                }}
+                onClick={() => setPosView(group.id)}
               >
                 {group.label}
               </button>
@@ -309,7 +324,7 @@ export function Squad(props: {
             aria-pressed={showInsights}
             aria-expanded={showInsights}
             aria-controls="squad-insights"
-            onClick={() => setShowInsights(!showInsights)}
+            onClick={() => patch({ insightsOpen: !showInsights })}
           >
             선수단 진단
           </button>
@@ -351,29 +366,44 @@ export function Squad(props: {
       )}
 
       <div className="table-wrap">
+        {view === 'table' && !snapshot && (
+          <div className="table-empty">
+            <Loading busy what="선수 목록" />
+          </div>
+        )}
         {view === 'table' && fitted && rows.length > 0 && (
           <PlayerTable
-            columns={columns}
+            id="squad"
+            label="스쿼드 표"
+            columns={tableColumns}
             rows={rows}
             density={settings.density}
+            pin={{ score: FIT_SCORE.header }}
             sort={sort}
-            onSort={setSort}
-            selectedIdx={selectedIdx}
-            onSelect={(row) => setSelectedIdx(selectedIdx === row.idx ? null : row.idx)}
+            onSort={(next) => patch({ sort: next })}
+            resetKey={resetKey}
+            openUid={openUid}
+            onOpen={(uid) => patch({ openUid: uid })}
+            onClose={close}
+            renderCell={renderCell}
           />
         )}
         {view === 'table' && fitted && rows.length === 0 && (
-          <div className="empty" style={{ flex: 1 }}>
+          <div className="table-empty">
             {query.trim() ? (
-              <>
-                <strong>“{query}”에 맞는 선수가 없습니다</strong>
-                다른 이름이나 포지션으로 찾아보세요.
-              </>
+              <EmptyState
+                reason="filtered"
+                title={`“${query}”에 맞는 선수가 없습니다`}
+                body="다른 이름이나 포지션으로 찾아보세요."
+                action={{ label: '검색어 지우기', onClick: () => patch({ query: '' }) }}
+              />
             ) : (
-              <>
-                <strong>{activeGroup?.label ?? '이 포지션'}를 뛸 수 있는 선수가 없습니다</strong>
-                “전체”를 누르면 모든 선수를 봅니다.
-              </>
+              <EmptyState
+                reason="filtered"
+                title={`${activeGroup?.label ?? '이 포지션'}를 뛸 수 있는 선수가 없습니다`}
+                body="“전체”를 누르면 모든 선수를 봅니다."
+                action={{ label: '전체 선수 보기', onClick: () => setPosView('all') }}
+              />
             )}
           </div>
         )}
@@ -386,10 +416,10 @@ export function Squad(props: {
                 analysis={analysis}
                 settings={settings}
                 onChange={onSettings}
-                selectedIdx={selectedIdx}
+                selectedIdx={openUid}
                 onPick={pick}
                 focusedSlot={focusedSlot}
-                onFocusSlot={(index) => setSlotPick(focusedSlot === index ? null : { formation: formation.id, index })}
+                onFocusSlot={(index) => patch({ focusedSlot: focusedSlot === index ? null : { formation: formation.id, index } })}
               />
             ) : (
               <div className="empty tactics-main">
@@ -402,7 +432,7 @@ export function Squad(props: {
                 <TacticPanel
                   analysis={analysis}
                   focusedSlot={focusedSlot}
-                  onFocusSlot={(index) => setSlotPick(index === null ? null : { formation: formation.id, index })}
+                  onFocusSlot={(index) => patch({ focusedSlot: index === null ? null : { formation: formation.id, index } })}
                   onPick={pick}
                   onFindTargets={onFindTargets ? (index) => onFindTargets({ formation: formation.id, index }) : undefined}
                 />
@@ -427,7 +457,7 @@ export function Squad(props: {
           <PlayerDrawer
             columns={fitted.columns}
             row={selected}
-            onClose={() => setSelectedIdx(null)}
+            onClose={close}
             compare={{
               included: inCompare.includes(selected.idx),
               count: inCompare.length,

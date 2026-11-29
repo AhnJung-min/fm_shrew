@@ -32,18 +32,25 @@ export function attrTitle(label: string, cell: CellValue | undefined): string {
   return `${label}: ${cell.raw}`
 }
 
-/** 능력치가 아닌 칸의 표시. 쉼표 소수(2,5)는 점 소수(2.5)로 바꿔 보여 준다. */
-export function plainText(cell: CellValue | undefined): string {
-  if (!cell || cell.raw === '') return '–'
+/**
+ * 능력치가 아닌 칸의 표시. 쉼표 소수(2,5)는 점 소수(2.5)로 바꿔 보여 준다.
+ * empty: 값이 비어 있을 때 쓸 글자(기본은 줄표). 표는 칸마다 '정보 없음'(받지 못함)이나 '없음'(원래 없음)을 넘긴다
+ */
+export function plainText(cell: CellValue | undefined, empty = '–'): string {
+  if (!cell || cell.raw === '') return empty
   if (cell.num !== null && /^-?\d+,\d{1,2}$/.test(cell.raw)) return String(cell.num)
   return cell.raw
 }
 
-export function attrText(cell: CellValue | undefined): string {
-  if (!cell || cell.raw === '') return '–'
+export function attrText(cell: CellValue | undefined, empty = '–'): string {
+  if (!cell || cell.raw === '') return empty
   if (cell.range) return rangeText(cell.range[0], cell.range[1])
   return cell.raw
 }
+
+/** 폭이 좁은 칸(능력치 칩 칸, 나이 칸)에서 '정보 없음' 대신 쓰는 줄임말. 풍선에는 '정보 없음'이라고 적는다 */
+export const UNKNOWN_SHORT = '모름'
+export const UNKNOWN_WORD = '정보 없음'
 
 /** 파일 크기를 MB·GB로 */
 export function formatBytes(bytes: number): string {
