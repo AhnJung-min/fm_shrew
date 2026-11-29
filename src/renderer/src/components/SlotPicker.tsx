@@ -30,9 +30,10 @@ let sceneOpened = false
  * (자리 이름, 역할, 보강 필요도와 수준 낱말). 끝에 '가장 급한 자리'와 '직접 고르기'가 있다. 고르면 닫히고 초점이 단추로 돌아간다(Listbox).
  * options는 필요도가 높은 순이다. value는 자리 묶음의 id, 또는 가장 급한 자리('auto'), 직접 고르기('manual')다.
  * 가장 급한 자리일 때는 지금 가장 급한 자리의 이름을 단추에 적고 '가장 급한 자리'라고 덧붙인다(어느 자리인지 보이도록).
+ * tip은 단추에 마우스를 올렸을 때의 풍선이다(화면 머리처럼 이름표 없이 놓일 때 무엇을 고르는 단추인지 알린다).
  */
-export function SlotPicker(props: { options: SlotPickerOption[]; value: 'auto' | 'manual' | string; onChange(value: 'auto' | 'manual' | string): void; label?: string }) {
-  const { options, value, onChange, label = '보강할 자리' } = props
+export function SlotPicker(props: { options: SlotPickerOption[]; value: 'auto' | 'manual' | string; onChange(value: 'auto' | 'manual' | string): void; label?: string; tip?: string }) {
+  const { options, value, onChange, label = '보강할 자리', tip } = props
   const holder = useRef<HTMLSpanElement>(null)
 
   useEffect(() => {
@@ -78,10 +79,11 @@ export function SlotPicker(props: { options: SlotPickerOption[]; value: 'auto' |
         width={340}
         className="ctx-slot-button"
         button={
-          <>
+          // 풍선은 단추 안쪽 글에 단다(펼친 목록은 같은 요소 아래에 있어서 바깥에 달면 목록 위에서도 풍선이 뜬다)
+          <span className="ctx-slot-content" data-tip={tip}>
             {button}
             <ChevronDown size={16} aria-hidden="true" />
-          </>
+          </span>
         }
       />
     </span>

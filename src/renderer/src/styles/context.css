@@ -76,6 +76,15 @@
   max-width: 100%;
 }
 
+.ctx-slot-content {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
 .ctx-slot-name {
   overflow: hidden;
   font-weight: var(--fw-strong);
@@ -90,6 +99,21 @@
   font-size: var(--fs-micro);
 }
 
+/* ---------- 스쿼드 머리: 오른쪽 자리 고르기와 낡은 자리 알림(맥락 줄을 따로 넣지 않는다) ---------- */
+
+.ctx-head-slot {
+  display: inline-flex;
+  min-width: 0;
+}
+
+.ctx-head-note {
+  margin: 0;
+  padding: var(--sp-1) 28px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+
 /* ---------- 점선 밑줄 본보기: 범위로만 아는 값 ---------- */
 
 .ctx-sample {
@@ -102,7 +126,8 @@
 }
 
 @media (max-width: 900px) {
-  .ctx {
+  .ctx,
+  .ctx-head-note {
     padding-left: 14px;
     padding-right: 14px;
   }

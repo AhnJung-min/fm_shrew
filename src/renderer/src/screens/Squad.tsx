@@ -340,8 +340,9 @@ export function Squad(props: {
           </span>
         )}
         {analysis && (
-          <span className="squad-slot" data-tip="보강할 자리: 영입 후보 화면과 함께 씁니다. 여기서 고르면 영입 후보도 그 자리로 열립니다.">
+          <span className="ctx-head-slot">
             <SlotPicker
+              tip="보강할 자리: 영입 후보 화면과 함께 씁니다. 여기서 고르면 영입 후보도 그 자리로 열립니다."
               options={analysis.groupsByNeed.map((group) => ({
                 id: group.id,
                 label: group.label,
@@ -363,7 +364,7 @@ export function Squad(props: {
           </span>
         )}
       </PageHead>
-      {slot?.stale && <p className="squad-slot-note muted">{STALE_SLOT_NOTE}</p>}
+      {slot?.stale && <p className="ctx-head-note">{STALE_SLOT_NOTE}</p>}
 
       {view === 'table' && (
         <div className="toolbar">
