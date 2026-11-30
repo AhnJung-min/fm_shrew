@@ -40,7 +40,7 @@ describe('appMenu: 알림 영역(트레이) 메뉴', () => {
   it('열기, 구분선, 종료 차례다(항상 위에 두기는 없다: 사용자 결정으로 뺀 기능)', () => {
     const { template } = make()
     expect(template.map((item) => item.type ?? 'normal')).toEqual(['normal', 'separator', 'normal'])
-    expect(template[0].label).toBe('FM 보좌관 열기')
+    expect(template[0].label).toBe('FManager 열기')
     expect(template[2].label).toBe('종료')
     expect(template.some((item) => item.type === 'checkbox')).toBe(false)
   })

@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, protocol, session, shell, Tray } from 'electron'
+import { APP_NAME, DATA_DIR_NAME } from '@shared/appInfo'
 import { activeCatalog } from '@shared/catalogs'
 import { TACTIC_SLOTS, TACTICS_PER_SAVE } from '@shared/limits'
 import { dropMainOwned, normsFailed } from '@shared/tacticApi'
@@ -34,6 +35,8 @@ const USER_DATA_OVERRIDE = process.env.FMB_USER_DATA
 const SAVE_DIR_OVERRIDE = process.env.FMB_SAVE_DIR
 
 if (USER_DATA_OVERRIDE) app.setPath('userData', USER_DATA_OVERRIDE)
+// 앱 이름을 바꾸기 전부터 쓰던 데이터 폴더를 그대로 쓴다. 이름을 따라 폴더가 바뀌면 그동안의 설정, 기록, 백업이 보이지 않는다
+else app.setPath('userData', join(app.getPath('appData'), DATA_DIR_NAME))
 // 검증 화면을 찍을 때 창이 게임 뒤에 가려 있어도 계속 그리게 한다(Windows는 가려진 창을 다시 그리지 않아 예전 화면이 찍힌다)
 if (SMOKE_OUT) app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
 
@@ -96,7 +99,7 @@ function createWindow(): void {
     show: false,
     // 화면이 뜨기 전 잠깐 보이는 바탕. app.css의 --bg와 같은 색
     backgroundColor: settings.get().theme === 'black' ? '#08090b' : '#0a1324',
-    title: 'FM 보좌관',
+    title: APP_NAME,
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -118,7 +121,7 @@ function createWindow(): void {
     if (!toldAboutTray) {
       toldAboutTray = true
       tray.displayBalloon({
-        title: 'FM 보좌관이 계속 켜져 있습니다',
+        title: `${APP_NAME}: 창을 닫아도 계속 켜져 있습니다`,
         content: '게임 안 직접 답변과 세이브 백업이 계속 동작합니다. 끄려면 이 아이콘을 오른쪽 클릭해 "종료"를 누르세요.'
       })
     }
@@ -146,7 +149,7 @@ function showWindow(): void {
 /** 알림 영역 아이콘. 창을 닫은 뒤에도 앱을 다시 열거나 끌 수 있게 한다. */
 function createTray(): void {
   tray = new Tray(nativeImage.createFromDataURL(trayIconFor(settings.get().theme)))
-  tray.setToolTip('FM 보좌관')
+  tray.setToolTip(APP_NAME)
   tray.setContextMenu(
     Menu.buildFromTemplate(
       trayMenuTemplate({

@@ -1,4 +1,5 @@
 import type { MenuItemConstructorOptions } from 'electron'
+import { APP_NAME } from '@shared/appInfo'
 
 /**
  * 앱 메뉴와 알림 영역(트레이) 메뉴의 틀. electron은 타입만 가져오므로 시험에서 그대로 부를 수 있다.
@@ -38,8 +39,8 @@ export interface TrayMenuOptions {
   onQuit(): void
 }
 
-/** 알림 영역 아이콘의 메뉴: 'FM 보좌관 열기', 구분선, '종료' */
+/** 알림 영역 아이콘의 메뉴: '(앱 이름) 열기', 구분선, '종료' */
 export function trayMenuTemplate(options: TrayMenuOptions): MenuItemConstructorOptions[] {
   const { onOpen, onQuit } = options
-  return [{ label: 'FM 보좌관 열기', click: () => onOpen() }, { type: 'separator' }, { label: '종료', click: () => onQuit() }]
+  return [{ label: `${APP_NAME} 열기`, click: () => onOpen() }, { type: 'separator' }, { label: '종료', click: () => onQuit() }]
 }

@@ -1,4 +1,4 @@
-# FM 보좌관 개발 현황
+# FManager 개발 현황
 
 2026년 11월 27일에 저장소의 파일(`src/`, `plugin/`, `tests/`, `docs/`)을 읽고 정리했고, 수식 검토 5회차 반영과 개편 1단계(11월 28일), 화면 개편과 개편 2단계(FM26 역할 체계로의 전환과 전술 편집 화면, 11월 30일)에 맞춰 고쳤다. 만들어 온 과정이 아니라 **지금 코드가 하는 일**을 적는다. 이 문서와 코드가 다르면 코드가 맞다.
 
@@ -13,6 +13,8 @@
 | 항목 | 내용 |
 |---|---|
 | 무엇 | Football Manager 26 옆에 띄워 두는 Windows 보조 앱과, 게임 안에서 도는 플러그인 |
+| 이름 | FManager(2026-11-30까지는 "FM 보좌관"). 이름은 `src/shared/appInfo.ts` 한 곳에 있다. 데이터 폴더는 옛 이름 그대로 `%APPDATA%\FM 보좌관`이고(설정, 기록, 백업을 그대로 쓰려고 본체가 켜질 때 고정한다), 플러그인의 폴더 이름(`FmBojwagwanBridge`, `%LOCALAPPDATA%\FmBojwagwan`)도 그대로다 |
+| 실행 파일 | `npm run dist`가 설치 없이 켜는 한 파일 `dist/FManager.exe`를 만든다(electron-builder의 portable, 설정은 `electron-builder.yml`). 꾸러미에는 빌드한 앱(`out/`)과 실행에 필요한 모듈만 넣는다 |
 | 앱 | Electron 45, React 19, TypeScript. 화면은 한국어이고 글꼴은 Pretendard |
 | 플러그인 | BepInEx 6(IL2CPP)용 C# 플러그인, 버전 0.14.1 |
 | 자료 | 세이브 파일(.fm)을 직접 풀어서 **읽기만** 한다. FM이 켜져 있으면 플러그인을 거쳐 게임의 지금 값으로 덮어쓴다 |

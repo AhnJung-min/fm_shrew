@@ -1,3 +1,4 @@
+import { APP_NAME } from '@shared/appInfo'
 import { guessOwnTeam } from '@shared/gameUi'
 import { type TalkLine, type TalkScene, type TalkStatus, type TalkUsage } from '@shared/talk'
 import type { SettingsStore } from '../settings'
@@ -82,7 +83,7 @@ export class TalkController {
   private async answerInGame(words: string, kind: GameWords['kind']): Promise<GameReply> {
     const fail = (error: string): GameReply => ({ pick: 0, pickText: '', note: '', replies: [], error })
     const config = this.config()
-    if (!config) return fail('Claude API 키가 없습니다. FM 보좌관 앱의 설정에서 키를 넣어 주세요.')
+    if (!config) return fail(`Claude API 키가 없습니다. ${APP_NAME} 앱의 설정에서 키를 넣어 주세요.`)
     const shout = kind === 'shout'
     const game = shout ? await readMatchFromGame() : await readFromGame()
     if (!game || game.options.length === 0) {

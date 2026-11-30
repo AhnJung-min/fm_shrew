@@ -11,7 +11,7 @@ namespace FmBojwagwan.Bridge;
 /// <summary>
 /// 게임의 대화 틀(기자회견·면담·팀 대화가 함께 쓰는 "SpeakTo") 아래에 붙는 "직접 답변" 칸.
 ///
-/// 흐름: 하고 싶은 말을 적고 [말하기] → FM 보좌관 앱이 그 말을 가져가 AI에게 묻고 답을 돌려준다
+/// 흐름: 하고 싶은 말을 적고 [말하기] → FManager 앱이 그 말을 가져가 AI에게 묻고 답을 돌려준다
 /// → 상대의 반응과 "적용할 선택지"가 뜬다 → [반영하고 넘어가기]를 누르면 그 선택지를 게임에서 고른다.
 ///
 /// 화면 요소는 메인 스레드에서만 만진다. 앱과 주고받는 값(Gate로 잠근 것)만 HTTP 스레드와 나눠 쓴다.
@@ -174,13 +174,13 @@ internal static class TalkBox
 
         if (state == State.Waiting && now - waitingSince > 90_000)
         {
-            Finish("답을 받지 못했습니다. FM 보좌관 앱이 켜져 있는지 확인해 주세요.");
+            Finish("답을 받지 못했습니다. FManager 앱이 켜져 있는지 확인해 주세요.");
         }
         else if (state == State.Idle && status.text.Length == 0 && !AppConnected(now))
         {
-            status.text = "FM 보좌관 앱을 켜면 쓸 수 있습니다.";
+            status.text = "FManager 앱을 켜면 쓸 수 있습니다.";
         }
-        else if (state == State.Idle && AppConnected(now) && status.text.StartsWith("FM 보좌관 앱을"))
+        else if (state == State.Idle && AppConnected(now) && status.text.StartsWith("FManager 앱을"))
         {
             status.text = "";
         }
@@ -788,7 +788,7 @@ internal static class TalkBox
         pickId = 0;
         state = State.Waiting;
         waitingSince = Clock.ElapsedMilliseconds;
-        status.text = AppConnected(waitingSince) ? "생각하는 중…" : "FM 보좌관 앱을 기다리는 중… (앱이 켜져 있어야 합니다)";
+        status.text = AppConnected(waitingSince) ? "생각하는 중…" : "FManager 앱을 기다리는 중… (앱이 켜져 있어야 합니다)";
         if (mode == Mode.Match && shoutLabels == null)
         {
             // 외침 이름을 아직 모른다. 메뉴를 잠깐 열어 읽은 뒤에 보낸다

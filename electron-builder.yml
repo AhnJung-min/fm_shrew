@@ -1,0 +1,21 @@
+# FManager.exe(설치 없이 켜는 한 파일)를 만드는 설정이다. `npm run dist`가 쓰고, 결과는 dist/FManager.exe다.
+# 꾸러미에는 빌드한 앱(out/)과 package.json, 실행에 필요한 모듈만 넣는다. .env, 세이브, 소스, 시험은 넣지 않는다.
+appId: com.fmanager.app
+productName: FManager
+# npm install이 받아 둔 Electron을 그대로 쓴다(포장할 때 다시 내려받지 않는다)
+electronDist: node_modules/electron/dist
+npmRebuild: false
+asar: true
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**/*
+  - package.json
+win:
+  icon: build/icon.ico
+  target:
+    - target: portable
+      arch: x64
+portable:
+  artifactName: FManager.exe

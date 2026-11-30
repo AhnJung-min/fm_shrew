@@ -6,7 +6,7 @@ using UnityEngine;
 namespace FmBojwagwan.Bridge;
 
 /// <summary>
-/// FM 보좌관과 게임을 잇는 다리. 게임 안에서 UI를 읽어, 이 PC 안에서만 열리는 주소(127.0.0.1)로 앱에 알려 준다.
+/// FManager(옛 이름 FM 보좌관) 앱과 게임을 잇는 다리. 게임 안에서 UI를 읽어, 이 PC 안에서만 열리는 주소(127.0.0.1)로 앱에 알려 준다.
 /// </summary>
 [BepInPlugin(Id, "FM Bojwagwan Bridge", Version)]
 public class Plugin : BasePlugin
