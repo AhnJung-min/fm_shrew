@@ -12,7 +12,7 @@ namespace FmBojwagwan.Bridge;
 public class Plugin : BasePlugin
 {
     public const string Id = "fm.bojwagwan.bridge";
-    public const string Version = "0.14.0";
+    public const string Version = "0.14.1";
 
     internal static ManualLogSource Logger = null!;
 
@@ -45,6 +45,10 @@ public class BridgeBehaviour : MonoBehaviour
         MatchCards.Tick();
         RatingsRecorder.Tick();
         LiveState.Tick();
+#if DEV_ENDPOINTS
+        // 조사용 화면 기록(처음 보는 화면, 골, F10마다 화면 구조 전체를 파일로 남긴다)은 개발용 빌드에서만 돈다.
+        // 일반 배포본에서는 쓰는 곳이 없는데 2초마다 화면을 훑고 화면마다 1MB 안팎의 글을 화면 스레드에서 써서 게임이 느려졌다(0.14.1)
         Watcher.Tick();
+#endif
     }
 }
