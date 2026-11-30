@@ -107,7 +107,9 @@ function GamePanel(props: { link: LinkStatus; view: LinkView }) {
 
 /**
  * 연결 화면. 게임이 어떻게 이어져 있는지 보고, 쓸 세이브를 골라 적용하고, 그 세이브에서 내 팀을 확인한다.
- * 걸음은 '세이브 고르기, 내 팀 확인, 적용'이다. 끝남 표시는 실제 상태를 따르므로 내 팀 확인은 적용한 뒤에야 끝난다.
+ * 맨 위의 띠가 지금 연결 상태를 한 문장으로 말한다(위쪽 메뉴의 연결 단추와 같은 말). 세이브를 적용한 뒤에는 띠에 다음 할 일(대시보드 보기)이 있다.
+ * 그 아래 왼쪽은 걸음('세이브 고르기, 내 팀 확인, 적용'), 오른쪽은 게임의 상태, 지금 쓰는 값, 이 앱이 건드리는 것이다.
+ * 걸음의 끝남 표시는 실제 상태를 따르므로 내 팀 확인은 적용한 뒤에야 끝난다.
  * 믿음 문장 세 줄(TRUST)을 모두 보이는 곳은 앱에서 이 화면 하나다.
  */
 export function Home(props: { status: AppStatus | null; link: LinkStatus; onNavigate: (route: Route) => void }) {
@@ -121,6 +123,8 @@ export function Home(props: { status: AppStatus | null; link: LinkStatus; onNavi
   const { check, teamNote } = extrasOf(link)
   const reading = useDelayedFlag(busy)
   const gameView = gameViewOf(link)
+  /** 띠가 말하는 지금 연결 상태(세이브와 내 팀까지 따진 말: 위쪽 메뉴의 연결 단추와 같다) */
+  const overall = useLinkView(link)
 
   // 미리보기 장면 ?scene=no-saves: 세이브 폴더가 비어 있는 첫 화면(목업 폴더에는 늘 세이브가 있다)
   const loadSaves = useCallback(async (): Promise<void> => setSaves(sceneParam('scene') === 'no-saves' ? [] : await api.listSaves()), [])
@@ -306,23 +310,47 @@ export function Home(props: { status: AppStatus | null; link: LinkStatus; onNavi
         <span className="page-sub">게임과 세이브가 어떻게 이어져 있는지 보고, 쓸 세이브를 골라 적용하세요.</span>
       </PageHead>
 
-      <div className="page-body">
-        <div className="start">
-          <GamePanel link={link} view={gameView} />
+      <div className="page-body start-page">
+        <section className="cn-hero" aria-label="연결 상태" data-tone={overall.tone}>
+          <span className="cn-hero-mark" aria-hidden="true">
+            <StateMark icon={overall.icon} />
+          </span>
+          <div className="cn-hero-text">
+            <strong className="cn-hero-big">{overall.title}</strong>
+            <span className="cn-hero-sub">{overall.detail}</span>
+          </div>
+          {data.save && (
+            <div className="cn-hero-acts">
+              {link.game.loaded && (
+                <button className="btn hero-soft" disabled={busy} onClick={() => void api.refreshLive(true)}>
+                  <RefreshCw size={15} />
+                  게임에서 값 다시 받기
+                </button>
+              )}
+              <button className="btn hero" onClick={() => onNavigate('dashboard')}>
+                대시보드 보기
+              </button>
+            </div>
+          )}
+        </section>
 
-          <StepPath label="세이브를 쓰기까지의 순서" steps={steps} />
+        <div className="start">
+          <section className="panel start-steps" aria-label="세이브를 쓰기까지">
+            <div className="panel-head">
+              <h2>세이브를 쓰기까지</h2>
+            </div>
+            <div className="panel-body">
+              <StepPath label="세이브를 쓰기까지의 순서" steps={steps} />
+            </div>
+          </section>
+
+          <div className="start-side">
+          <GamePanel link={link} view={gameView} />
 
           {data.save && (
             <section className="panel" aria-label="지금 쓰는 값">
               <div className="panel-head">
                 <h2>지금 쓰는 값</h2>
-                <div className="spacer" />
-                {link.game.loaded && (
-                  <button className="btn ghost" disabled={busy} onClick={() => void api.refreshLive(true)}>
-                    <RefreshCw size={15} />
-                    게임에서 값 다시 받기
-                  </button>
-                )}
               </div>
               <div className="panel-body">
                 <dl className="facts">
@@ -352,9 +380,6 @@ export function Home(props: { status: AppStatus | null; link: LinkStatus; onNavi
                   </div>
                 )}
                 <div className="start-actions">
-                  <button className="btn primary" onClick={() => onNavigate('dashboard')}>
-                    대시보드 보기
-                  </button>
                   <button className="btn" onClick={() => onNavigate('squad')}>
                     스쿼드 보기
                   </button>
@@ -381,6 +406,7 @@ export function Home(props: { status: AppStatus | null; link: LinkStatus; onNavi
               </ul>
             </div>
           </section>
+          </div>
         </div>
       </div>
     </>
