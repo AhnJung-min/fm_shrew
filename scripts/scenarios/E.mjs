@@ -10,6 +10,8 @@
   레이더 글자의 그려진 크기(RADAR_TEXT_MIN)는 SVG 글자의 계산된 크기 × 그려진 배율이고, 960×700과 380×520에서 모두 12.5px 이상이어야 한다.
 */
 
+import { HAS_SCORE_BLOCK, SCORE_CENTERED } from '../scenario-checks.mjs'
+
 const SIZES = ['1304x800', '960x700']
 const THEMES = ['blue', 'black']
 const themeQuery = (theme) => (theme === 'black' ? 'theme=black' : '')
@@ -18,8 +20,23 @@ const url = (screen, ...queries) => {
   return `/${query ? '?' + query : ''}#${screen}`
 }
 
-/** 비교 장면: 내 팀의 필드 플레이어 셋(지어낸 선수들, 첫째가 기준이라 점선) */
+/** 비교 장면: 내 팀의 필드 플레이어 셋(지어낸 선수들. 담은 차례로 파랑, 호박색, 흰색) */
 const COMPARE_SCENE = 'compare=1001,1005,1009'
+/** 담은 선수 칸(빈 칸 빼고)과 그 이름들 */
+const SLOTS = "document.querySelectorAll('.cmp-slot[data-who]')"
+const SLOT_NAMES = "[...document.querySelectorAll('.cmp-slot[data-who] .cmp-slot-name')].map((el) => el.textContent.trim())"
+const COMPARE_READY = { wait: { until: "document.querySelector('.cmp-body .cmp-attr') !== null", timeout: 8000 } }
+/** 능력치 줄마다: 값(숫자)과 굵게·색 칸 표시가 규칙과 맞는가(차이 3 이상이면 굵게, 혼자 가장 높은 값에만 색 칸) */
+const ATTR_RULES = `[...document.querySelectorAll('.cmp-attr')].every((row) => {
+  const cells = [...row.querySelectorAll('.cmp-val')]
+  const values = cells.map((cell) => Number(cell.textContent))
+  if (values.some((value) => !Number.isFinite(value))) return true
+  const top = Math.max(...values)
+  const holders = values.filter((value) => value === top).length
+  const wide = values.length > 1 && top - Math.min(...values) >= 3
+  const tops = cells.map((cell) => cell.dataset.top === 'true')
+  return (row.dataset.wide === 'true') === wide && tops.every((on, i) => on === (values.length > 1 && holders === 1 && values[i] === top))
+})`
 
 const DIALOG = "document.querySelector('dialog[open]')"
 /** 이 식은 화면 안의 레이더 SVG 글자 가운데 그려진 크기가 가장 작은 것(px)을 돌려준다: 계산된 글자 크기 × 그려진 배율 */
@@ -211,34 +228,47 @@ const keys = [
     ]
   },
   {
+    // 세 명을 담은 모습: 담은 선수 칸, 한눈에 보기(한 문장, 영역 막대, 사실 표), 능력치 하나하나
     name: 'keys-compare',
     viewport: '960x700',
     steps: [
       { goto: url('compare', COMPARE_SCENE), fresh: true },
-      { wait: { until: "document.querySelector('.radar svg') !== null", timeout: 8000 } },
-      { assert: "document.querySelectorAll('.compare-legend li').length === 3", message: '?compare=번호,번호,번호: 선수 셋이 담긴다' },
-      { assert: "document.querySelectorAll('.radar svg path.radar-subject, .radar svg path.radar-basis').length === 2", message: '그림에는 한 번에 두 모양(path 둘)만 그린다' },
-      { assert: "getComputedStyle(document.querySelector('.radar-basis')).strokeDasharray !== 'none'", message: '처음 고른 선수(기준)가 점선이다' },
-      { assert: "document.querySelector('.compare-legend li:nth-child(1)').textContent.includes('점선')", message: '첫째 선수 줄에 기준, 점선 표지가 있다' },
-      { assert: "document.querySelector('.compare-legend li:nth-child(2)').textContent.includes('실선')", message: '이름 칩으로 고른 둘째 선수가 실선이다' },
-      { assert: "document.querySelector('.compare-legend li:nth-child(3)').textContent.includes('그림에는 없고')", message: '셋째 선수는 그림에 없고 값은 표에 있다고 적힌다' },
-      { assert: "document.querySelectorAll('.compare-pick .chip').length === 2", message: '실선으로 볼 선수를 고르는 이름 칩이 둘이다(첫째는 기준이라 칩이 없다)' },
-      { assert: "document.querySelector('.compare-pick .chip[aria-pressed=true]') === document.querySelectorAll('.compare-pick .chip')[0]", message: '처음에는 둘째 선수의 칩이 눌려 있다' },
-      { click: { selector: '.compare-pick .chip', nth: 1 } },
-      { assert: "document.querySelectorAll('.compare-pick .chip')[1].getAttribute('aria-pressed') === 'true'", message: '셋째 선수의 이름 칩을 누르면 그 선수가 실선이 된다' },
-      { assert: "document.querySelector('.compare-legend li:nth-child(3)').textContent.includes('실선') && document.querySelector('.compare-legend li:nth-child(2)').textContent.includes('그림에는 없고')", message: '둘째 선수는 그림에서 빠지고 값은 표에 남는다' },
-      { assert: NO_SERIES_COLOR, message: '선수별 색(--series-*)을 읽는 곳이 없다' },
-      { assert: "document.querySelectorAll('.swatch').length === 0", message: '선수 색 견본(.swatch)이 없다' },
-      { assert: `${RADAR_TEXT_MIN} >= 12.5`, message: '960×700에서 비교 그림의 SVG 글자가 12.5px 이상이다' },
-      { assert: RADAR_TEXT_INSIDE, message: '비교 그림의 축 이름이 잘리지 않는다' },
-      { assert: "document.querySelectorAll('.compare-table .attr-core').length > 0 && document.querySelectorAll('.compare-table .attr-support').length > 0", message: '표의 능력치 이름이 핵심(.attr-core)과 도움(.attr-support)으로 나뉜다' },
-      { assert: "(() => { const core = document.querySelector('.compare-table .attr-core'); const support = document.querySelector('.compare-table .attr-support'); return Number(getComputedStyle(core).fontWeight) === 600 && Number(getComputedStyle(support).fontWeight) === 400 })()", message: '핵심은 600, 도움은 400이다(색이 아니라 굵기)' },
-      { assert: "document.querySelector('.compare-core-note') !== null && document.querySelector('.compare-core-note').textContent.includes('핵심 능력치')", message: '굵은 이름의 뜻을 한 줄로 적는다' },
-      { click: { selector: '.compare-legend li:nth-child(1) .btn' } },
-      { assert: "document.querySelectorAll('.compare-legend li').length === 2", message: '빼기를 누르면 담은 선수가 둘로 줄고 그림은 계속 그려진다' },
-      { assert: "document.querySelector('.compare-legend li:nth-child(1)').textContent.includes('점선')", message: '기준을 빼면 다음 선수가 새 기준(점선)이 된다' },
+      COMPARE_READY,
+      { assert: `${SLOTS}.length === 3 && [...${SLOTS}].map((el) => el.dataset.who).join() === '0,1,2' && document.querySelector('.cmp-slot-empty') === null`, message: '?compare=번호,번호,번호: 선수 셋이 담기고 가득 차면 빈 칸이 없다' },
+      { assert: `[...${SLOTS}].every((el) => el.querySelector('.cmp-slot-name').textContent.trim().length > 0 && el.querySelector('.score-block') !== null && el.querySelector('.cmp-slot-role').textContent.trim().length > 0 && el.querySelector('.btn').getAttribute('aria-label').endsWith('빼기'))`, message: '칸마다 이름, 가장 맞는 역할과 적합도, 빼기 단추가 있다' },
+      { assert: `${HAS_SCORE_BLOCK} && ${SCORE_CENTERED}`, message: '선수 비교: 점수 색 칸의 숫자가 칸 한가운데에 있다(한쪽으로 쏠리지 않는다)' },
+      { assert: "(() => { const colors = [...document.querySelectorAll('.cmp-slot[data-who] .cmp-mark')].map((el) => getComputedStyle(el).backgroundColor); return new Set(colors).size === 3 })()", message: '선수마다 표시 줄의 색이 다르다(담은 차례로 파랑, 호박색, 흰색)' },
+      { assert: "document.querySelector('.radar') === null && document.querySelector('.compare-table') === null", message: '레이더 그림과 옛 표는 없다(막대와 줄로 바뀌었다)' },
+      // 한눈에 보기
+      { assert: `(() => { const line = document.querySelector('.cmp-verdict').textContent.trim(); return line.endsWith('.') && (line.includes('쪽이') || line.includes('비슷합니다')) && (!line.includes('쪽이') || ${SLOT_NAMES}.some((name) => line.includes(name + ' 쪽이'))) })()`, message: '한눈에 보기의 한 문장이 어느 선수가 어디서 나은지 말한다' },
+      { assert: "document.querySelectorAll('.cmp-area').length === 8 && [...document.querySelectorAll('.cmp-area')].every((row) => row.querySelectorAll('.cmp-bar').length === 3 && row.querySelectorAll('.cmp-area-num').length === 3)", message: '영역은 여덟이고 영역마다 선수 셋의 막대와 값이 있다' },
+      { assert: "[...document.querySelectorAll('.cmp-area')].every((row) => { const nums = [...row.querySelectorAll('.cmp-area-num')].map((el) => Number(el.textContent)); const bars = [...row.querySelectorAll('.cmp-bar i')].map((el) => parseFloat(el.style.width)); return nums.every((value, i) => Math.abs(bars[i] - value * 5) < 0.6) })", message: '막대의 길이가 값(1~20)과 맞는다' },
+      { assert: `(() => { const line = document.querySelector('.cmp-verdict').textContent; return [...document.querySelectorAll('.cmp-area')].every((row) => { const nums = [...row.querySelectorAll('.cmp-area-num')].map((el) => Number(el.textContent)); const top = Math.max(...nums); const second = [...nums].sort((a, b) => b - a)[1]; const label = row.querySelector('.cmp-area-label').textContent.trim(); return top - second >= 1 ? line.includes(label) : true }) })()`, message: '1점 이상 앞선 영역은 모두 문장에 들어 있다' },
+      { assert: `[...document.querySelectorAll('.cmp-area')].every((row) => ${SLOT_NAMES}.every((name) => row.getAttribute('aria-label').includes(name)))`, message: '영역 줄의 낭독 이름이 선수 이름과 값을 말한다' },
+      { assert: `[...document.querySelectorAll('.cmp-facts thead th')].map((el) => el.textContent.trim()).join() === ${SLOT_NAMES}.join() && [...document.querySelectorAll('.cmp-facts tbody th')].map((el) => el.textContent.trim()).slice(0, 3).join() === '현재 능력,잠재 능력,나이'`, message: '사실 표의 머리가 담은 선수 이름이고 현재·잠재 능력과 나이가 있다' },
+      // 능력치 하나하나
+      { assert: "[...document.querySelectorAll('.cmp-group-title')].map((el) => el.textContent.trim()).join() === '기술,정신,신체'", message: '능력치 묶음은 기술, 정신, 신체다(필드 선수)' },
+      { assert: "[...document.querySelectorAll('.cmp-attr')].every((row) => row.querySelectorAll('.cmp-val').length === 3 && row.querySelectorAll('.cmp-dot').length === 3)", message: '능력치 줄마다 선수 셋의 값과 눈금 위의 점이 있다' },
+      { assert: ATTR_RULES, message: '차이가 3 이상인 능력치만 이름이 굵고, 혼자 가장 높은 값에만 색 칸이 붙는다' },
+      { assert: "(() => { const wide = document.querySelector('.cmp-attr[data-wide=\"true\"] .cmp-attr-name'); const plain = document.querySelector('.cmp-attr[data-wide=\"false\"] .cmp-attr-name'); return wide && plain && Number(getComputedStyle(wide).fontWeight) === 700 && Number(getComputedStyle(plain).fontWeight) === 400 })()", message: '굵은 이름은 700, 그 밖은 400이다' },
+      { assert: "document.querySelector('.cmp-hint').textContent.includes('3 이상 차이')", message: '굵은 이름과 색 칸의 뜻을 한 줄로 적는다' },
+      { assert: `[...document.querySelectorAll('.cmp-attr')].every((row) => ${SLOT_NAMES}.every((name) => row.getAttribute('aria-label').includes(name)))`, message: '능력치 줄의 낭독 이름이 선수 이름과 값을 말한다' },
+      { assert: NO_SERIES_COLOR, message: '선수 색은 뼈대 색(파랑, 호박색, 흰색)을 쓰고 따로 만든 색(--series-*)을 읽지 않는다' },
+      { assert: 'document.documentElement.scrollWidth <= innerWidth + 1', message: '960×700: 가로로 넘치지 않는다' },
+      // 빼기와 넣기: 칸이 앞으로 당겨지고 빈 칸이 생긴다
+      { eval: `window.__names = ${SLOT_NAMES}` },
+      { click: { selector: '.cmp-slot[data-who="0"] .btn' } },
+      { wait: { until: `${SLOTS}.length === 2` } },
+      { assert: `${SLOT_NAMES}.join() === window.__names.slice(1).join() && document.querySelector('.cmp-slot-empty .cmp-add') !== null`, message: '빼기를 누르면 담은 선수가 둘로 줄어 앞으로 당겨지고 선수 넣기 칸이 생긴다' },
+      { assert: "document.querySelector('.cmp-add').textContent.includes('1명 더 넣을 수 있습니다') && [...document.querySelectorAll('.cmp-attr')].every((row) => row.querySelectorAll('.cmp-val').length === 2)", message: '빈 칸이 몇 명 더 넣을 수 있는지 말하고 능력치 줄의 값이 둘로 준다' },
+      { click: '.cmp-add' },
+      { wait: { until: "document.querySelectorAll('.float-list:popover-open [role=option]').length > 5" } },
+      { assert: `[...document.querySelectorAll('.float-list:popover-open [role=option]')].every((option) => !${SLOT_NAMES}.some((name) => option.textContent.trim().startsWith(name)))`, message: '선수 넣기 목록에는 이미 담은 선수가 없다' },
+      { eval: "window.__added = document.querySelector('.float-list:popover-open [role=option]').textContent.trim()" },
+      { click: '.float-list:popover-open [role=option]' },
+      { wait: { until: `${SLOTS}.length === 3` } },
+      { assert: `window.__added.startsWith(${SLOT_NAMES}[2]) && document.querySelector('.cmp-slot-empty') === null`, message: '목록에서 고른 선수가 셋째 칸에 담긴다' },
       { measure: 'compare-960' },
-      { measure: { name: 'compare-radar-text-960', eval: RADAR_TEXT_MIN } },
       { shot: 'end' }
     ]
   },
@@ -247,33 +277,38 @@ const keys = [
     viewport: '380x520',
     steps: [
       { goto: url('compare', COMPARE_SCENE), fresh: true },
-      { wait: { until: "document.querySelector('.radar svg') !== null", timeout: 8000 } },
-      { eval: "document.querySelector('.compare-chart .radar').scrollIntoView({ block: 'center' })" },
+      COMPARE_READY,
+      { assert: 'document.documentElement.scrollWidth <= innerWidth + 1', message: '380×520: 가로로 넘치지 않는다' },
+      { assert: `(() => { const boxes = [...${SLOTS}].map((el) => el.getBoundingClientRect()); return boxes.every((box, i) => box.right <= innerWidth + 1 && (i === 0 || box.top >= boxes[i - 1].bottom - 1)) })()`, message: '380×520: 담은 선수 칸이 한 줄에 하나씩 쌓인다' },
+      { eval: "document.querySelector('.cmp-attrs').scrollIntoView({ block: 'start' })" },
       { wait: 300 },
-      { assert: `${RADAR_TEXT_MIN} >= 12.5`, message: '380×520에서 비교 그림의 SVG 글자가 12.5px 이상이다' },
-      { assert: RADAR_TEXT_INSIDE, message: '380×520에서 축 이름이 잘리지 않는다' },
+      { assert: "[...document.querySelectorAll('.cmp-attr')].every((row) => { const box = row.getBoundingClientRect(); return box.right <= innerWidth + 1 && row.scrollWidth <= row.clientWidth + 1 && row.querySelector('.cmp-attr-name').getBoundingClientRect().width > 40 })", message: '380×520: 능력치 줄이 창 안에 들어가고 이름이 보인다' },
+      { assert: "[...document.querySelectorAll('.cmp-area')].every((row) => row.getBoundingClientRect().right <= innerWidth + 1)", message: '380×520: 영역 줄이 창 안에 들어간다' },
       { measure: 'compare-380' },
-      { measure: { name: 'compare-radar-text-380', eval: RADAR_TEXT_MIN } },
       { shot: 'end' }
     ]
   },
   {
-    // 실선으로 볼 선수는 사용자가 고른 사람이다: 담은 선수가 줄었다가 늘어도 새로 담은 선수가 실선을 가로채지 않는다
-    name: 'keys-compare-subject',
-    viewport: '960x700',
+    // 두 명과 한 명: 두 명이면 둘을 견주고, 한 명만 남으면 견주는 표시(굵은 이름, 색 칸, 안내 줄)가 사라진다
+    name: 'keys-compare-two',
+    viewport: '1304x800',
     steps: [
-      { goto: url('compare', COMPARE_SCENE), fresh: true },
-      { wait: { until: "document.querySelector('.radar svg') !== null", timeout: 8000 } },
-      { click: { selector: '.compare-pick .chip', nth: 1 } },
-      { eval: "window.__e = document.querySelector('.compare-legend li:nth-child(3) strong').textContent" },
-      { assert: "document.querySelector('.compare-legend li:nth-child(3)').textContent.includes('실선')", message: '셋째 선수의 이름 칩을 누르면 셋째 선수가 실선이다' },
-      { click: { selector: '.compare-legend li:nth-child(1) .btn' } },
-      { assert: "document.querySelector('.compare-legend li:nth-child(2) strong').textContent === window.__e && document.querySelector('.compare-legend li:nth-child(2)').textContent.includes('실선')", message: '기준을 빼도 고른 선수가 실선으로 남는다(이제 둘째 자리)' },
-      { eval: "(() => { const select = document.querySelector('select[aria-label=\"비교에 넣을 선수\"]'); select.value = select.options[1].value; select.dispatchEvent(new Event('change', { bubbles: true })) })()" },
-      { wait: { until: "document.querySelectorAll('.compare-legend li').length === 3" } },
-      { assert: "document.querySelector('.compare-legend li:nth-child(2) strong').textContent === window.__e && document.querySelector('.compare-legend li:nth-child(2)').textContent.includes('실선')", message: '선수를 다시 담아도 사용자가 고른 선수가 실선이다(새로 담은 선수가 가로채지 않는다)' },
-      { assert: "document.querySelector('.compare-legend li:nth-child(3)').textContent.includes('그림에는 없고')", message: '새로 담은 선수는 그림에 없고 값은 표에 있다' },
-      { shot: 'end' }
+      { goto: url('compare', 'compare=1001,1005'), fresh: true },
+      COMPARE_READY,
+      { assert: `${SLOTS}.length === 2 && document.querySelector('.cmp-slot-empty .cmp-add') !== null`, message: '두 명을 담으면 셋째 칸은 선수 넣기다' },
+      { assert: "[...document.querySelectorAll('.cmp-area')].every((row) => row.querySelectorAll('.cmp-bar').length === 2) && [...document.querySelectorAll('.cmp-attr')].every((row) => row.querySelectorAll('.cmp-val').length === 2)", message: '막대와 값이 선수 둘의 것이다' },
+      { assert: ATTR_RULES, message: '두 명일 때도 굵은 이름과 색 칸이 규칙과 맞는다' },
+      { assert: "(() => { const body = document.querySelector('.cmp-body').getBoundingClientRect(); const glance = document.querySelector('.cmp-glance').getBoundingClientRect(); const attrs = document.querySelector('.cmp-attrs').getBoundingClientRect(); return glance.right <= attrs.left + 1 && attrs.right <= body.right + 1 })()", message: '1304×800: 한눈에 보기와 능력치 하나하나가 나란히 놓인다' },
+      { assert: "(() => { const tops = [...document.querySelectorAll('.cmp-group')].map((el) => Math.round(el.getBoundingClientRect().top)); return tops.length === 3 && new Set(tops).size === 1 })()", message: '1304×800: 능력치 묶음 셋이 한 줄에 나란히 놓인다' },
+      { shot: 'two' },
+      { click: { selector: '.cmp-slot[data-who="1"] .btn' } },
+      { wait: { until: `${SLOTS}.length === 1` } },
+      { assert: "document.querySelector('.cmp-verdict').textContent.includes('한 명만 담겨 있습니다')", message: '한 명만 남으면 한 명 더 넣으라고 말한다' },
+      { assert: "document.querySelectorAll('.cmp-attr[data-wide=\"true\"]').length === 0 && document.querySelectorAll('.cmp-val[data-top=\"true\"]').length === 0 && document.querySelector('.cmp-hint') === null", message: '한 명일 때는 굵은 이름과 색 칸, 그 안내 줄이 없다' },
+      { assert: "document.querySelector('.cmp-add').textContent.includes('2명 더 넣을 수 있습니다')", message: '빈 칸이 두 명 더 넣을 수 있다고 말한다' },
+      { click: { selector: '.cmp-slot[data-who="0"] .btn' } },
+      { wait: { until: "document.querySelector('.ui-empty') !== null" } },
+      { assert: `${SLOTS}.length === 0 && document.querySelector('.cmp-add') !== null && document.querySelector('.cmp-body') === null`, message: '모두 빼면 빈 화면과 선수 넣기 칸만 남는다' }
     ]
   },
   {
@@ -284,6 +319,15 @@ const keys = [
       { wait: { until: "document.querySelector('.ui-empty') !== null" } },
       { assert: "document.querySelector('.page-head h1').textContent === '선수 비교'", message: '머리는 PageHead(.page-head)다' },
       { assert: "document.querySelector('.ui-empty .btn.primary').textContent.includes('스쿼드로 가기')", message: '빈 화면의 다음 할 일 단추는 하나(스쿼드로 가기)다' },
+      { assert: "document.querySelector('.cmp-add').textContent.includes('선수 넣기') && document.querySelector('.cmp-add').textContent.includes('3명까지')", message: '빈 화면에도 선수 넣기 칸이 있다' },
+      // 키보드로 넣는다: 칸은 단추라 Enter로 목록을 열고 화살표와 Enter로 고른다
+      { eval: "document.querySelector('.cmp-add').focus()" },
+      { key: 'Enter' },
+      { wait: { until: "document.querySelector('.float-list:popover-open') !== null" } },
+      { key: 'ArrowDown' },
+      { key: 'Enter' },
+      { wait: { until: `${SLOTS}.length === 1`, timeout: 8000 } },
+      { assert: "document.querySelector('.ui-empty') === null && document.querySelector('.cmp-body') !== null", message: '키보드로 선수를 넣으면 빈 화면이 비교 화면으로 바뀐다' },
       { goto: url('compare', 'empty'), fresh: true },
       { wait: { until: "document.querySelector('.ui-empty') !== null" } },
       { assert: "document.querySelector('.ui-empty .btn').textContent.includes('세이브 고르기')", message: '세이브가 없으면 빈 화면의 단추는 세이브 고르기다' }
@@ -444,13 +488,13 @@ const photos = [
   ]),
   photo('compare', (theme) => [
     { goto: url('compare', COMPARE_SCENE, themeQuery(theme)), fresh: true },
-    { wait: { until: "document.querySelector('.radar svg') !== null", timeout: 8000 } },
-    { assert: "document.querySelectorAll('.compare-legend li').length === 3", message: '비교에 선수 셋이 담겨 있다' }
+    COMPARE_READY,
+    { assert: `${SLOTS}.length === 3`, message: '비교에 선수 셋이 담겨 있다' }
   ]),
-  photo('compare-table', (theme) => [
+  photo('compare-attrs', (theme) => [
     { goto: url('compare', COMPARE_SCENE, themeQuery(theme)), fresh: true },
-    { wait: { until: "document.querySelector('.compare-table') !== null", timeout: 8000 } },
-    { eval: "document.querySelector('.compare-table-wrap').scrollIntoView({ block: 'start' })" },
+    COMPARE_READY,
+    { eval: "document.querySelector('.cmp-attrs').scrollIntoView({ block: 'start' })" },
     { wait: 300 }
   ])
 ]
