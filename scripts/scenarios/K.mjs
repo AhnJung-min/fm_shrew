@@ -24,6 +24,8 @@ const FRESH = (target) => [{ goto: target, fresh: true }, { eval: 'localStorage.
 
 const NAV_CURRENT = "(document.querySelector('.nav-item[aria-current=\"page\"]')?.dataset.route ?? null)"
 const PANEL = "document.querySelector('.player-drawer')"
+/** 영입 후보(추천 순서 보기)에서 고른 자리 카드의 이름 */
+const PICKED_CARD = "document.querySelector('.tg-slot[aria-pressed=\"true\"] .tg-slot-name')"
 const BOARD_READY = { wait: { until: "document.querySelector('.tb-slot') !== null && document.querySelector('.sp') !== null", timeout: 8000 } }
 const CANDS_READY = { wait: { until: "document.querySelector('.sp-cand') !== null", timeout: 8000 } }
 const PANEL_READY = { wait: { until: "document.querySelector('.player-drawer .pl-cols') !== null", timeout: 8000 } }
@@ -97,10 +99,11 @@ const keys = [
       { assert: "document.querySelector('.sp-big').textContent.trim() === document.querySelectorAll('.tb-slot')[0].querySelector('.tb-pos').textContent.trim() && document.querySelector('.sp-big').textContent.trim() !== window.__first", message: '패널이 누른 자리로 바뀐다' },
       CANDS_READY,
       { eval: "window.__picked = document.querySelector('.sp-big').textContent.trim()" },
-      // 고른 자리가 영입 후보의 보강할 자리로 이어진다(같은 저장소)
+      // 고른 자리가 영입 후보의 고른 자리 카드로 이어진다(같은 저장소). 영입 후보는 추천 순서 보기로 열린다
       { eval: "location.hash = '#targets'" },
-      { wait: { until: "document.querySelectorAll('.ptable tbody tr.row').length > 0 && document.querySelector('.ctx-slot-name') !== null", timeout: 10000 } },
-      { assert: "document.querySelector('.ctx-slot-auto') === null && document.querySelector('.ctx-slot-name').textContent.trim().startsWith(window.__picked.replace(/ \\d+$/, ''))", message: '전술판에서 고른 자리가 영입 후보의 보강할 자리다(가장 급한 자리를 따라가지 않는다)' },
+      { wait: { until: `document.querySelector('.tg-best') !== null && ${PICKED_CARD} !== null`, timeout: 10000 } },
+      { assert: `${PICKED_CARD}.textContent.trim().startsWith(window.__picked.replace(/ \\d+$/, '')) && document.querySelectorAll('.tg-slot[aria-pressed="true"]').length === 1`, message: '전술판에서 고른 자리가 영입 후보의 고른 자리 카드다(가장 급한 자리를 따라가지 않는다)' },
+      { assert: `document.querySelector('.tg-head-big').textContent.trim().startsWith(${PICKED_CARD}.textContent.trim())`, message: '영입 후보의 제목이 그 자리의 후보라고 말한다' },
       { key: 'Alt+ArrowLeft' },
       { wait: { until: `${NAV_CURRENT} === 'tactics' && document.querySelector('.sp') !== null` } },
       { assert: "document.querySelector('.sp-big').textContent.trim() === window.__picked", message: '뒤로 오면 전술판이 그 자리를 그대로 보인다' },
@@ -161,8 +164,8 @@ const keys = [
       { wait: { until: `${PANEL} === null` } },
       { eval: "window.__slot = document.querySelector('.sp-big').textContent.trim()" },
       { click: { selector: '.sp-foot .btn', text: '이 자리 후보 모두 보기' } },
-      { wait: { until: `${NAV_CURRENT} === 'targets' && document.querySelector('.ctx-slot-name') !== null`, timeout: 10000 } },
-      { assert: "document.querySelector('.ctx-slot-name').textContent.trim().startsWith(window.__slot.replace(/ \\d+$/, ''))", message: '이 자리 후보 모두 보기는 영입 후보 화면을 그 자리로 연다' }
+      { wait: { until: `${NAV_CURRENT} === 'targets' && ${PICKED_CARD} !== null`, timeout: 10000 } },
+      { assert: `${PICKED_CARD}.textContent.trim().startsWith(window.__slot.replace(/ \\d+$/, ''))`, message: '이 자리 후보 모두 보기는 영입 후보 화면을 그 자리로 연다(그 자리 카드가 골라져 있다)' }
     ]
   },
   {

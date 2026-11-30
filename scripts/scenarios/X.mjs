@@ -10,9 +10,13 @@
 const SIZES = ['1304x800', '960x700']
 const THEMES = ['blue', 'black']
 const themeQuery = (theme) => (theme === 'black' ? 'theme=black' : '')
+/**
+ * 주소. 영입 후보의 처음 보기는 추천 순서(줄 카드)인데 이 묶음은 표 위의 접힌 점수 풀이를 보는 시나리오라, 보기 방식(view=)을 따로 주지 않으면 표 보기로 연다.
+ */
 const url = (screen, ...queries) => {
-  const query = queries.filter(Boolean).join('&')
-  return `/${query ? '?' + query : ''}#${screen}`
+  const given = queries.filter(Boolean)
+  const query = (given.some((each) => each.startsWith('view=')) ? given : [...given, 'view=table']).join('&')
+  return `/?${query}#${screen}`
 }
 
 /** 화면 안에서 대비비(WCAG)를 재는 도우미: 색 글자를 1x1 캔버스에 겹쳐 칠해 읽는다(color-mix, 반투명 바탕도 맞게 읽힌다) */

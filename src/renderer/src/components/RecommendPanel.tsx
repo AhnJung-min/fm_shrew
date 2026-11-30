@@ -161,6 +161,67 @@ function RecommendNotes(props: { row: CandidateRow; reco: Recommendation }) {
 }
 
 /**
+ * 후보 한 명의 추천 점수 풀이 한 덩어리: 항목별 점수와 합계식, 등급 한 문장, 숙련·임대·주의 글(점수 풀이 부품 ScoreBreakdown).
+ * 표 보기의 접힌 줄(RecommendPanel)과 추천 순서 보기의 펼친 줄(TargetsList)이 함께 쓴다. '계산 방법'은 쓰는 쪽이 창으로 연다.
+ */
+export function RecommendBreakdown(props: {
+  row: CandidateRow
+  category: CandidateCategory
+  /** 이 유형의 자격 후보 전체 수(등급을 매긴 모집단) */
+  ranked: number | null
+  open: boolean
+  onToggle: (open: boolean) => void
+  onMethod: () => void
+}) {
+  const { row, category, ranked, open, onToggle, onMethod } = props
+  const reco = row.recommend
+  const rows = markEstimates(recommendRows(reco, category), { freeAgent: row.club === CATEGORY_LABEL.free, wage: row.wage })
+  const tier = recommendTierLine({ qualified: ranked, tier: row.tier, realism: reco.realism, total: reco.total })
+  return (
+    <ScoreBreakdown
+      title={`${row.name}의 추천 점수`}
+      total={reco.total}
+      tag={{ text: RECOMMEND_TIER_LABEL[row.tier], tone: TIER_TONE[row.tier] }}
+      badges={
+        reco.realism.low ? (
+          <Tag tone="warn" icon={AlertTriangle} className="bd-flag" tip={`${reco.realism.reasons.join('. ')}.`}>
+            {REALISM_LABEL}
+          </Tag>
+        ) : null
+      }
+      rows={rows}
+      formula={recommendFormula(reco)}
+      tierLine={tier.line}
+      downgrade={tier.downgrade}
+      unknownLine={unknownLine(rows, reco.base) ?? undefined}
+      open={open}
+      onToggle={onToggle}
+      help={termTip('recommend')}
+      more={{ label: '계산 방법', onOpen: onMethod }}
+    >
+      <RecommendNotes row={row} reco={reco} />
+    </ScoreBreakdown>
+  )
+}
+
+/** 추천 점수 계산 방법 창(유형별 가중치 표, 등급, 영입 현실성, 비용 기준). 두 보기가 같은 창을 연다 */
+export function RecommendMethodDialog(props: {
+  open: boolean
+  onClose: () => void
+  category: CandidateCategory
+  baseline: SquadMoney | null
+  need: number | null
+  norm: RoleNorm | null
+}) {
+  const { open, onClose, category, baseline, need, norm } = props
+  return (
+    <MethodDialog open={open} title="추천 점수 계산 방법" onClose={onClose}>
+      <RecommendMethod category={category} baseline={baseline} need={need} norm={norm} />
+    </MethodDialog>
+  )
+}
+
+/**
  * 고른 선수의 추천 점수 풀이. 접어 둔 한 줄로 시작해, 펼치면 항목별 점수와 합계식, 등급 한 문장, 경고를 보여 준다(점수 풀이 부품 ScoreBreakdown).
  * 펼친 풀이는 표를 밀어내지 않고 표 위에 덮어 얹는다(선수 정보 창이 열려 있으면 그 창의 자리는 비킨다: reco.css). 그래서 표 위에 오래 두지 않는다:
  * Esc를 누르거나 초점이 풀이 밖(표, 선수 정보 창)으로 나가면 접고(풀이 안의 글자를 마우스로 눌러도 초점은 풀이 틀에 남아 접히지 않는다),
@@ -180,9 +241,6 @@ export function RecommendPanel(props: {
   const { row, category, baseline, need, ranked, norm } = props
   const [open, setOpen] = useState(() => ['breakdown-open', 'method'].includes(sceneParam('scene') ?? ''))
   const [methodOpen, setMethodOpen] = useState(() => sceneParam('scene') === 'method')
-  const reco = row?.recommend ?? null
-  const rows = reco && row ? markEstimates(recommendRows(reco, category), { freeAgent: row.club === CATEGORY_LABEL.free, wage: row.wage }) : []
-  const tier = row && reco ? recommendTierLine({ qualified: ranked, tier: row.tier, realism: reco.realism, total: reco.total }) : null
   return (
     <section
       className="reco"
@@ -203,30 +261,8 @@ export function RecommendPanel(props: {
         if (open && next instanceof Node && !event.currentTarget.contains(next)) setOpen(false)
       }}
     >
-      {row && reco && tier ? (
-        <ScoreBreakdown
-          title={`${row.name}의 추천 점수`}
-          total={reco.total}
-          tag={{ text: RECOMMEND_TIER_LABEL[row.tier], tone: TIER_TONE[row.tier] }}
-          badges={
-            reco.realism.low ? (
-              <Tag tone="warn" icon={AlertTriangle} className="bd-flag" tip={`${reco.realism.reasons.join('. ')}.`}>
-                {REALISM_LABEL}
-              </Tag>
-            ) : null
-          }
-          rows={rows}
-          formula={recommendFormula(reco)}
-          tierLine={tier.line}
-          downgrade={tier.downgrade}
-          unknownLine={unknownLine(rows, reco.base) ?? undefined}
-          open={open}
-          onToggle={setOpen}
-          help={termTip('recommend')}
-          more={{ label: '계산 방법', onOpen: () => setMethodOpen(true) }}
-        >
-          <RecommendNotes row={row} reco={reco} />
-        </ScoreBreakdown>
+      {row ? (
+        <RecommendBreakdown row={row} category={category} ranked={ranked} open={open} onToggle={setOpen} onMethod={() => setMethodOpen(true)} />
       ) : (
         <div className="reco-empty">
           <span className="muted">표에서 선수를 누르면 추천 점수가 어떻게 나왔는지 항목별로 보입니다.</span>
@@ -238,9 +274,7 @@ export function RecommendPanel(props: {
 
       {category === 'prospect' && <p className="muted reco-note">{PROSPECT_UNCERTAINTY_LINE}</p>}
 
-      <MethodDialog open={methodOpen} title="추천 점수 계산 방법" onClose={() => setMethodOpen(false)}>
-        <RecommendMethod category={category} baseline={baseline} need={need} norm={norm} />
-      </MethodDialog>
+      <RecommendMethodDialog open={methodOpen} onClose={() => setMethodOpen(false)} category={category} baseline={baseline} need={need} norm={norm} />
     </section>
   )
 }

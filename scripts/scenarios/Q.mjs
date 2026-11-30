@@ -58,9 +58,9 @@ const keys = [
         assert: `[...${ROWS}].every((row) => { const block = row.querySelector('.score-block'); const shown = parseInt(block.textContent, 10); const kind = block.dataset.kind; return kind === 'bad' ? [...row.querySelectorAll('.ui-tag')].some((tag) => tag.textContent.trim() === '약한 자리') : kind === (shown >= 80 ? 'top' : shown >= 70 ? 'good' : 'rest') })`,
         message: '점수 색 칸의 색이 보이는 숫자와 맞고(80 이상, 70 이상, 그 아래), 붉은 칸에는 약한 자리 표지가 있다'
       },
-      { assert: `[...${ROWS}].every((row) => row.querySelectorAll('.sl-chip').length <= 3 && [...row.querySelectorAll('.sl-chip .attr-chip')].every((chip) => Number(chip.textContent) >= 11))`, message: '강점은 셋까지이고 11 이상인 능력치다' },
+      { assert: `[...${ROWS}].every((row) => row.querySelectorAll('.attr-pill').length <= 3 && [...row.querySelectorAll('.attr-pill .attr-chip')].every((chip) => Number(chip.textContent) >= 11))`, message: '강점은 셋까지이고 11 이상인 능력치다' },
       {
-        assert: `[...${ROWS}].every((row) => { const box = row.querySelector('.sl-chips').getBoundingClientRect(); return [...row.querySelectorAll('.sl-chip')].every((chip) => { const b = chip.getBoundingClientRect(); return b.top >= box.bottom || (b.left >= box.left - 0.5 && b.right <= box.right + 0.5) }) })`,
+        assert: `[...${ROWS}].every((row) => { const box = row.querySelector('.sl-chips').getBoundingClientRect(); return [...row.querySelectorAll('.attr-pill')].every((chip) => { const b = chip.getBoundingClientRect(); return b.top >= box.bottom || (b.left >= box.left - 0.5 && b.right <= box.right + 0.5) }) })`,
         message: '강점 칩이 중간에서 잘리지 않는다(칸에 다 못 들어가는 칩은 통째로 가려진다)'
       },
       { assert: `[...${ROWS}].every((row) => /적합도 \\d+점/.test(row.getAttribute('aria-label')) && row.getAttribute('aria-label').endsWith('선수 정보 열기'))`, message: '줄의 낭독 이름이 적합도와 누르면 일어날 일을 말한다' },
@@ -156,7 +156,7 @@ const keys = [
       { assert: "document.querySelector('.pl-basis').textContent.includes('가장 맞는 역할')", message: '창의 기준 한 줄이 가장 맞는 역할과 적합도다' },
       { assert: "[...document.querySelectorAll('.sl-until')].every((el) => el.getBoundingClientRect().width === 0)", message: '창이 붙은 동안 계약 칸이 숨는다(계약은 창 안에 있다)' },
       {
-        assert: `[...${ROWS}].every((row) => { const box = row.querySelector('.sl-chips').getBoundingClientRect(); return [...row.querySelectorAll('.sl-chip')].every((chip) => { const b = chip.getBoundingClientRect(); return b.top >= box.bottom || (b.left >= box.left - 0.5 && b.right <= box.right + 0.5) }) }) && [...${ROWS}].every((row) => row.scrollWidth <= row.clientWidth + 1)`,
+        assert: `[...${ROWS}].every((row) => { const box = row.querySelector('.sl-chips').getBoundingClientRect(); return [...row.querySelectorAll('.attr-pill')].every((chip) => { const b = chip.getBoundingClientRect(); return b.top >= box.bottom || (b.left >= box.left - 0.5 && b.right <= box.right + 0.5) }) }) && [...${ROWS}].every((row) => row.scrollWidth <= row.clientWidth + 1)`,
         message: '창이 붙어도 강점 칩이 중간에서 잘리지 않고 줄이 가로로 넘치지 않는다'
       },
       { shot: 'open' },

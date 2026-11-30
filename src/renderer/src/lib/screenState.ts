@@ -89,6 +89,8 @@ export interface SquadScreen {
 }
 
 export interface TargetsScreen {
+  /** 보기 방식: 추천 순서(줄 카드, 처음 값), 표 */
+  view: 'list' | 'table'
   category: CandidateCategory
   /** 나이 상한(글자 그대로. 비면 상한 없음) */
   maxAge: string
@@ -123,6 +125,11 @@ function pickedView(): SquadScreen['view'] {
   return view === 'depth' || view === 'table' ? view : 'list'
 }
 
+/** 미리보기 장면 ?view=table: 영입 후보도 표 보기로 연다(스쿼드와 같은 열쇠). 없으면 추천 순서다 */
+function pickedTargetsView(): TargetsScreen['view'] {
+  return sceneParam('view') === 'table' ? 'table' : 'list'
+}
+
 const squadFresh = (): SquadScreen => ({
   view: 'list',
   listSort: 'fit',
@@ -134,6 +141,7 @@ const squadFresh = (): SquadScreen => ({
   sort: null
 })
 const targetsFresh = (): TargetsScreen => ({
+  view: 'list',
   category: 'starter',
   maxAge: '',
   onlyEligible: true,
@@ -145,4 +153,4 @@ const targetsFresh = (): TargetsScreen => ({
 })
 
 export const squadScreen: ScreenStore<SquadScreen> = createScreenStore({ ...squadFresh(), view: pickedView() }, squadFresh)
-export const targetsScreen: ScreenStore<TargetsScreen> = createScreenStore({ ...targetsFresh(), ...sceneConditions() }, targetsFresh)
+export const targetsScreen: ScreenStore<TargetsScreen> = createScreenStore({ ...targetsFresh(), view: pickedTargetsView(), ...sceneConditions() }, targetsFresh)

@@ -792,8 +792,10 @@ const keys = [
       { wait: 1500 },
       { assert: `${PANEL} === null`, message: '다른 세이브를 적용하면 열린 선수 정보 창이 닫힌다' },
       { click: '.nav-item[data-route="targets"]' },
-      waitRows(1),
-      { assert: `${PANEL} === null && ${PICKER}.querySelector('.ctx-slot-auto') !== null`, message: '영입 후보로 와도 창은 닫혀 있고 자리는 가장 급한 자리로 돌아와 있다' },
+      // 다른 세이브를 적용하면 영입 후보의 보기 방식도 처음 값(추천 순서)으로 돌아온다. 가장 급한 자리는 맨 위의 자리 카드다
+      { wait: { until: "document.querySelector('.tg-best') !== null && document.querySelector('.tg-slot[aria-pressed=\"true\"]') !== null", timeout: 10000 } },
+      { assert: "document.querySelector('[aria-label=\"보기 방식\"] button[aria-pressed=\"true\"]').textContent.trim() === '추천 순서'", message: '다른 세이브를 적용하면 영입 후보의 보기 방식이 처음 값(추천 순서)으로 돌아온다' },
+      { assert: `${PANEL} === null && document.querySelectorAll('.tg-slot')[0].getAttribute('aria-pressed') === 'true' && document.querySelectorAll('.tg-slot[aria-pressed="true"]').length === 1`, message: '영입 후보로 와도 창은 닫혀 있고 자리는 가장 급한 자리로 돌아와 있다' },
       { click: '.nav-item[data-route="squad"]' },
       // 다른 세이브를 적용하면 스쿼드의 보기 방식도 처음 값(선수 목록)으로 돌아온다
       { wait: { until: "document.querySelectorAll('.sl-row').length > 10", timeout: 10000 } },

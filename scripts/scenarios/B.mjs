@@ -159,7 +159,7 @@ export default {
       name: 'targets-row-opens-panel',
       viewport: '1304x800',
       steps: [
-        { goto: '/#targets' },
+        { goto: '/?view=table#targets' },
         { assert: "document.querySelectorAll('.ptable tbody tr.row').length > 0", message: '영입 후보 표에 줄이 그려졌다' },
         { click: '.table-scroll tbody tr.row td.sticky-col' },
         { assert: "document.querySelector('.drawer') !== null", message: '줄을 누르면 선수 정보 창이 열린다' },

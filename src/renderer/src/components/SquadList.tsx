@@ -121,7 +121,7 @@ function Row(props: { item: SquadListItem; open: boolean; onOpen: (uid: number) 
             <span className="sl-meta">뚜렷한 강점 없음</span>
           ) : (
             item.strengths.map((point) => (
-              <span className="sl-chip" key={point.id}>
+              <span className="attr-pill" key={point.id}>
                 {point.label}
                 <span className={`attr-chip ${attrBand(point.value)}${point.ranged ? ' ranged' : ''}`}>{point.value}</span>
               </span>

@@ -18,22 +18,25 @@ import { DrawerDock } from '@/components/drawer/DrawerDock'
 import { FeatureOffTag } from '@/components/FeatureOffTag'
 import { MetaLine } from '@/components/MetaLine'
 import { PlayerTable, sortRows } from '@/components/PlayerTable'
-import { RecommendPanel } from '@/components/RecommendPanel'
+import { PROSPECT_UNCERTAINTY_LINE, RecommendMethodDialog, RecommendPanel } from '@/components/RecommendPanel'
 import { PageHead } from '@/components/shell/PageHead'
 import { AUTO_SLOT, MANUAL_SLOT, SlotPicker } from '@/components/SlotPicker'
 import { ScoreCell } from '@/components/table/ScoreCell'
+import { TargetsList } from '@/components/TargetsList'
+import { TargetsSide } from '@/components/TargetsSide'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Loading } from '@/components/ui/Loading'
 import { NumberInput } from '@/components/ui/NumberInput'
-import { Segmented } from '@/components/ui/Segmented'
+import { Segmented, type SegmentOption } from '@/components/ui/Segmented'
 import { NEED_TONE, Tag, TIER_TONE } from '@/components/ui/Tag'
 import { termTip } from '@/lib/glossary'
 import { useLinkView } from '@/lib/linkState'
-import { playerPanel, seedFromRow, usePanel } from '@/lib/playerPanel'
+import { playerPanel, seedFromRow, usePanel, type OpenedFrom } from '@/lib/playerPanel'
 import { targetBasis } from '@/lib/playerSummary'
 import { scenePickedUid, targetsScreen, useScreen } from '@/lib/screenState'
 import { resolveSlot, slotStore, STALE_SLOT_NOTE, useSlotChoice } from '@/lib/slotStore'
 import { scopeTable } from '@/lib/table/tableState'
+import { betterCount, slotCards, targetsHead } from '@/lib/targetsList'
 import {
   AGE,
   ATTRIBUTE_COLUMNS,
@@ -62,6 +65,12 @@ import {
 import '@/styles/targets.css'
 
 const CATEGORIES: CandidateCategory[] = ['all', 'starter', 'rotation', 'prospect', 'free']
+
+/** 보기 방식: 추천 순서(줄 카드, 처음 값)와 표(모든 값을 한 표로) */
+const MODE_OPTIONS: readonly SegmentOption<'list' | 'table'>[] = [
+  { value: 'list', label: '추천 순서', tip: '가장 추천하는 선수부터 한 명씩 한 줄로 봅니다.' },
+  { value: 'table', label: '표', tip: '모든 값을 한 표로 보고 열마다 줄 세웁니다.' }
+]
 
 /** "계약 만료 임박"으로 보는 기간 */
 const EXPIRING_MONTHS = 12
@@ -124,7 +133,9 @@ let scenePickHandled = false
 /**
  * 세이브에 든 모든 구단의 선수를 고른 역할의 점수로 줄 세우고, 내 팀 주전과 견주어 유형별로 보여 준다.
  * 계산은 메인 프로세스가 한다(선수가 10만 명쯤이라 화면으로 다 가져오지 않는다).
- * 표 위는 네 줄이다: 맥락 줄(보강할 자리와 기준 주전), 유형 칩과 열 보기와 찾기, 조건 줄, 접힌 점수 풀이.
+ * 보기 방식은 둘이다. '추천 순서'(처음 값)는 왼쪽에서 자리와 조건을 고르고 오른쪽에서 가장 추천하는 선수의 띠와 줄 카드를 본다.
+ * '표'는 표 위가 네 줄이다: 맥락 줄(보강할 자리와 기준 주전), 유형 칩과 열 보기와 찾기, 조건 줄, 접힌 점수 풀이.
+ * 두 보기는 같은 저장소(유형, 조건, 자리)를 읽으므로 보기를 바꿔도 고른 것이 그대로다.
  */
 export function Targets(props: {
   /** 자료가 바뀌면 달라지는 글자(다시 읽을 때를 안다) */
@@ -138,7 +149,7 @@ export function Targets(props: {
   // 고른 유형·조건·정렬은 화면 밖 저장소가 가진다: 다른 화면에 갔다 와도, 게임이 3분마다 값을 다시 보내도 그대로다.
   // 보강할 자리는 스쿼드와 함께 쓰는 자리 저장소(slotStore)가, 열린 선수는 화면마다 열린 선수(playerPanel)가 가진다
   const [screen, patch] = useScreen(targetsScreen)
-  const { roleId, category, maxAge, onlyEligible, includeUnknownClub, expiringSoon, search, sort } = screen
+  const { view: mode, roleId, category, maxAge, onlyEligible, includeUnknownClub, expiringSoon, search, sort } = screen
   const choice = useSlotChoice()
   const request = usePanel('targets')
   const openUid = request?.uid ?? null
@@ -156,6 +167,9 @@ export function Targets(props: {
   const [market, setMarket] = useState<Map<number, PlayerMarket>>(new Map())
   const [marketNote, setMarketNote] = useState('')
   const asked = useRef(new Set<number>())
+  /** 추천 순서 보기: 자리 카드를 모두 펼쳤는가, 계산 방법 창이 열려 있는가(표 보기의 창은 점수 풀이가 따로 연다) */
+  const [allSlots, setAllSlots] = useState(false)
+  const [methodOpen, setMethodOpen] = useState(false)
 
   // 다른 세이브를 적용했으면 기억해 둔 선택과 표의 보던 자리를 비운다(선수 번호가 다른 사람을 가리킬 수 있다)
   const savePath = link.data.save?.path ?? ''
@@ -238,10 +252,10 @@ export function Targets(props: {
         if (!alive) return
         setResult(next)
         setLoading(false)
-        // 표에서 열어 둔 선수가 새 결과에도 있으면 그대로 둔다(3분마다 값을 다시 받아도 창이 닫히지 않는다). 걸러져 없어졌으면 닫는다.
+        // 표나 줄 카드에서 열어 둔 선수가 새 결과에도 있으면 그대로 둔다(3분마다 값을 다시 받아도 창이 닫히지 않는다). 걸러져 없어졌으면 닫는다.
         // 찾기 창이나 뒤로 가기로 연 선수는 후보가 아닐 수 있어 닫지 않는다
         const open = playerPanel.get().byRoute.targets
-        if (open && open.from === 'table' && !next.rows.some((row) => row.uid === open.uid)) playerPanel.close('targets')
+        if (open && (open.from === 'table' || open.from === 'list') && !next.rows.some((row) => row.uid === open.uid)) playerPanel.close('targets')
       })
     }, 180)
     return () => {
@@ -287,10 +301,8 @@ export function Targets(props: {
   }, [result, marketKey])
 
   // 게임이 여자 선수라고 알려 준 줄은 뺀다(세이브에서는 성별을 가려내지 못한다)
-  const rows = useMemo(
-    () => (result?.rows ?? []).filter((row) => !market.get(row.uid)?.female).map((row) => toRow(row, market.get(row.uid))),
-    [result, market]
-  )
+  const candidates = useMemo(() => (result?.rows ?? []).filter((row) => !market.get(row.uid)?.female), [result, market])
+  const rows = useMemo(() => candidates.map((row) => toRow(row, market.get(row.uid))), [candidates, market])
   const sorted = useMemo(() => sortRows(rows, sort), [rows, sort])
   const rowOf = useMemo(() => new Map(rows.map((row) => [row.idx, row])), [rows])
   /** 결과의 줄을 선수 고유 번호로 찾는다(표의 줄은 이 번호로 가리킨다) */
@@ -300,12 +312,13 @@ export function Targets(props: {
   /**
    * 줄의 선수를 선수 정보 창으로 연다. 먼저 그릴 값(표 줄의 칸)과 기준 한 줄(고른 자리 역할로 본 이 선수와 지금 주전의 차이)을 함께 넘긴다.
    * 기준 한 줄의 차이는 표의 '주전 대비' 칸과 같은 값(gapEff)이다. 에디터에서 열 수 있다.
+   * from은 어디서 열었는가다: 표의 줄(table)은 초점이 표에 남아 화살표로 줄을 옮기고, 줄 카드(list)는 창이 초점을 받아 Esc로 닫는다.
    */
-  const openPlayer = (uid: number): void => {
+  const openPlayer = (uid: number, from: OpenedFrom = 'table'): void => {
     const row = rowOf.get(uid)
     const candidate = candidateOf.get(uid)
     if (!row || !candidate) {
-      playerPanel.open('targets', { uid, from: 'table', canEdit: true })
+      playerPanel.open('targets', { uid, from, canEdit: true })
       return
     }
     const keys = keyAttributesOf(queryRole, settings.roleWeights)
@@ -318,7 +331,7 @@ export function Targets(props: {
       core: keys.filter((key) => key.core).map((key) => key.id),
       support: keys.filter((key) => !key.core).map((key) => key.id)
     })
-    playerPanel.open('targets', { uid, seed: seedFromRow(row, TARGET_COLUMNS), basis, from: 'table', canEdit: true })
+    playerPanel.open('targets', { uid, seed: seedFromRow(row, TARGET_COLUMNS), basis, from, canEdit: true })
   }
 
   // 미리보기 장면 ?pick=번호: 그 선수의 창을 연 채로 시작한다(앱에서는 늘 아무 일도 없다)
@@ -435,12 +448,132 @@ export function Targets(props: {
   if (slot.stale) facts.push(<span key="stale" className="ctx-note">{STALE_SLOT_NOTE}</span>)
   if (bench) facts.push(bench)
 
+  /** 자리를 고른다: 자리 저장소에 넣으면 전술판과 스쿼드도 그 자리를 본다 */
+  const pickSlot = (next: string): void => {
+    if (next === AUTO_SLOT) slotStore.set({ kind: 'auto' })
+    else if (next === MANUAL_SLOT) slotStore.set({ kind: 'manual' })
+    else {
+      const group = analysis?.groups.find((each) => each.id === next)
+      if (group) slotStore.set({ kind: 'slot', ref: { formation: formationId, index: group.slots[0] } })
+    }
+  }
+  const resetConditions = (): void => patch({ maxAge: '', onlyEligible: true, includeUnknownClub: false, expiringSoon: false })
+  const empty =
+    result === null || (loading && candidates.length === 0) ? (
+      <Loading busy what="영입 후보 목록" />
+    ) : (
+      <EmptyState
+        reason="filtered"
+        title="조건에 맞는 선수가 없습니다"
+        body={
+          category === 'free'
+            ? `이 세이브에는 이 자리에 맞는 소속 없는 선수가 없습니다${caGate !== null ? `(현재 능력 ${Math.round(caGate)} 이상이고 적합도가 주전 수준 근처인 선수가 없음)` : ''}. 유형을 “전체”로 바꾸거나 역할·나이 조건을 풀어 보세요.`
+            : '유형을 “전체”로 바꾸거나 역할·나이 조건을 풀어 보세요. 이름으로 찾으면 유형 자격과 상관없이 보여 줍니다.'
+        }
+        action={category === 'all' ? undefined : { label: '유형을 전체로 바꾸기', onClick: () => patch({ category: 'all' }) }}
+      />
+    )
+
+  const pageHead = (
+    <PageHead>
+      <h1>영입 후보</h1>
+      <span className="page-sub head-sub">{result?.saveName ? <MetaLine items={[`“${result.saveName}”의 모든 구단 선수`, sourceLabel]} /> : ''}</span>
+      <Segmented label="보기 방식" options={MODE_OPTIONS} value={mode} onChange={(next) => patch({ view: next })} />
+      {mode === 'list' && (
+        <>
+          <div className="spacer" />
+          <button type="button" className="btn" aria-haspopup="dialog" onClick={() => setMethodOpen(true)}>
+            점수 계산 방법
+          </button>
+        </>
+      )}
+    </PageHead>
+  )
+
+  if (mode === 'list') {
+    const side = analysis ? slotCards(analysis.groupsByNeed, activeSlot?.id ?? null, allSlots) : null
+    const head = targetsHead({
+      subject: activeSlot ? activeSlot.label : (ROLE_BY_ID[queryRole]?.label ?? ''),
+      category,
+      matched: result?.ok ? result.matched : 0,
+      shown: candidates.length,
+      better: betterCount(candidates),
+      bench: result?.ok ? result.bench : { starter: null, backup: null },
+      groupSlots: result?.ok ? (result.group?.slots ?? 1) : 1,
+      search
+    })
+    return (
+      <>
+        {pageHead}
+        <div className="tg-body">
+          <TargetsSide
+            cards={side ? side.cards : null}
+            more={side ? side.more : 0}
+            allSlots={allSlots}
+            onAllSlots={setAllSlots}
+            onPickSlot={(card) => pickSlot(card.id)}
+            note={slot.stale ? STALE_SLOT_NOTE : null}
+            manual={choice.kind === 'manual'}
+            roleId={roleId}
+            onRole={(next) => {
+              patch({ roleId: next })
+              if (analysis) pickSlot(MANUAL_SLOT)
+            }}
+            category={category}
+            counts={result?.ok ? result.counts : null}
+            onCategory={(next) => patch({ category: next })}
+            maxAge={maxAge}
+            onMaxAge={(next) => patch({ maxAge: next })}
+            onlyEligible={onlyEligible}
+            onOnlyEligible={(next) => patch({ onlyEligible: next })}
+            expiringSoon={expiringSoon}
+            onExpiringSoon={(next) => patch({ expiringSoon: next })}
+            includeUnknownClub={includeUnknownClub}
+            onIncludeUnknownClub={(next) => patch({ includeUnknownClub: next })}
+            search={search}
+            onSearch={(next) => patch({ search: next })}
+            changed={conditionsChanged}
+            onReset={resetConditions}
+          />
+          <div className="table-wrap tg-wrap">
+            <TargetsList
+              head={head}
+              rows={candidates}
+              market={market}
+              sigma={result?.ok ? (result.norm?.sigma ?? null) : null}
+              roleId={queryRole}
+              roleWeights={settings.roleWeights}
+              category={category}
+              ranked={result?.ok ? (result.ranked ?? null) : null}
+              openUid={openUid}
+              // 열려 있는 선수를 다시 누르면 닫는다(스쿼드의 선수 목록과 같다)
+              onOpen={(uid) => (openUid === uid ? playerPanel.close('targets') : openPlayer(uid, 'list'))}
+              onMethod={() => setMethodOpen(true)}
+              note={category === 'prospect' ? <p className="tg-head-note">{PROSPECT_UNCERTAINTY_LINE}</p> : undefined}
+              empty={empty}
+              resetKey={resetKey}
+            />
+            {/* 선수 정보 창: 1180px 이상에서는 목록 옆에 붙고, 좁으면 오른쪽에 얹힌다 */}
+            <DrawerDock route="targets" dataKey={dataKey} />
+          </div>
+        </div>
+        {result?.ok && (
+          <RecommendMethodDialog
+            open={methodOpen}
+            onClose={() => setMethodOpen(false)}
+            category={category}
+            baseline={result.baseline ?? null}
+            need={result.need ?? null}
+            norm={result.norm ?? null}
+          />
+        )}
+      </>
+    )
+  }
+
   return (
     <>
-      <PageHead>
-        <h1>영입 후보</h1>
-        <span className="page-sub head-sub">{result?.saveName ? <MetaLine items={[`“${result.saveName}”의 모든 구단 선수`, sourceLabel]} /> : ''}</span>
-      </PageHead>
+      {pageHead}
 
       <div className="targets-scroll">
         {/* ① 맥락 줄: 보강할 자리를 고르는 단추, 필요도, 기준 주전. 스쿼드와 같은 자리를 본다 */}
@@ -460,14 +593,7 @@ export function Targets(props: {
                     levelLabel: group.levelLabel
                   }))}
                   value={slotValue}
-                  onChange={(next) => {
-                    if (next === AUTO_SLOT) slotStore.set({ kind: 'auto' })
-                    else if (next === MANUAL_SLOT) slotStore.set({ kind: 'manual' })
-                    else {
-                      const group = analysis.groups.find((each) => each.id === next)
-                      if (group) slotStore.set({ kind: 'slot', ref: { formation: formationId, index: group.slots[0] } })
-                    }
-                  }}
+                  onChange={pickSlot}
                 />
               )}
               {activeSlot === null && (
@@ -547,7 +673,7 @@ export function Targets(props: {
             <span>계약 1년 이내만</span>
           </label>
           {conditionsChanged && (
-            <button type="button" className="btn ghost" onClick={() => patch({ maxAge: '', onlyEligible: true, includeUnknownClub: false, expiringSoon: false })}>
+            <button type="button" className="btn ghost" onClick={resetConditions}>
               조건 모두 풀기
             </button>
           )}
@@ -586,23 +712,8 @@ export function Targets(props: {
         )}
 
         <div className="table-wrap">
-          {result === null || (loading && rows.length === 0) ? (
-            <div className="table-empty">
-              <Loading busy what="영입 후보 목록" />
-            </div>
-          ) : sorted.length === 0 ? (
-            <div className="table-empty">
-              <EmptyState
-                reason="filtered"
-                title="조건에 맞는 선수가 없습니다"
-                body={
-                  category === 'free'
-                    ? `이 세이브에는 이 자리에 맞는 소속 없는 선수가 없습니다${caGate !== null ? `(현재 능력 ${Math.round(caGate)} 이상이고 적합도가 주전 수준 근처인 선수가 없음)` : ''}. 유형을 “전체”로 바꾸거나 역할·나이 조건을 풀어 보세요.`
-                    : '유형을 “전체”로 바꾸거나 역할·나이 조건을 풀어 보세요. 이름으로 찾으면 유형 자격과 상관없이 보여 줍니다.'
-                }
-                action={category === 'all' ? undefined : { label: '유형을 전체로 바꾸기', onClick: () => patch({ category: 'all' }) }}
-              />
-            </div>
+          {result === null || (loading && rows.length === 0) || sorted.length === 0 ? (
+            <div className="table-empty">{empty}</div>
           ) : (
             <PlayerTable
               id="targets"

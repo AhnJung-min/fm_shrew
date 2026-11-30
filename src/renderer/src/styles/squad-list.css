@@ -184,26 +184,10 @@ button.sl-tile:disabled {
   height: 28px;
   overflow: hidden;
 }
-.sl-chip {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 3px 0 9px;
-  border-radius: var(--radius-s);
-  background: var(--raised);
-  color: var(--text-2);
-  font-size: 13px;
-  white-space: nowrap;
-}
-.sl-row:hover .sl-chip,
-.sl-row[aria-pressed='true'] .sl-chip {
+/* 알약의 모양은 함께 쓰는 .attr-pill(table.css)이다. 줄이 밝아지면 알약은 한 단 어두운 면으로 */
+.sl-row:hover .attr-pill,
+.sl-row[aria-pressed='true'] .attr-pill {
   background: var(--surface);
-}
-.sl-chip .attr-chip {
-  min-width: 26px;
-  height: 22px;
 }
 /* 현재 → 잠재 능력: 숫자 둘과 막대(흰 막대가 현재, 그 뒤의 옅은 호박색이 잠재) */
 .sl-grow {

@@ -300,9 +300,33 @@
   font-weight: var(--fw-heavy);
   box-shadow: inset 0 0 0 1.5px var(--a4-edge);
 }
+
+/* 능력치 알약: 능력치 이름과 색 칸 숫자를 한 덩어리로(스쿼드 선수 목록과 영입 후보의 강점) */
+.attr-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 3px 0 9px;
+  border-radius: var(--radius-s);
+  background: var(--raised);
+  color: var(--text-2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.attr-pill .attr-chip {
+  min-width: 26px;
+  height: 22px;
+}
 :root[data-density='comfortable'] .attr-chip {
   height: 30px;
   min-width: 36px;
+}
+/* 알약 안의 숫자 칸은 줄 높이 설정과 상관없이 작은 크기다 */
+:root[data-density='comfortable'] .attr-pill .attr-chip {
+  height: 22px;
+  min-width: 26px;
 }
 .ranged {
   font-size: var(--fs-micro);

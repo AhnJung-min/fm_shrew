@@ -505,9 +505,11 @@ const firstRun = [
       { wait: 600 },
       { assert: "(() => { const box = document.querySelector('.dash-season').getBoundingClientRect(); return box.top >= 0 && box.top < innerHeight / 2 })()", message: '경기와 순위표 모두 보기를 누르면 경기 센터가 화면 위쪽으로 온다' },
       { eval: "document.querySelector('.page-body').scrollTop = 0" },
+      // 카드 머리의 자리 이름('수비형 미드 2자리')에서 자리 수를 뗀 말로 견준다(영입 후보의 카드는 '수비형 미드 (2자리)'라고 적는다)
+      { eval: "window.__recoSlot = document.querySelector('#dash-recommend .ds-side').textContent.trim().replace(/ \\d+자리$/, '')" },
       { click: { selector: '#dash-recommend .ds-act' } },
-      { wait: { until: `${NAV_CURRENT} === 'targets' && document.querySelector('.ctx-slot-name') !== null`, timeout: 10000 } },
-      { assert: "document.querySelector('.ctx-slot-auto') === null", message: '이 자리 후보 모두 보기를 누르면 영입 후보가 그 자리로 열린다' }
+      { wait: { until: `${NAV_CURRENT} === 'targets' && document.querySelector('.tg-slot[aria-pressed="true"] .tg-slot-name') !== null`, timeout: 10000 } },
+      { assert: "document.querySelector('.tg-slot[aria-pressed=\"true\"] .tg-slot-name').textContent.trim().startsWith(window.__recoSlot)", message: '이 자리 후보 모두 보기를 누르면 영입 후보가 그 자리로 열린다(그 자리 카드가 골라져 있다)' }
     ]
   },
   {

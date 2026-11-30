@@ -102,10 +102,11 @@ describe('screenState: 화면 밖 작은 저장소', () => {
 })
 
 describe('스쿼드와 영입 후보의 저장소', () => {
-  it('처음 값: 스쿼드는 선수 목록 보기(적합도 높은 순, 모든 선수)·전체 포지션·골키퍼와 계약 열 접음, 영입 후보는 즉시 전력·조건 하나만 켬(열린 선수와 보강할 자리는 여기 없다: playerPanel, slotStore)', () => {
+  it('처음 값: 스쿼드는 선수 목록 보기(적합도 높은 순, 모든 선수)·전체 포지션·골키퍼와 계약 열 접음, 영입 후보는 추천 순서 보기·즉시 전력·조건 하나만 켬(열린 선수와 보강할 자리는 여기 없다: playerPanel, slotStore)', () => {
     // 미리보기 장면 열쇠가 없는 시험 환경(주소가 없다)의 처음 값이다
     expect(squadScreen.get()).toEqual({ view: 'list', listSort: 'fit', listFilter: 'all', positionView: 'all', query: '', insightsOpen: false, hiddenGroups: ['goalkeeping', 'contract'], sort: null })
     expect(targetsScreen.get()).toEqual({
+      view: 'list',
       category: 'starter',
       maxAge: '',
       onlyEligible: true,
