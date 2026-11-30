@@ -304,7 +304,9 @@
     const nav = bar.querySelector('.nav')
     const tail = bar.querySelector('.topbar-end')
     const overflows = bar.scrollWidth > bar.clientWidth + 1 || (nav ? nav.scrollWidth > nav.clientWidth + 1 : false)
-    const free = nav && tail ? tail.getBoundingClientRect().left - nav.getBoundingClientRect().right : 0
+    // 아주 좁은 창에서는 메뉴 줄이 두 줄이다(탭이 아랫줄): 그때 남는 폭은 탭 줄 안에서 잰다
+    const twoRows = nav && tail ? nav.getBoundingClientRect().top >= tail.getBoundingClientRect().bottom - 1 : false
+    const free = !nav || !tail ? 0 : twoRows ? nav.clientWidth - [...nav.children].reduce((sum, el) => sum + el.getBoundingClientRect().width, 0) : tail.getBoundingClientRect().left - nav.getBoundingClientRect().right
     // 이름은 예전 결과와 견줄 수 있게 그대로 둔다: scrolls는 넘침, free는 남는 폭, height는 줄 높이
     sidebarFits = { scrolls: overflows, free: round(free), height: bar.offsetHeight, contentHeight: bar.offsetHeight }
   }

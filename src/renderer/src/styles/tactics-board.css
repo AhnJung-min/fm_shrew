@@ -360,23 +360,6 @@
   font-size: var(--fs-small);
   line-height: var(--lh-short);
 }
-/* 글 속의 작은 단추(점수 풀이 보기, 더 보기): 파란 글자에 밑줄 없이, 마우스를 올리면 밑줄 */
-.sp-link {
-  padding: 0 2px;
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  color: var(--accent-text);
-  font: inherit;
-  font-size: var(--fs-small);
-  font-weight: var(--fw-strong);
-  cursor: pointer;
-  white-space: nowrap;
-}
-.sp-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .sp-subline {
   display: flex;
   align-items: baseline;
@@ -440,30 +423,6 @@
   color: var(--text-2);
   font-size: var(--fs-micro);
   text-align: right;
-}
-.sp-score {
-  width: 44px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  background: var(--hover);
-  color: var(--text-2);
-  font-size: 20px;
-  font-weight: var(--fw-heavy);
-  letter-spacing: -0.02em;
-}
-.sp-score[data-kind='top'] {
-  background: var(--gold);
-  color: var(--gold-ink);
-}
-.sp-score[data-kind='good'] {
-  background: var(--a3-bg);
-  color: var(--a3-ink);
-}
-.sp-score[data-kind='bad'] {
-  background: var(--bad-soft);
-  color: var(--bad);
 }
 .sp-who {
   min-width: 0;

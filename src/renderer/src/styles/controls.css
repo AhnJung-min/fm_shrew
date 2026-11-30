@@ -381,3 +381,52 @@ kbd {
   margin-top: 8px;
 }
 
+
+/*
+  점수 색 칸: 줄 카드의 맨 앞에 놓는 44×38px 숫자 칸(전술판의 내 선수와 영입 후보, 대시보드의 영입 추천).
+  단계는 data-kind로 준다: top 호박색(강력 추천, 적합도 80 이상), good 파랑, bad 붉은색(약한 자리의 주전), 없으면 회색.
+  색만으로 알리지 않게 줄의 낭독 이름이나 풍선에 점수와 등급을 낱말로 적는다.
+*/
+.score-block {
+  width: 44px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 10px;
+  background: var(--hover);
+  color: var(--text-2);
+  font-size: 20px;
+  font-weight: var(--fw-heavy);
+  letter-spacing: -0.02em;
+}
+.score-block[data-kind='top'] {
+  background: var(--gold);
+  color: var(--gold-ink);
+}
+.score-block[data-kind='good'] {
+  background: var(--a3-bg);
+  color: var(--a3-ink);
+}
+.score-block[data-kind='bad'] {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+/* 글 속의 작은 단추(점수 풀이 보기, 더 보기, 접기): 파란 글자에 밑줄 없이, 마우스를 올리면 밑줄 */
+.text-btn {
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: var(--fw-strong);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.text-btn:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

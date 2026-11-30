@@ -2,6 +2,7 @@ import { basename } from 'node:path'
 import {
   ageStructure,
   buildBrief,
+  buildTodos,
   contractWindows,
   firstTeamPlayers,
   fitWageModel,
@@ -9,6 +10,7 @@ import {
   overpaidPlayers,
   recommendSlotOf,
   surplusReport,
+  todoNeedsOf,
   type ClubTeam,
   type DashboardData,
   type LoanEntry,
@@ -331,6 +333,18 @@ export class DashboardService {
       }
     }
 
+    // 브리핑과 오늘 할 일이 함께 쓰는 계약 요약
+    const expiring =
+      contracts.known > 0
+        ? {
+            known: contracts.known,
+            // 임대로 온 선수는 계약이 끝나는 선수와 따로 센다(시즌 끝에 원 소속 팀으로 돌아간다. 5회차)
+            count: contracts.within1y.filter((row) => !row.loan).length,
+            names: contracts.within1y.filter((row) => !row.loan).map((row) => row.name),
+            expired: contracts.expired.length,
+            loans: { count: contracts.within1y.filter((row) => row.loan).length, names: contracts.within1y.filter((row) => row.loan).map((row) => row.name) }
+          }
+        : null
     const brief = buildBrief({
       table,
       recent: season.recent,
@@ -338,17 +352,14 @@ export class DashboardService {
       need: slot
         ? { label: slot.label, roleLabel: slot.roleLabel, need: slot.need, level: slot.level, levelLabel: slot.levelLabel, reason: slot.reason, formation: analysis!.formation.label }
         : null,
-      expiring:
-        contracts.known > 0
-          ? {
-              known: contracts.known,
-              // 임대로 온 선수는 계약이 끝나는 선수와 따로 센다(시즌 끝에 원 소속 팀으로 돌아간다. 5회차)
-              count: contracts.within1y.filter((row) => !row.loan).length,
-              names: contracts.within1y.filter((row) => !row.loan).map((row) => row.name),
-              expired: contracts.expired.length,
-              loans: { count: contracts.within1y.filter((row) => row.loan).length, names: contracts.within1y.filter((row) => row.loan).map((row) => row.name) }
-            }
-          : null
+      expiring
+    })
+    // 오늘 할 일: 보강할 자리(전술판이 그 자리를 연다), 계약, 정리 후보, 주급 과다 의심
+    const todos = buildTodos({
+      needs: analysis ? todoNeedsOf(analysis, analysis.formation.id) : [],
+      expiring,
+      surplus: surplus.rows.map((row) => row.name),
+      overpaid: { names: over.rows.map((row) => row.name), total: over.total }
     })
 
     return {
@@ -363,6 +374,7 @@ export class DashboardService {
         clubUid: status.clubUid
       },
       brief,
+      todos,
       squad: { firstTeam: players.length, teams, loans, loanNote, ages },
       contracts: {
         known: contracts.known,

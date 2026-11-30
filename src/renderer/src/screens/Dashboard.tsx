@@ -1,4 +1,4 @@
-import { CircleCheck, Info, OctagonAlert, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { CircleCheck } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   NO_DASHBOARD,
@@ -7,31 +7,27 @@ import {
   type DashDate,
   type DashPlayer,
   type LoanEntry,
-  type SurplusRow,
-  type Tone
+  type SurplusRow
 } from '@shared/dashboard'
 import type { LinkStatus } from '@shared/game'
 import { bestRoleOf } from '@shared/depth'
 import { keyAttributesOf } from '@shared/keyAttributes'
 import { josa } from '@shared/korean'
 import { formatPounds } from '@shared/playerView'
-import { RECOMMEND_TIER_LABEL, REALISM_LABEL, TIER_MEANING } from '@shared/recommend'
 import type { SeasonResult } from '@shared/season'
 import type { Settings, SquadResult } from '@shared/types'
-import { benchLine } from '@shared/world'
 import { api } from '@/api'
 import { ClubLogo } from '@/components/ClubLogo'
+import { DashTop, type DashSection } from '@/components/DashTop'
 import { FirstRunGuide } from '@/components/FirstRunGuide'
 import { GameCards } from '@/components/GameCards'
 import { MetaLine } from '@/components/MetaLine'
-import { PlayerFace } from '@/components/PlayerFace'
 import { MenuNotice } from '@/components/shell/MenuNotice'
 import { PageHead } from '@/components/shell/PageHead'
 import { SeasonCenter } from '@/components/SeasonCenter'
-import { ScoreCell } from '@/components/table/ScoreCell'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Loading } from '@/components/ui/Loading'
-import { Tag, TIER_TONE, UnknownTag } from '@/components/ui/Tag'
+import { Tag, UnknownTag } from '@/components/ui/Tag'
 import { formatTime } from '@/lib/format'
 import { playerPanel, seedFromRow } from '@/lib/playerPanel'
 import { bestRoleBasis } from '@/lib/playerSummary'
@@ -39,9 +35,6 @@ import '@/styles/season.css'
 import '@/styles/dashboard.css'
 import { K } from '@shared/ledger'
 
-const TONE_WORD: Record<Tone, string> = { good: '좋음', warn: '주의', bad: '위험', info: '참고' }
-/** 톤은 색만이 아니라 아이콘과 글자로도 알린다 */
-const TONE_ICON: Record<Tone, LucideIcon> = { good: CircleCheck, warn: TriangleAlert, bad: OctagonAlert, info: Info }
 
 const dateText = (date: DashDate): string => `${date.year}.${date.month}.${date.day}`
 const isoDate = (date: DashDate): string => `${date.year}-${String(date.month).padStart(2, '0')}-${String(date.day).padStart(2, '0')}`
@@ -62,14 +55,13 @@ function Card(props: {
   hint: ReactNode
   source: string
   wide?: boolean
-  hero?: boolean
   action?: ReactNode
   children: ReactNode
 }) {
-  const { id, title, hint, source, wide, hero, action, children } = props
+  const { id, title, hint, source, wide, action, children } = props
   return (
     <section
-      className={['dash-card', wide ? 'wide' : '', hero ? 'hero' : ''].filter(Boolean).join(' ')}
+      className={wide ? 'dash-card wide' : 'dash-card'}
       aria-labelledby={id ? `${id}-title` : undefined}
       id={id}
     >
@@ -132,8 +124,10 @@ export function Dashboard(props: {
   onConnect: () => void
   onGoSquad: () => void
   onFindTargets: (slot: { formation: string; index: number }) => void
+  /** 할 일의 '전술판에서 보기': 전술판을 그 자리로 연다 */
+  onOpenTactics: (slot: { formation: string; index: number }) => void
 }) {
-  const { dataKey, link, settings, onConnect, onGoSquad, onFindTargets } = props
+  const { dataKey, link, settings, onConnect, onGoSquad, onFindTargets, onOpenTactics } = props
   const [data, setData] = useState<DashboardData | null>(null)
   const [season, setSeason] = useState<SeasonResult | null>(null)
   const [loading, setLoading] = useState(true)
@@ -251,6 +245,7 @@ export function Dashboard(props: {
         onOpen={openPlayer}
         onGoSquad={onGoSquad}
         onFindTargets={onFindTargets}
+        onOpenTactics={onOpenTactics}
         onRetrySeason={reload}
         seasonRef={seasonRef}
       />
@@ -263,11 +258,7 @@ export function Dashboard(props: {
         <h1>대시보드</h1>
         <span className="page-sub">구단 현황과 할 일을 한눈에 봅니다.</span>
         <div className="spacer" />
-        {info && (
-          <span className="faint num">
-            <MetaLine items={[info.club, info.saveName, saveSource]} />
-          </span>
-        )}
+        {info && <span className="page-sub head-sub num">{info.saveName}</span>}
       </PageHead>
       <div className="page-body dash">
         <MenuNotice />
@@ -287,12 +278,18 @@ function Cards(props: {
   onOpen: (player: Pick<DashPlayer, 'uid' | 'name'>) => void
   onGoSquad: () => void
   onFindTargets: (slot: { formation: string; index: number }) => void
+  onOpenTactics: (slot: { formation: string; index: number }) => void
   /** 경기 기록을 읽지 못했을 때 '다시 읽기' */
   onRetrySeason: () => void
   seasonRef: React.RefObject<HTMLDivElement | null>
 }) {
-  const { data, link, season, saveSource, abilitySource, loading, onOpen, onGoSquad, onFindTargets, onRetrySeason, seasonRef } = props
-  const { squad, contracts, surplus, overpaid, recommend, brief } = data
+  const { data, link, season, saveSource, abilitySource, loading, onOpen, onGoSquad, onFindTargets, onOpenTactics, onRetrySeason, seasonRef } = props
+  const { squad, contracts, surplus, overpaid } = data
+  /** 맨 위의 할 일과 줄인 카드의 단추: 아래의 자세한 카드로 내려간다 */
+  const jump = (id: DashSection): void => {
+    const target = id === 'dash-season' ? seasonRef.current : document.getElementById(id)
+    target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
   const loans = squad.loans
 
   const loanList = (title: string, list: LoanEntry[], empty: string): ReactNode => (
@@ -368,131 +365,9 @@ function Cards(props: {
 
   return (
     <>
-      <Card
-        wide
-        hero
-        id="dash-brief"
-        title="오늘의 브리핑"
-        hint="세이브에서 확인된 사실만 짧게 요약합니다. 자료가 없는 항목은 건너뜁니다."
-        source={saveSource}
-        action={
-          <button className="btn ghost" onClick={() => seasonRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-            현재 디비전 순위
-          </button>
-        }
-      >
-        {brief.length === 0 ? (
-          <EmptyState compact reason="first" title="이 세이브에서 요약할 만한 경기와 계약 자료를 찾지 못했습니다." />
-        ) : (
-          <ul className="brief">
-            {brief.map((line) => {
-              const ToneIcon = TONE_ICON[line.tone]
-              return (
-                <li key={line.id} className={`brief-${line.tone}`}>
-                  <span className="brief-tone">
-                    <ToneIcon size={15} aria-hidden="true" />
-                    {TONE_WORD[line.tone]}
-                  </span>
-                  <span>{line.text}</span>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </Card>
+      <DashTop data={data} season={season} saveSource={saveSource} onOpen={onOpen} onOpenTactics={onOpenTactics} onFindTargets={onFindTargets} onJump={jump} />
 
-      <Card
-        wide
-        id="dash-recommend"
-        title="영입 추천"
-        hint="지금 전술에서 보강이 가장 급한 자리의 즉시 전력 후보 3명입니다. 영입이 현실적인 후보 가운데 추천 점수가 높은 순서이고, 3명이 안 되면 나머지로 채워 “영입 현실성 낮음” 표지를 답니다. 추천 점수는 능력, 나이, 비용 부담, 영입 난이도를 합친 값입니다."
-        source={sourceOf(saveSource, abilitySource, '계약·몸값', '능력')}
-        action={
-          recommend.slot && (
-            <button className="btn" onClick={() => onFindTargets({ formation: recommend.slot!.formation, index: recommend.slot!.index })}>
-              목록 열기
-            </button>
-          )
-        }
-      >
-        {recommend.slot && (
-          <p className="rec-slot">
-            <MetaLine
-              items={[
-                <strong key="slot">
-                  {recommend.slot.label} ({recommend.slot.roleLabel})
-                </strong>,
-                <span key="need">
-                  보강 필요도 <span className="num">{recommend.slot.need}</span>점({recommend.slot.levelLabel})
-                </span>,
-                <span key="tier" className="faint">
-                  등급: {TIER_MEANING.starter}
-                </span>,
-                <span key="now" className="faint num">
-                  {benchLine(recommend.slot.bench, recommend.slot.groupSlots)}
-                </span>
-              ]}
-            />
-          </p>
-        )}
-        {!recommend.ok || recommend.rows.length === 0 ? (
-          // 분석하지 못했으면 문제, 분석했는데 조건에 맞는 선수가 없으면 걸러진 것이다
-          <EmptyState compact reason={recommend.ok ? 'filtered' : 'problem'} title={recommend.message ?? '추천할 선수를 찾지 못했습니다.'} />
-        ) : (
-          <ul className="rec-cards">
-            {recommend.rows.map((row) => {
-              return (
-                <li key={row.uid} className="rec-card">
-                  <div className="rec-top">
-                    <PlayerFace uid={row.uid} name={row.name} size={44} />
-                    <div className="rec-who">
-                      <strong>
-                        <Who player={row} onOpen={onOpen} />
-                      </strong>
-                      <span className="faint">
-                        <MetaLine items={[row.age !== null ? `${row.age}세` : '', row.position]} />
-                      </span>
-                    </div>
-                    {/* 굵은 숫자와 등급 태그(표의 점수 칸과 같은 부품). 숫자에는 색을 입히지 않고 뜻 색은 태그에만 쓴다 */}
-                    <div className="rec-total">
-                      <ScoreCell value={Math.round(row.total)} tag={{ text: RECOMMEND_TIER_LABEL[row.tier], tone: TIER_TONE[row.tier] }} />
-                    </div>
-                  </div>
-                  <div className="rec-club">
-                    <ClubLogo uid={row.clubUid} size={20} />
-                    <span>{row.club || `소속 ${NO_INFO}`}</span>
-                    {row.loanedTo && <span className="faint">임대 중: {row.loanedTo}</span>}
-                    {row.realism.low && (
-                      <Tag tone="warn" tip={row.realism.reasons.join(' / ')}>
-                        {REALISM_LABEL}
-                      </Tag>
-                    )}
-                  </div>
-                  {row.realism.low && <p className="faint">{row.realism.reasons.join('. ')}. 등급은 고려까지로 제한했습니다.</p>}
-                  <p className="faint num">
-                    <MetaLine
-                      items={[
-                        `현재 능력 ${row.ca}`,
-                        `잠재 ${row.pa}`,
-                        // 영입 후보 표의 "주전 대비"와 같은 값(숙련·나이를 감안한 비교 점수 - 주전 기준). 화면 적합도끼리의 차이는 마우스 설명으로만 보여 준다
-                        row.gapEff !== null && (
-                          <span
-                            key="gap"
-                            data-tip={row.gap !== null ? `화면에 보이는 적합도끼리는 ${row.gap > 0 ? '+' : row.gap < 0 ? '−' : ''}${Math.abs(row.gap).toFixed(1)}` : undefined}
-                          >
-                            주전과 적합도 {row.gapEff > 0 ? '+' : ''}
-                            {row.gapEff.toFixed(1)}
-                          </span>
-                        )
-                      ]}
-                    />
-                  </p>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </Card>
+      <h2 className="dash-more-title">자세히 보기</h2>
 
       <Card
         wide

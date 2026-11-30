@@ -1,6 +1,7 @@
 import {
   ageStructure,
   buildBrief,
+  buildTodos,
   contractWindows,
   expectedWage,
   firstTeamPlayers,
@@ -9,6 +10,7 @@ import {
   overpaidPlayers,
   recommendSlotOf,
   surplusReport,
+  todoNeedsOf,
   type DashboardData,
   type LoanEntry
 } from '@shared/dashboard'
@@ -466,6 +468,16 @@ export function mockDashboard(empty: boolean, settings: { formation: string; slo
   const loanedIn = new Set([MOCK_LOAN_IN])
   const over = overpaidPlayers(players, fit, loanedIn)
 
+  // 브리핑과 오늘 할 일이 함께 쓰는 계약 요약과 정리 후보(실제 앱과 같은 순수 계산)
+  const expiring = {
+    known: contracts.known,
+    count: contracts.within1y.filter((row) => !row.loan).length,
+    names: contracts.within1y.filter((row) => !row.loan).map((row) => row.name),
+    expired: contracts.expired.length,
+    loans: { count: contracts.within1y.filter((row) => row.loan).length, names: contracts.within1y.filter((row) => row.loan).map((row) => row.name) }
+  }
+  const surplus = surplusReport({ players, rows: squad.rows, columns: squad.columns, analysis, roleWeights: {}, norms: squad.roleNorms, wageModel: fit, loanedIn })
+
   const candidates = mockCandidates(
     {
       roleId: need.slot.roleId, category: 'starter', maxAge: null, onlyEligible: true, includeUnknownClub: false, search: '', expiringWithinMonths: null,
@@ -485,14 +497,9 @@ export function mockDashboard(empty: boolean, settings: { formation: string; slo
       recent: season.recent,
       next: season.upcoming[0] ?? null,
       need: { label: slot.label, roleLabel: slot.roleLabel, need: slot.need, level: slot.level, levelLabel: slot.levelLabel, reason: slot.reason, formation: analysis.formation.label },
-      expiring: {
-        known: contracts.known,
-        count: contracts.within1y.filter((row) => !row.loan).length,
-        names: contracts.within1y.filter((row) => !row.loan).map((row) => row.name),
-        expired: contracts.expired.length,
-        loans: { count: contracts.within1y.filter((row) => row.loan).length, names: contracts.within1y.filter((row) => row.loan).map((row) => row.name) }
-      }
+      expiring
     }),
+    todos: buildTodos({ needs: todoNeedsOf(analysis, analysis.formation.id), expiring, surplus: surplus.rows.map((row) => row.name), overpaid: { names: over.rows.map((row) => row.name), total: over.total } }),
     squad: {
       firstTeam: players.length,
       teams: [
@@ -504,7 +511,7 @@ export function mockDashboard(empty: boolean, settings: { formation: string; slo
       ages: ageStructure(players)
     },
     contracts: { known: contracts.known, expired: contracts.expired, within1y: contracts.within1y, within2y: contracts.within2y, wageWithin1y: contracts.wageWithin1y },
-    surplus: { ok: true, formation: analysis.formation.label, ...surplusReport({ players, rows: squad.rows, columns: squad.columns, analysis, roleWeights: {}, norms: squad.roleNorms, wageModel: fit, loanedIn }) },
+    surplus: { ok: true, formation: analysis.formation.label, ...surplus },
     overpaid: { ok: true, model: { ...fit, scope: 'league', teams: 8 }, rows: over.rows, total: over.total },
     recommend: {
       ok: true,

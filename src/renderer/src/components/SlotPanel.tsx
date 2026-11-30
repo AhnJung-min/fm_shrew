@@ -87,7 +87,7 @@ export function SlotPanel(props: {
         <p className="sp-reason">
           {slot.reason}{' '}
           {!open && (
-            <button type="button" className="sp-link" aria-expanded={false} onClick={() => setOpen(true)}>
+            <button type="button" className="text-btn" aria-expanded={false} onClick={() => setOpen(true)}>
               점수 풀이 보기
             </button>
           )}
@@ -128,7 +128,7 @@ export function SlotPanel(props: {
             내 선수 <span>이 자리를 뛸 수 있는 선수 {slot.eligible}명</span>
           </h3>
           {slot.options.length > BOARD_MINE && (
-            <button type="button" className="sp-link" aria-expanded={allMine} onClick={() => setAllMine(!allMine)}>
+            <button type="button" className="text-btn" aria-expanded={allMine} onClick={() => setAllMine(!allMine)}>
               {allMine ? '접기' : `${slot.options.length - BOARD_MINE}명 더 보기`}
             </button>
           )}
@@ -146,7 +146,7 @@ export function SlotPanel(props: {
                   onClick={() => onPickMine(option.idx)}
                   aria-label={`${option.name}, ${ROLE_WORD[option.role]}, 적합도 ${Math.round(option.score)}점${option.uncertain ? '(추정)' : ''}. ${option.note} 선수 정보 열기`}
                 >
-                  <span className="sp-score num" data-kind={option.role === 'starter' && weak ? 'bad' : fitKind(option.score)}>
+                  <span className="score-block num" data-kind={option.role === 'starter' && weak ? 'bad' : fitKind(option.score)}>
                     <span className={option.uncertain ? 'tp-est' : undefined} data-tip={option.uncertain ? ESTIMATE_TIP : undefined}>
                       {Math.round(option.score)}
                     </span>
@@ -199,7 +199,7 @@ export function SlotPanel(props: {
                       onClick={() => onPickCandidate(row)}
                       aria-label={`${row.name}, 추천 점수 ${Math.round(row.recommend.total)}점, ${row.age !== null ? `${row.age}세, ` : ''}${club || `소속 ${UNKNOWN_WORD}`}, 이적료 ${money.fee || UNKNOWN_WORD}, 주급 ${money.wage || UNKNOWN_WORD}${gap ? `, 주전 대비 ${gap}점` : ''}. 선수 정보 열기`}
                     >
-                      <span className="sp-score num" data-kind={tierKind(row.tier)}>
+                      <span className="score-block num" data-kind={tierKind(row.tier)}>
                         {Math.round(row.recommend.total)}
                       </span>
                       <span className="sp-who">

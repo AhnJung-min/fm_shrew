@@ -377,13 +377,13 @@ const firstRun = [
       { wait: { until: "document.querySelector('.first-run') !== null" } },
       { assert: "document.querySelector('.menu-notice') === null", message: '다시 읽어도 다시 보이지 않는다' },
       { goto: url('dashboard'), fresh: true },
-      { wait: { until: "document.querySelector('#dash-brief') !== null" } },
+      { wait: { until: "document.querySelector('.dash-top') !== null" } },
       { assert: "document.querySelector('.menu-notice') === null", message: '세이브를 적용한 대시보드에서도 다시 보이지 않는다' },
       // 기억을 비우면(새 설치) 채워진 대시보드 맨 위에도 한 번 보인다
       ...FRESH(url('dashboard')),
-      { wait: { until: "document.querySelector('#dash-brief') !== null" } },
+      { wait: { until: "document.querySelector('.dash-top') !== null" } },
       { assert: "document.querySelector('.dash > .menu-notice') !== null && document.querySelector('.dash').firstElementChild === document.querySelector('.menu-notice')", message: '채워진 대시보드에서는 맨 위에 한 줄로 보인다' },
-      { assert: "document.querySelector('.menu-notice').getBoundingClientRect().width >= document.querySelector('#dash-brief').getBoundingClientRect().width - 1", message: '알림은 카드와 같은 폭을 다 쓴다' }
+      { assert: "document.querySelector('.menu-notice').getBoundingClientRect().width >= document.querySelector('.dash-top').getBoundingClientRect().width - 1", message: '알림은 카드와 같은 폭을 다 쓴다' }
     ]
   },
   {
@@ -405,20 +405,29 @@ const firstRun = [
     viewport: '1304x800',
     steps: [
       ...FRESH(url('dashboard')),
-      { wait: { until: "document.querySelector('#dash-brief') !== null" } },
-      { assert: "document.querySelector('.first-run') === null", message: '세이브를 적용하고 내 팀을 알면 길잡이가 없고 브리핑이 온다' },
+      { wait: { until: "document.querySelector('.dash-top') !== null" } },
+      { assert: "document.querySelector('.first-run') === null", message: '세이브를 적용하고 내 팀을 알면 길잡이가 없고 구단 현황과 할 일이 온다' },
       { wait: { until: "document.querySelector('.game-cards .gc-grid') !== null", timeout: 8000 } },
       { assert: NO_OLD_WORDS, message: '채워진 대시보드에도 옛 말이 없다' },
       { assert: "document.querySelectorAll('.main [title]').length === 0", message: '대시보드에 기본 풍선(title)이 하나도 없다(풍선은 data-tip이다)' },
+      // 맨 위: 구단 현황 띠와 오늘 할 일
+      { assert: "document.querySelector('.dh .dh-big').textContent.trim().length > 0 && /^\\d+$/.test(document.querySelector('.dh-rank-num').textContent.trim())", message: '맨 위에 구단 현황 띠가 있다(구단 이름, 리그 순위)' },
+      { assert: "document.querySelectorAll('.dh-form li').length >= 1 && [...document.querySelectorAll('.dh-form li')].every((el) => ['승', '무', '패'].includes(el.textContent.trim())) && /최근 \\d+경기/.test(document.querySelector('.dh-form').getAttribute('aria-label'))", message: '최근 경기는 칸마다 글자(승, 무, 패)가 있고 낭독 이름이 차례를 말한다(색만으로 알리지 않는다)' },
       {
-        assert: "document.querySelectorAll('.rec-card .rec-total .score-cell').length === document.querySelectorAll('.rec-card').length && document.querySelectorAll('.rec-card').length > 0",
-        message: '영입 추천 줄마다 점수 칸(ScoreCell)이 하나씩 있다'
+        assert: "(() => { const cards = [...document.querySelectorAll('.dt-card')]; return cards.length >= 1 && cards.length <= 3 && cards.every((el) => el.querySelector('.ui-tag') && el.querySelector('.dt-title').textContent.trim().length > 0) })()",
+        message: '오늘 할 일 카드는 셋까지이고 카드마다 어조 낱말(시급, 주의, 참고, 좋음)과 할 일 한 문장이 있다'
+      },
+      { assert: "document.querySelector('.dt-card').dataset.tone === 'bad' && document.querySelector('.dt-card .ui-tag').textContent.trim() === '시급' && document.querySelector('.dt-card .dt-act').textContent.trim() === '전술판에서 보기'", message: '가장 급한 할 일(보강할 자리)이 맨 앞이고 전술판으로 가는 단추가 있다' },
+      { assert: "document.querySelectorAll('h1').length === 1 && [...document.querySelectorAll('.dash-top h2')].map((el) => el.firstChild.textContent.trim()).join() === '오늘 할 일,영입 추천,정리 후보,리그 순위,계약이 곧 끝나는 선수'", message: '맨 위 덩어리의 구역 제목은 오늘 할 일, 영입 추천, 정리 후보, 리그 순위, 계약이 곧 끝나는 선수다' },
+      {
+        assert: "document.querySelectorAll('.rec-card .rec-total.score-block').length === document.querySelectorAll('.rec-card').length && document.querySelectorAll('.rec-card').length > 0",
+        message: '영입 추천 줄마다 점수 색 칸이 하나씩 있다'
       },
       {
-        assert: "[...document.querySelectorAll('.rec-total .score-cell-value')].every((el) => getComputedStyle(el).fontWeight === '800' && getComputedStyle(el).color === getComputedStyle(el.closest('.rec-card')).color)",
-        message: '점수 숫자는 가장 굵은 800이고 색을 입히지 않았다(카드 글자색 그대로)'
+        assert: "[...document.querySelectorAll('.rec-total')].every((el) => getComputedStyle(el).fontWeight === '800' && /추천 점수 \\d+점, (강력 추천|추천|고려|보류)/.test(el.getAttribute('data-tip')))",
+        message: '점수 숫자는 가장 굵은 800이고, 색 칸의 등급은 풍선에 낱말로 적혀 있다(색만으로 알리지 않는다)'
       },
-      { assert: "[...document.querySelectorAll('.rec-total .ui-tag')].every((el) => el.textContent.trim().length > 0)", message: '점수 아래에 등급 태그가 있다' },
+      { assert: "document.querySelector('.ds-table .mine') !== null && document.querySelector('.ds-table .mine').getAttribute('aria-current') === 'true' && document.querySelectorAll('.ds-table tbody tr').length <= 6", message: '줄인 순위표는 여섯 줄까지이고 내 팀 줄이 표시돼 있다' },
       { assert: "document.querySelectorAll('.rec-tier').length === 0", message: '옛 등급 글자(.rec-tier)가 남아 있지 않다' },
       {
         assert: "[...document.querySelectorAll('#dash-overpaid .rank li p.num .money')].length > 0 && [...document.querySelectorAll('#dash-overpaid .rank li p.num .money')].every((el) => getComputedStyle(el).whiteSpace === 'nowrap')",
@@ -457,12 +466,57 @@ const firstRun = [
     ]
   },
   {
+    // 채워진 대시보드의 맨 위: 할 일 카드의 단추가 그 일을 하는 곳으로 가고, 줄인 카드의 단추가 아래의 자세한 카드로 내려간다
+    name: 'dash-todos',
+    viewport: '1304x800',
+    steps: [
+      ...FRESH(url('dashboard')),
+      { wait: { until: "document.querySelector('.dash-top') !== null" } },
+      // 더 보기: 할 일은 처음에 셋, 누르면 모두, 다시 누르면 셋
+      { assert: "document.querySelectorAll('.dt-card').length === 3 && /^\\d+개 더 보기$/.test(document.querySelector('.dt-head .text-btn').textContent.trim())", message: '할 일이 셋보다 많으면 셋만 보이고 더 보기 단추가 있다' },
+      { click: '.dt-head .text-btn' },
+      { assert: "document.querySelectorAll('.dt-card').length > 3 && document.querySelector('.dt-head .text-btn').textContent.trim() === '접기' && document.querySelector('.dt-head .text-btn').getAttribute('aria-expanded') === 'true'", message: '더 보기를 누르면 할 일이 모두 보이고 단추가 접기가 된다' },
+      {
+        assert: "(() => { const rank = { bad: 0, warn: 1, info: 2, good: 3 }; const tones = [...document.querySelectorAll('.dt-card')].map((el) => rank[el.dataset.tone]); return tones.every((t, i) => i === 0 || t >= tones[i - 1]) })()",
+        message: '할 일은 급한 순(시급, 주의, 참고)으로 놓인다'
+      },
+      { assert: "[...document.querySelectorAll('.dt-card')].every((el) => el.querySelector('.ui-tag').textContent.trim() === { bad: '시급', warn: '주의', info: '참고', good: '좋음' }[el.dataset.tone])", message: '카드마다 왼쪽 띠의 색과 같은 뜻의 낱말 표지가 있다(색만으로 알리지 않는다)' },
+      // 계약 보기: 아래의 계약 만료 예정 카드로 내려간다
+      { eval: "window.__before = document.querySelector('.page-body').scrollTop" },
+      { click: { selector: '.dt-act', text: '계약 보기' } },
+      { wait: { until: "document.querySelector('.page-body').scrollTop > window.__before + 100", timeout: 4000 } },
+      { wait: 700 },
+      { assert: "(() => { const box = document.querySelector('#dash-contracts').getBoundingClientRect(); return box.top >= 0 && box.top < innerHeight / 2 })()", message: '계약 보기를 누르면 계약 만료 예정 카드가 화면 위쪽으로 온다' },
+      // 전술판에서 보기: 전술판이 그 자리를 고른 채 열린다
+      { eval: "document.querySelector('.page-body').scrollTop = 0" },
+      { eval: "window.__todo = document.querySelector('.dt-card .dt-title').textContent.trim()" },
+      { click: '.dt-card .dt-act' },
+      { wait: { until: `${NAV_CURRENT} === 'tactics' && document.querySelector('.sp') !== null`, timeout: 8000 } },
+      { assert: "window.__todo.startsWith(document.querySelector('.sp-big').textContent.trim().replace(/ \\d+$/, ''))", message: '전술판에서 보기를 누르면 전술판이 할 일에 적힌 그 자리를 고른 채 열린다' },
+      { assert: "document.querySelector('.tb-slot[aria-pressed=\"true\"]') !== null", message: '경기장에 그 자리가 골라져 있다' },
+      { key: 'Alt+ArrowLeft' },
+      { wait: { until: `${NAV_CURRENT} === 'dashboard' && document.querySelector('.dash-top') !== null` } },
+      // 줄인 카드의 단추. 아래 카드들이 다 그려진 뒤에 누른다(구단 카드가 늦게 채워지면 내려가는 동안 자리가 밀린다)
+      { wait: { until: "document.querySelector('.game-cards .gc-grid') !== null", timeout: 8000 } },
+      { wait: 300 },
+      { click: { selector: '#dash-standing .ds-act' } },
+      // 부드럽게 내려가는 동안 기다린다(경기 센터는 멀리 아래에 있다)
+      { wait: { until: "document.querySelector('.dash-season').getBoundingClientRect().top < innerHeight / 2", timeout: 5000 } },
+      { wait: 600 },
+      { assert: "(() => { const box = document.querySelector('.dash-season').getBoundingClientRect(); return box.top >= 0 && box.top < innerHeight / 2 })()", message: '경기와 순위표 모두 보기를 누르면 경기 센터가 화면 위쪽으로 온다' },
+      { eval: "document.querySelector('.page-body').scrollTop = 0" },
+      { click: { selector: '#dash-recommend .ds-act' } },
+      { wait: { until: `${NAV_CURRENT} === 'targets' && document.querySelector('.ctx-slot-name') !== null`, timeout: 10000 } },
+      { assert: "document.querySelector('.ctx-slot-auto') === null", message: '이 자리 후보 모두 보기를 누르면 영입 후보가 그 자리로 열린다' }
+    ]
+  },
+  {
     name: 'first-run-reading',
     viewport: '1304x800',
     steps: [
       // 값이 도는 동안: 0.2초 안에 끝나는 일에는 읽는 중 표시를 띄우지 않고, 끝나면 사라진다
       ...FRESH(url('dashboard')),
-      { wait: { until: "document.querySelector('#dash-brief') !== null" } },
+      { wait: { until: "document.querySelector('.dash-top') !== null" } },
       { wait: { until: "document.querySelector('.game-cards .gc-grid') !== null", timeout: 8000 } },
       { assert: "document.querySelector('.ui-loading') === null", message: '값이 다 오면 읽는 중 표시가 남아 있지 않다' }
     ]
@@ -474,7 +528,7 @@ const firstRun = [
       // 읽지 못한 뒤 '다시 읽기'를 누르면 옛 오류 화면이 그대로 남지 않고(단추가 듣지 않는 것처럼 보인다) 읽는 중 표시가 뜬다.
       // 값이 오지 않는 상태는 미리보기의 읽기 함수를 같은 모듈 객체에서 바꿔 끼워 만든다(goto로 다시 읽으면 원래대로 돌아온다)
       ...FRESH(url('dashboard')),
-      { wait: { until: "document.querySelector('#dash-brief') !== null" } },
+      { wait: { until: "document.querySelector('.dash-top') !== null" } },
       // (1) 구단 자료를 읽지 못했을 때
       API_SWAP("api.worldDashboard = async () => { throw new Error('probe') }"),
       ...REMOUNT_DASHBOARD,
@@ -485,7 +539,7 @@ const firstRun = [
       { assert: "document.querySelector('.dash-wide .ui-empty') === null", message: "구단 자료: '다시 읽기'를 누르면 옛 오류 화면이 사라진다(눌렀다는 것이 보인다)" },
       { wait: { until: "document.querySelector('.dash-wide .ui-loading') !== null", timeout: 3000 } },
       { assert: "document.querySelector('.dash-wide .ui-loading').textContent === '구단 자료 읽는 중입니다'", message: '구단 자료: 오래 걸리면 읽는 중 표시가 뜬다' },
-      { wait: { until: "document.querySelector('#dash-brief') !== null", timeout: 8000 } },
+      { wait: { until: "document.querySelector('.dash-top') !== null", timeout: 8000 } },
       { assert: "document.querySelector('.dash-wide .ui-empty') === null && document.querySelector('.dash-wide .ui-loading') === null", message: '구단 자료: 읽기가 끝나면 값으로 채워진다' },
       // (2) 경기 기록을 읽지 못했을 때(구단 자료는 잘 읽는다)
       API_SWAP("api.worldDashboard = window.__fmbApi.worldDashboard; api.worldSeason = async () => { throw new Error('probe') }"),

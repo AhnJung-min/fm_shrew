@@ -170,13 +170,27 @@ export function App() {
     navigate('targets')
   }
 
+  /** 대시보드의 '전술판에서 보기': 그 자리를 자리 저장소에 두고 전술판으로 간다 */
+  const openTactics = (slot: { formation: string; index: number }): void => {
+    slotStore.set({ kind: 'slot', ref: slot })
+    navigate('tactics')
+  }
+
   return (
     <div className="app">
       <TopBar route={route} onNavigate={navigate} link={link} />
       <main className="main" ref={mainRef} tabIndex={-1} style={{ outline: 'none' }}>
         {blockedTitle && <SaveProblem title={blockedTitle} check={check} onConnect={() => navigate('home')} />}
         {!blockedTitle && route === 'dashboard' && (
-          <Dashboard dataKey={dataKey} link={link} settings={settings} onConnect={() => navigate('home')} onGoSquad={() => navigate('squad')} onFindTargets={findTargets} />
+          <Dashboard
+            dataKey={dataKey}
+            link={link}
+            settings={settings}
+            onConnect={() => navigate('home')}
+            onGoSquad={() => navigate('squad')}
+            onFindTargets={findTargets}
+            onOpenTactics={openTactics}
+          />
         )}
         {route === 'home' && <Home status={status} link={link} onNavigate={navigate} />}
         {!blockedTitle && route === 'tactics' && (

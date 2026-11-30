@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   ageStructure,
   buildBrief,
+  buildTodos,
   contractWindows,
   expectedWage,
   firstTeamPlayers,
@@ -10,7 +11,10 @@ import {
   overpaidPlayers,
   surplusReport,
   surplusScore,
-  type FirstTeamPlayer
+  todoNeedsOf,
+  type FirstTeamPlayer,
+  type TodoInput,
+  type TodoNeed
 } from '@shared/dashboard'
 import { FM26_CATALOG } from '@shared/catalogFm26'
 import type { RoleNorm, RoleNorms } from '@shared/norms'
@@ -22,7 +26,7 @@ import { analyseTactic } from '@shared/tactic'
 import { presetTactic } from '@shared/tacticModel'
 import type { PlayerRow } from '@shared/types'
 import { loanLender, loanParent, type SaveContract } from '../src/main/save/contracts'
-import { mockSquad } from '../src/renderer/src/lib/mockWorld'
+import { mockDashboard, mockSquad } from '../src/renderer/src/lib/mockWorld'
 import { K } from '@shared/ledger'
 
 const player = (over: Partial<FirstTeamPlayer> & { uid: number }): FirstTeamPlayer => ({
@@ -673,5 +677,140 @@ describe('임대 선수 가리기', () => {
     expect(loanLender([rec(10, 100, 181), { ...rec(20, 174, null), start: { year: 2026, day: 200 } }], today, 20)).toBeNull()
     // 임대받은 팀이 선수의 현재 소속이 아니면 임대로 보지 않는다
     expect(loanLender([rec(10, 100, 181), rec(20, 174, null)], today, 30)).toBeNull()
+  })
+})
+
+describe('오늘 할 일(buildTodos)', () => {
+  const need = (over: Partial<TodoNeed> = {}): TodoNeed => ({ label: '수비형 미드', need: 81.5, level: 'urgent', reason: '주전의 적합도가 낮습니다.', formation: '4-2-3-1', index: 4, ...over })
+  const nothing: TodoInput = { needs: [], expiring: null, surplus: [], overpaid: { names: [], total: 0 } }
+
+  it('시급한 자리는 맨 앞의 할 일이고 전술판의 그 자리를 여는 단추가 있다', () => {
+    const [first] = buildTodos({ ...nothing, needs: [need()] })
+    expect(first).toMatchObject({ id: 'need', tone: 'bad', badge: '시급', title: '수비형 미드를 보강해야 합니다' })
+    expect(first.body).toBe('보강 필요도 82점. 주전의 적합도가 낮습니다.')
+    expect(first.action).toEqual({ kind: 'tactics', label: '전술판에서 보기', slot: { formation: '4-2-3-1', index: 4 } })
+  })
+
+  it('조사는 받침에 맞춘다(왼쪽 수비를, 최전방을)', () => {
+    expect(buildTodos({ ...nothing, needs: [need({ label: '왼쪽 수비' })] })[0].title).toBe('왼쪽 수비를 보강해야 합니다')
+    expect(buildTodos({ ...nothing, needs: [need({ label: '최전방' })] })[0].title).toBe('최전방을 보강해야 합니다')
+  })
+
+  it('보강 권장은 주의로, "권합니다"라고 적는다', () => {
+    const [first] = buildTodos({ ...nothing, needs: [need({ level: 'recommended', need: 42 })] })
+    expect(first).toMatchObject({ id: 'need', tone: 'warn', badge: '주의', title: '수비형 미드 보강을 권합니다' })
+  })
+
+  it('보통 이하인 자리는 할 일이 아니다: 급히 할 일이 없다는 좋음 하나가 나오고, 가장 높은 자리를 알려 준다', () => {
+    for (const level of ['normal', 'fine'] as const) {
+      const todos = buildTodos({ ...nothing, needs: [need({ level, need: 20 })] })
+      expect(todos).toHaveLength(1)
+      expect(todos[0]).toMatchObject({ id: 'calm', tone: 'good', badge: '좋음', title: '지금 급히 할 일은 없습니다', body: '보강 필요도가 가장 높은 자리는 수비형 미드(20점)입니다.' })
+      expect(todos[0].action?.kind).toBe('tactics')
+    }
+    expect(buildTodos(nothing)).toEqual([{ id: 'calm', tone: 'good', badge: '좋음', title: '지금 급히 할 일은 없습니다', body: '', action: null }])
+  })
+
+  it('둘째 자리도 보강 권장 이상이면 한 단계 낮춰 적는다(시급 → 주의, 보강 권장 → 참고)', () => {
+    const both = buildTodos({ ...nothing, needs: [need(), need({ label: '왼쪽 수비', need: 65, index: 6 })] })
+    expect(both.map((item) => [item.id, item.tone])).toEqual([
+      ['need', 'bad'],
+      ['need2', 'warn']
+    ])
+    expect(both[1]).toMatchObject({ title: '왼쪽 수비도 보강이 필요합니다', action: { kind: 'tactics', slot: { formation: '4-2-3-1', index: 6 } } })
+    const calmer = buildTodos({ ...nothing, needs: [need(), need({ label: '왼쪽 수비', level: 'recommended', need: 40, index: 6 })] })
+    expect(calmer[1]).toMatchObject({ id: 'need2', tone: 'info', badge: '참고' })
+    // 둘째 자리가 보통이면 적지 않는다
+    expect(buildTodos({ ...nothing, needs: [need(), need({ label: '왼쪽 수비', level: 'normal', need: 20 })] })).toHaveLength(1)
+    // 첫 자리가 급하지 않으면 둘째 자리도 적지 않는다(필요도가 높은 순이라 둘째가 더 급할 수 없다)
+    expect(buildTodos({ ...nothing, needs: [need({ level: 'normal', need: 20 }), need({ label: '왼쪽 수비', level: 'normal', need: 18 })] })[0].id).toBe('calm')
+  })
+
+  it('계약: 12개월 안에 끝나는 선수의 수와 이름 셋, 나머지는 "외 N명"', () => {
+    const [item] = buildTodos({ ...nothing, expiring: { known: 20, count: 9, names: ['가', '나', '다', '라', '마', '바', '사', '아', '자'] } })
+    expect(item).toMatchObject({ id: 'contracts', tone: 'warn', badge: '주의', title: '1군 9명의 계약이 12개월 안에 끝납니다', body: '가, 나, 다 외 6명입니다.' })
+    expect(item.action).toEqual({ kind: 'contracts', label: '계약 보기' })
+    // 둘뿐이면 참고다
+    expect(buildTodos({ ...nothing, expiring: { known: 20, count: 2, names: ['가', '나'] } })[0]).toMatchObject({ tone: 'info', body: '가, 나입니다.' })
+  })
+
+  it('계약: 임대로 온 선수와 이미 끝난 선수를 따로 적고, 임대 선수도 합쳐 어조를 정한다', () => {
+    const [item] = buildTodos({ ...nothing, expiring: { known: 20, count: 2, names: ['가', '나'], expired: 1, loans: { count: 1, names: ['임대생'] } } })
+    expect(item.tone).toBe('warn')
+    expect(item.body).toBe('가, 나입니다. 임대로 온 임대생은 시즌 끝에 원 소속 팀으로 돌아갑니다. 이미 계약이 끝난 선수가 1명 있습니다.')
+  })
+
+  it('계약: 12개월 안에 끝나는 선수는 없어도 이미 끝난 선수나 임대 복귀가 있으면 참고로 적고, 아무것도 없으면 적지 않는다', () => {
+    expect(buildTodos({ ...nothing, expiring: { known: 20, count: 0, names: [], expired: 2 } })[0]).toMatchObject({
+      id: 'contracts',
+      tone: 'info',
+      title: '계약이 이미 끝난 선수가 2명 있습니다',
+      body: '12개월 안에 계약이 끝나는 1군 선수는 없습니다.'
+    })
+    expect(buildTodos({ ...nothing, expiring: { known: 20, count: 0, names: [], loans: { count: 2, names: ['가', '나'] } } })[0]).toMatchObject({
+      id: 'contracts',
+      title: '임대로 온 선수 2명이 시즌 끝에 돌아갑니다',
+      body: '가, 나입니다.'
+    })
+    expect(buildTodos({ ...nothing, expiring: { known: 20, count: 0, names: [] } })[0].id).toBe('calm')
+    // 만료일을 아는 선수가 없으면 계약은 말하지 않는다
+    expect(buildTodos({ ...nothing, expiring: { known: 0, count: 0, names: [] } })[0].id).toBe('calm')
+  })
+
+  it('정리 후보와 주급 과다 의심은 한 명 이상일 때만 참고로 적는다', () => {
+    const todos = buildTodos({ ...nothing, surplus: ['가', '나', '다', '라'], overpaid: { names: ['마', '바'], total: 5 } })
+    expect(todos.map((item) => item.id)).toEqual(['surplus', 'overpaid'])
+    expect(todos[0]).toMatchObject({ tone: 'info', title: '정리를 권하는 선수가 4명 있습니다', action: { kind: 'surplus', label: '정리 후보 보기' } })
+    expect(todos[0].body.startsWith('가, 나, 다 외 1명입니다.')).toBe(true)
+    expect(todos[1]).toMatchObject({ tone: 'info', title: '주급이 기대보다 많은 선수가 5명 있습니다', action: { kind: 'overpaid', label: '주급 보기' } })
+    expect(todos[1].body.startsWith('마, 바 외 3명입니다.')).toBe(true)
+  })
+
+  it('급한 순으로 놓는다: 시급, 주의, 참고. 같은 어조끼리는 자리, 계약, 정리, 주급 차례', () => {
+    const todos = buildTodos({
+      needs: [need({ level: 'recommended', need: 45 }), need({ label: '왼쪽 수비', level: 'recommended', need: 41, index: 6 })],
+      expiring: { known: 20, count: 5, names: ['가', '나', '다', '라', '마'] },
+      surplus: ['바'],
+      overpaid: { names: ['사'], total: 1 }
+    })
+    expect(todos.map((item) => [item.id, item.tone])).toEqual([
+      ['need', 'warn'],
+      ['contracts', 'warn'],
+      ['need2', 'info'],
+      ['surplus', 'info'],
+      ['overpaid', 'info']
+    ])
+  })
+
+  it('어조마다 낱말이 하나다(색만으로 알리지 않는다)', () => {
+    const all = buildTodos({ needs: [need(), need({ label: '왼쪽 수비', need: 65, index: 6 })], expiring: { known: 9, count: 1, names: ['가'] }, surplus: [], overpaid: { names: [], total: 0 } })
+    for (const item of all) expect(item.badge).toBe({ bad: '시급', warn: '주의', info: '참고', good: '좋음' }[item.tone])
+  })
+
+  it('전술 분석에서 자리 둘을 고른다(todoNeedsOf): 필요도가 높은 묶음 순, 포지션 이름, 묶음의 첫 자리 번호', () => {
+    const squad = mockSquad(false)
+    const analysis = analyseTactic({ rows: squad.rows, columns: squad.columns, today: squad.today, formation: '4-2-3-1', slotRoles: {}, roleWeights: {} })!
+    const needs = todoNeedsOf(analysis, '4-2-3-1')
+    expect(needs).toHaveLength(2)
+    expect(needs.map((each) => each.need)).toEqual(analysis.groupsByNeed.slice(0, 2).map((group) => group.need))
+    expect(needs[0].need).toBeGreaterThanOrEqual(needs[1].need)
+    for (const [at, each] of needs.entries()) {
+      const group = analysis.groupsByNeed[at]
+      expect(each.index).toBe(group.slots[0])
+      expect(each.formation).toBe('4-2-3-1')
+      expect(each.label).toBe(analysis.slots[group.slots[0]].positionLabel)
+      // 자리 수("2자리")나 번호가 붙지 않은 포지션 이름이라 조사를 붙여 문장에 쓸 수 있다
+      expect(each.label).not.toMatch(/\d/)
+    }
+  })
+
+  it('미리보기의 대시보드 자료에도 할 일이 실제 앱과 같은 계산으로 채워진다', () => {
+    const data = mockDashboard(false, { formation: '4-2-3-1', slotRoles: {} })
+    expect(data.todos.length).toBeGreaterThan(0)
+    expect(data.todos[0].id).toBe('need')
+    expect(data.todos[0].action).toMatchObject({ kind: 'tactics', slot: { formation: '4-2-3-1' } })
+    const ranks = data.todos.map((item) => ({ bad: 0, warn: 1, info: 2, good: 3 })[item.tone])
+    expect([...ranks].sort((a, b) => a - b)).toEqual(ranks)
+    expect(mockDashboard(true, { formation: '4-2-3-1', slotRoles: {} }).todos).toEqual([])
   })
 })
