@@ -4,8 +4,10 @@
  * 플러그인(C#)을 올릴 때 응답 모양이 바뀌면 이 검사가 앱 쪽에서 먼저 알려 준다.
  *
  * 녹화본은 club, health, people, roles, roster다. state는 녹화본이 없어 bridge.ts가 읽는 모양대로 직접 만들었다.
- * 0.14.0의 새 창구(/tactic, /rolestars, /state의 게임 버전·게임 날짜·선수 번호)는 아직 켜진 게임에서 녹화하지 않았다. 견본(state-0.14, tactic, rolestars)은
- * 게임에서 읽어 둔 비트와 역할 번호의 꼴에 지어낸 이름과 번호를 입힌 것이고, 사용자가 게임에서 새 창구를 확인한 뒤 실제 응답 녹화본으로 바꾼다(docs/checklist.md).
+ * 0.14.0의 새 창구(/tactic, /rolestars, /state의 게임 버전·게임 날짜·선수 번호)의 견본(state-0.14, tactic, rolestars)은
+ * 게임에서 읽어 둔 비트와 역할 번호의 꼴에 지어낸 이름과 번호를 입힌 것이다. 2026-12-01에 켜진 게임(플러그인 0.14.1)에서 받은 실제 응답과
+ * 열쇠 구조가 같은 것을 확인했다(docs/checklist.md의 기록). 그때 state-0.14의 게임 버전 글자를 켜진 게임이 주는 꼴('26.3.2.2329565', 점으로 이어진 빌드 번호)로
+ * 바꾸고 records 칸(앱은 읽지 않는다)을 더했다. 세이브 요약의 버전 글자는 '26.3.2+2329565' 꼴이다(tests/savePeek.test.ts).
  * 모든 이름(선수, 구단, 경기장, 리그, 나라, 감독)과 고유 번호는 지어낸 값이다.
  */
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
@@ -299,7 +301,7 @@ describe('앱이 아직 읽지 않는 녹화본: roles(게임의 역할과 별�
 function strangersIn(value: unknown, found: string[] = [], key = ''): string[] {
   if (Array.isArray(value)) value.forEach((each) => strangersIn(each, found, key))
   else if (value && typeof value === 'object') Object.entries(value).forEach(([k, each]) => strangersIn(each, found, k))
-  else if (typeof value === 'string' && !/^(\d+|True|False|ok|ip|oop|가상.*|선수\d\d|\d+\.\d+\.\d+(\+\d+)?|\d{4}-\d{2}-\d{2})$/.test(value)) found.push(`${key}: ${value}`)
+  else if (typeof value === 'string' && !/^(\d+|True|False|ok|ip|oop|가상.*|선수\d\d|\d+\.\d+\.\d+([+.]\d+)?|\d{4}-\d{2}-\d{2})$/.test(value)) found.push(`${key}: ${value}`)
   return found
 }
 
@@ -342,7 +344,7 @@ describe('플러그인 0.14.0 문(N-02): 새 기능만 열고 닫는다', () => 
     try {
       const read = await gameState()
       expect(read?.version).toBe('0.14.0')
-      expect(read?.gameVersion).toBe('26.3.2+2329565')
+      expect(read?.gameVersion).toBe('26.3.2.2329565')
       const status = await gameStatusNow()
       for (const feature of ['tactic', 'stars'] as const) {
         const gate = gameReadGate(status, feature)
@@ -417,7 +419,7 @@ describe('/state의 게임 날짜와 내 팀 선수 번호(0.14.0)', () => {
       const read = await gameState()
       expect(read).toEqual({
         version: '0.14.0',
-        gameVersion: '26.3.2+2329565',
+        gameVersion: '26.3.2.2329565',
         gameDate: '2026-08-15',
         loaded: true,
         manager: '가상 감독',
@@ -496,7 +498,7 @@ describe('/state의 게임 날짜와 내 팀 선수 번호(0.14.0)', () => {
       plugin = '0.14.0'
       try {
         await poll(link)
-        expect(link.status().game).toMatchObject({ connected: true, pluginVersion: '0.14.0', loaded: true, gameVersion: '26.3.2+2329565', gameDate: '2026-08-15' })
+        expect(link.status().game).toMatchObject({ connected: true, pluginVersion: '0.14.0', loaded: true, gameVersion: '26.3.2.2329565', gameDate: '2026-08-15' })
         expect(link.rosterIds()).toEqual(ids)
         expect(link.rosterNames()).toEqual(names)
         expect(notified).toHaveLength(1)
@@ -911,7 +913,7 @@ describe('게임에서 전술 가져오기(창구): 읽기 전에 보는 조건'
     uids: Uint32Array.from(players, (each) => each.uid),
     positions: new Uint8Array(players.length * POSITION_COUNT).fill(1)
   } as unknown as SaveWorld
-  const connected: GameStatus = { connected: true, pluginVersion: '0.14.0', pluginOld: false, loaded: true, manager: '가상 감독', team: '가상 FC', teamShort: '가상', gameVersion: '26.3.2+2329565' }
+  const connected: GameStatus = { connected: true, pluginVersion: '0.14.0', pluginOld: false, loaded: true, manager: '가상 감독', team: '가상 FC', teamShort: '가상', gameVersion: '26.3.2.2329565' }
   /** roster는 게임이 /state로 알려 준 지금 내 팀 선수 이름, rosterIds는 그 선수들의 고유 번호(알려 주지 않았으면 빈 목록) */
   const deps = (
     game: GameStatus,

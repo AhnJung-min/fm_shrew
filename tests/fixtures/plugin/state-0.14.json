@@ -1,11 +1,12 @@
 {
  "version": "0.14.0",
- "gameVersion": "26.3.2+2329565",
+ "gameVersion": "26.3.2.2329565",
  "gameDate": "2026-08-15",
  "loaded": true,
  "manager": "가상 감독",
  "team": "가상 FC",
  "teamShort": "가상",
+ "records": -1,
  "players": [
   "선수01",
   "선수02",
