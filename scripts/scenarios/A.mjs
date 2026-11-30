@@ -3,7 +3,7 @@
     node scripts/ui-shots.mjs run scripts/scenarios/A.mjs --url http://localhost:<포트> --out <폴더> [--only 이름,이름]
   이름이 keys-로 시작하는 것은 단언(글쇠, 초점, 풍선의 때)이고, photo-로 시작하는 것은 증거 사진이다(1304×800과 960×700, 블루와 블랙).
   단언이 하나라도 틀리면 이 명령은 0이 아닌 값으로 끝난다. 사진마다 브라우저 문제(콘솔 오류 등)가 json의 problems에 적힌다.
-  미리보기에는 본체가 없다: 글자 크기는 html의 CSS zoom으로 비슷하게만 보이고(설정 값이 style.zoom에 나온다), 창 자리·항상 위에는 확인하지 않는다.
+  미리보기에는 본체가 없다: 글자 크기는 html의 CSS zoom으로 비슷하게만 보이고(설정 값이 style.zoom에 나온다), 창 자리는 확인하지 않는다.
 */
 
 const SIZES = ['1304x800', '960x700']
@@ -29,9 +29,11 @@ const CONTRAST = `
 
 const DIALOG = "document.querySelector('dialog[open]')"
 const IN_DIALOG = `(${DIALOG} !== null && ${DIALOG}.contains(document.activeElement))`
-const DELETE_BUTTON = '.backup-table .actions .btn.danger'
+const DELETE_BUTTON = '.bk-row .btn.danger'
 const BUBBLE_OPEN = "document.querySelector('.float-tip:popover-open')"
-const ROWS = "document.querySelectorAll('.backup-table tbody tr').length"
+const ROWS = "document.querySelectorAll('.bk-row').length"
+// 에디터의 아래 띠가 반영할 것('고친 값 1칸이 아직 게임에 반영되지 않았습니다')을 보이는지. 고친 값이 없으면 그 줄이 없다
+const APPLY_COUNT = "/고친 값 \\d+칸/.test(document.querySelector('.ed-bar-title')?.textContent ?? '')"
 
 /** 걸음을 n번 되풀이한다 */
 const repeat = (n, make) => Array.from({ length: n }, (_, i) => make(i)).flat()
@@ -104,6 +106,100 @@ const keys = [
     ]
   },
   {
+    // 설정의 모습: 왼쪽 차례(누르면 그 구역으로, 보고 있는 구역이 고른 모양), 구역 여섯, '화면' 구역의 견본 카드
+    name: 'keys-settings-shape',
+    viewport: '1304x800',
+    steps: [
+      { goto: '/#settings', fresh: true },
+      { wait: { until: "document.querySelector('.app-set') !== null && document.querySelectorAll('.gloss-item').length > 5" } },
+      { assert: "[...document.querySelectorAll('.set-nav-item .set-nav-title')].map((el) => el.textContent.trim()).join() === '화면,게임 안 직접 답변,역할 가중치,기록,용어 풀이,데이터 위치'", message: '왼쪽 차례는 화면, 게임 안 직접 답변, 역할 가중치, 기록, 용어 풀이, 데이터 위치다' },
+      { assert: "[...document.querySelectorAll('.set-sec-title')].map((el) => el.textContent.trim()).join() === [...document.querySelectorAll('.set-nav-item .set-nav-title')].map((el) => el.textContent.trim()).join() && [...document.querySelectorAll('.set-sec')].every((sec) => sec.querySelector('.set-sec-lead').textContent.trim().endsWith('.'))", message: '오른쪽 구역의 제목이 차례와 같고 구역마다 한 줄 설명이 있다' },
+      { assert: "document.querySelectorAll('.set-nav-item[aria-current=\"true\"]').length === 1 && document.querySelector('.set-nav-item[aria-current=\"true\"] .set-nav-title').textContent.trim() === '화면'", message: '처음에는 화면 구역을 보고 있다' },
+      // 화면 구역: 견본 카드로 고른다
+      { assert: "[...document.querySelectorAll('.app-set .opt-cards')].map((group) => group.getAttribute('aria-label') + ':' + group.querySelectorAll('.opt-card').length).join() === '화면 색:2,글자 크기:3,표 줄 간격:2'", message: '화면 색 둘, 글자 크기 셋, 표 줄 간격 둘을 카드로 고른다' },
+      { assert: "[...document.querySelectorAll('.app-set .opt-cards')].every((group) => group.querySelectorAll('[aria-pressed=\"true\"]').length === 1) && [...document.querySelectorAll('.opt-card')].every((card) => card.querySelector('.opt-preview') !== null && card.querySelector('.opt-label').textContent.trim().length > 0)", message: '묶음마다 하나만 골라져 있고 카드마다 견본과 이름이 있다' },
+      { assert: "(() => { const sizes = [...document.querySelectorAll('[aria-label=\"글자 크기\"] .opt-scale')].map((el) => parseFloat(getComputedStyle(el).fontSize)); return sizes.length === 3 && sizes[0] < sizes[1] && sizes[1] < sizes[2] })()", message: '글자 크기 견본은 뒤로 갈수록 글자가 크다' },
+      { click: { selector: '[aria-label="화면 색"] .opt-card', text: '블랙' } },
+      { wait: { until: "document.documentElement.dataset.theme === 'black'" } },
+      { assert: "document.querySelector('[aria-label=\"화면 색\"] [aria-pressed=\"true\"]').textContent.trim() === '블랙'", message: '블랙 카드를 누르면 화면 색이 바로 바뀌고 그 카드가 골라진다' },
+      { click: { selector: '[aria-label="화면 색"] .opt-card', text: '어두운 블루' } },
+      { wait: { until: "document.documentElement.dataset.theme !== 'black'" } },
+      { click: { selector: '[aria-label="표 줄 간격"] .opt-card', text: '넉넉하게' } },
+      { wait: { until: "document.documentElement.dataset.density === 'comfortable'" } },
+      { assert: "document.querySelector('[aria-label=\"표 줄 간격\"] [aria-pressed=\"true\"]').textContent.trim() === '넉넉하게'", message: '넉넉하게 카드를 누르면 줄 간격이 바뀐다' },
+      { click: { selector: '[aria-label="표 줄 간격"] .opt-card', text: '촘촘하게' } },
+      { wait: { until: "document.documentElement.dataset.density !== 'comfortable'" } },
+      { assert: "getComputedStyle(document.querySelector('.opt-card[aria-pressed=\"true\"] .opt-check')).display !== 'none' && getComputedStyle(document.querySelector('.opt-card[aria-pressed=\"false\"] .opt-check')).display === 'none'", message: '고른 카드에만 체크 표시가 보인다' },
+      { assert: "document.querySelectorAll('.main [title]').length === 0", message: '기본 풍선(title)이 하나도 없다' },
+      { shot: 'top' },
+      // 차례를 누르면 그 구역으로 내려가고 고른 모양이 따라간다
+      { click: { selector: '.set-nav-item', text: '기록' } },
+      { wait: { until: "document.querySelector('.set-nav-item[aria-current=\"true\"] .set-nav-title').textContent.trim() === '기록'", timeout: 5000 } },
+      { assert: "(() => { const body = document.querySelector('.page-body').getBoundingClientRect(); const sec = document.querySelector('#set-records').getBoundingClientRect(); return sec.top >= body.top - 2 && sec.top < body.top + 140 })()", message: '기록을 누르면 기록 구역이 화면 위쪽으로 온다' },
+      { click: { selector: '.set-nav-item', text: '데이터 위치' } },
+      { wait: { until: "document.querySelector('.set-nav-item[aria-current=\"true\"] .set-nav-title').textContent.trim() === '데이터 위치'", timeout: 5000 } },
+      { assert: "(() => { const body = document.querySelector('.page-body').getBoundingClientRect(); const sec = document.querySelector('#set-data').getBoundingClientRect(); return sec.top < body.bottom - 60 && document.querySelector('#set-data .path').textContent.trim().length > 0 })()", message: '마지막 구역(데이터 위치)도 차례로 가면 보인다' },
+      { eval: "document.querySelector('.page-body').scrollTop = 0" },
+      { wait: { until: "document.querySelector('.set-nav-item[aria-current=\"true\"] .set-nav-title').textContent.trim() === '화면'", timeout: 5000 } },
+      { assert: "document.querySelector('.set-nav-item[aria-current=\"true\"] .set-nav-title').textContent.trim() === '화면'", message: '맨 위로 올리면 다시 화면 구역이다' },
+      // 좁은 창: 차례가 위쪽의 칩 줄이 된다
+      { viewport: '380x700' },
+      { wait: 400 },
+      { assert: "document.documentElement.scrollWidth <= innerWidth + 1 && (() => { const nav = document.querySelector('.set-nav').getBoundingClientRect(); const main = document.querySelector('.set-main').getBoundingClientRect(); return main.top >= nav.bottom - 1 && [...document.querySelectorAll('.set-nav-sub')].every((el) => el.getBoundingClientRect().width === 0) })()", message: '380×700: 가로로 넘치지 않고 차례가 구역 위의 칩 줄이 된다' },
+      { assert: "[...document.querySelectorAll('.opt-card')].every((card) => { const box = card.getBoundingClientRect(); return box.right <= innerWidth + 1 && card.querySelector('.opt-label').scrollWidth <= card.querySelector('.opt-label').clientWidth + 1 })", message: '380×700: 고르기 카드가 창 안에 들어가고 이름이 잘리지 않는다' },
+      { shot: '380' },
+      { viewport: '1304x800' },
+      { wait: 300 },
+    ]
+  },
+  {
+    // 백업 화면의 모습: 맨 위 띠(마지막 사본, 자동으로 남기기, 지금 사본 남기기), 날짜별 사본 목록, 보관 카드와 되돌리는 차례
+    name: 'keys-backups-shape',
+    viewport: '1304x800',
+    steps: [
+      { goto: '/#backups', fresh: true },
+      { wait: { until: `${ROWS} === 5` } },
+      { assert: "document.querySelectorAll('.page-head .btn:not(.page-back)').length === 0 && document.querySelector('.backup-table') === null", message: '머리에는 단추가 없고 옛 표가 없다(지금 사본 남기기는 띠에 있다)' },
+      // 띠
+      { assert: "document.querySelector('.bk-hero-label').textContent.trim() === '마지막 사본' && /(오늘|어제|\\d+월 \\d+일) (오전|오후) \\d+:\\d{2}$/.test(document.querySelector('.bk-hero-big').textContent.trim())", message: '띠가 마지막 사본의 때를 말한다(오늘·어제 또는 날짜와 시각)' },
+      { assert: "document.querySelector('.bk-hero-big').textContent.trim().endsWith(document.querySelector('.bk-row .bk-time-num').textContent.trim()) && document.querySelector('.bk-hero-sub').textContent.includes(document.querySelector('.bk-row .bk-save-name').textContent.trim())", message: '띠의 마지막 사본이 목록 맨 위의 사본과 같다' },
+      { assert: "(() => { const sw = document.querySelector('.bk-hero-auto [role=switch]'); return sw.getAttribute('aria-checked') === 'true' && sw.textContent.includes('자동으로 남기기') && document.querySelector('.bk-hero-auto .ui-toggle-hint').textContent.startsWith('켜져 있습니다') })()", message: '자동으로 남기기는 켬/끔이고 지금 상태를 한 문장으로 말한다' },
+      { assert: "[...document.querySelectorAll('.bk-hero .btn')].map((b) => b.textContent.trim()).join() === '지금 사본 남기기'", message: '띠의 단추는 지금 사본 남기기 하나다' },
+      // 목록
+      { assert: "(() => { const days = [...document.querySelectorAll('.bk-day')]; return days.length >= 2 && days.reduce((sum, day) => sum + day.querySelectorAll('.bk-row').length, 0) === 5 && days.every((day) => day.querySelector('.bk-day-title').textContent.trim().length > 0) })()", message: '사본이 날짜별로 묶이고 묶음의 사본을 더하면 다섯이다' },
+      { assert: "[...document.querySelectorAll('.bk-row')].every((row) => /^(오전|오후) \\d+:\\d{2}$/.test(row.querySelector('.bk-time-num').textContent.trim()) && row.querySelector('.bk-save-name').textContent.trim().length > 0 && /\\d+(MB|GB)$/.test(row.querySelector('.bk-size').textContent.trim()))", message: '사본마다 시각, 세이브 이름, 크기가 있다' },
+      { assert: "[...document.querySelectorAll('.bk-row')].every((row) => { const buttons = [...row.querySelectorAll('.btn')]; return buttons.length === 2 && buttons[0].textContent.trim() === '이때로 되돌리기' && buttons[1].classList.contains('danger') && buttons[1].getAttribute('aria-label').endsWith('사본 지우기') })", message: '사본마다 이때로 되돌리기와 지우기 단추가 있고 지우기 단추의 낭독 이름이 어느 사본인지 말한다' },
+      { assert: "document.querySelectorAll('.bk-row .ui-tag').length === 1 && document.querySelector('.bk-row .ui-tag').textContent.trim() === '되돌리기 전 상태'", message: '되돌리기 전에 남긴 사본에는 표지가 붙는다' },
+      { assert: "(() => { const times = [...document.querySelectorAll('.bk-day')].map((day) => [...day.querySelectorAll('.bk-time-num')].map((el) => { const m = el.textContent.trim().match(/(오전|오후) (\\d+):(\\d{2})/); return ((Number(m[2]) % 12) + (m[1] === '오후' ? 12 : 0)) * 60 + Number(m[3]) })); return times.every((list) => list.every((t, i) => i === 0 || t <= list[i - 1])) })()", message: '날마다 최근 사본이 위에 있다' },
+      // 옆 카드
+      { assert: "[...document.querySelectorAll('.bk-card-title')].map((el) => el.textContent.trim()).join() === '보관,되돌리면 이렇게 됩니다'", message: '옆에는 보관 카드와 되돌리는 차례 카드가 있다' },
+      { assert: "document.querySelector('.bk-facts dd').textContent.trim().startsWith('5개') && document.querySelector('#bk-keep').value === '3' && [...document.querySelectorAll('#bk-keep option')].map((o) => o.textContent.trim()).join() === '3개,5개,10개,20개,30개'", message: '보관 카드가 사본 수와 용량, 세이브마다 보관할 개수를 보인다' },
+      { assert: "document.querySelectorAll('.bk-steps li').length === 3 && [...document.querySelectorAll('.bk-step-num')].map((el) => el.textContent.trim()).join() === '1,2,3'", message: '되돌리는 차례는 세 걸음이다' },
+      { assert: "document.querySelectorAll('.main [title]').length === 0", message: '기본 풍선(title)이 하나도 없다' },
+      // 자동으로 남기기를 끄면 문장이 바뀐다(다시 켠다)
+      { click: '.bk-hero-auto [role=switch]' },
+      { wait: { until: "document.querySelector('.bk-hero-auto [role=switch]').getAttribute('aria-checked') === 'false'" } },
+      { assert: "document.querySelector('.bk-hero-auto .ui-toggle-hint').textContent.startsWith('꺼져 있습니다')", message: '끄면 꺼져 있다고 말한다' },
+      { click: '.bk-hero-auto [role=switch]' },
+      { wait: { until: "document.querySelector('.bk-hero-auto [role=switch]').getAttribute('aria-checked') === 'true'" } },
+      // 지금 사본 남기기: 알림 한 줄이 나온다
+      { click: { selector: '.bk-hero .btn', text: '지금 사본 남기기' } },
+      { wait: { until: "document.querySelector('.bk-page > .backup-notice, .bk-page > .chat-caution') !== null", timeout: 8000 } },
+      { assert: "document.querySelector('.bk-page > .backup-notice, .bk-page > .chat-caution').textContent.trim().length > 5", message: '지금 사본 남기기를 누르면 결과를 한 줄로 알린다' },
+      { shot: 'shape' },
+      // 좁은 창
+      { viewport: '960x700' },
+      { wait: 400 },
+      { assert: "document.documentElement.scrollWidth <= innerWidth + 1 && (() => { const list = document.querySelector('.bk-list').getBoundingClientRect(); const side = document.querySelector('.bk-side').getBoundingClientRect(); return side.top >= list.bottom - 1 })()", message: '960×700: 가로로 넘치지 않고 옆 카드가 목록 아래로 내려간다' },
+      { viewport: '380x700' },
+      { wait: 400 },
+      { assert: "document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('.bk-row')].every((row) => { const box = row.getBoundingClientRect(); const time = row.querySelector('.bk-time-num').getBoundingClientRect(); const button = row.querySelector('.btn').getBoundingClientRect(); return box.right <= innerWidth + 1 && time.right <= button.left })", message: '380×700: 가로로 넘치지 않고 시각과 되돌리기 단추가 겹치지 않는다' },
+      { shot: '380' },
+      { viewport: '1304x800' },
+      { wait: 300 }
+    ]
+  },
+  {
     name: 'keys-confirm-delete',
     viewport: '1304x800',
     steps: [
@@ -141,8 +237,8 @@ const keys = [
     steps: [
       { goto: '/#backups', fresh: true },
       { wait: { until: `${ROWS} === 5` } },
-      ...OPEN_AND_ESC({ click: { selector: '.backup-table .actions .btn', text: '복원' } }, '저장된 상태로 되돌릴까요?', '되돌리기'),
-      { assert: `${ROWS} === 5`, message: '복원 확인창을 Esc로 닫으면 아무 일도 없다' },
+      ...OPEN_AND_ESC({ click: { selector: '.bk-row .btn', text: '이때로 되돌리기' } }, '저장된 상태로 되돌릴까요?', '되돌리기'),
+      { assert: `${ROWS} === 5`, message: '되돌리기 확인창을 Esc로 닫으면 아무 일도 없다' },
       { goto: '/#settings', fresh: true },
       { wait: { until: "document.querySelector('.backup-table .btn.danger') !== null" } },
       ...OPEN_AND_ESC({ click: '.backup-table .btn.danger' }, '휴지통으로 보낼까요?', '휴지통으로 보내기'),
@@ -160,17 +256,19 @@ const keys = [
     steps: [
       // 에디터: 게임에 반영(확인 단추가 처음 초점이라 Enter로 확인), 모두 버리기(눌러서 확인)
       ...EDIT_ONE_PLAYER,
+      { assert: APPLY_COUNT, message: '값을 고치면 아래 띠에 반영할 칸 수가 보인다' },
       { click: { selector: 'button.primary', text: '게임에 반영' } },
       { assert: `${DIALOG} !== null`, message: '게임에 반영 확인창이 열렸다' },
       { key: 'Enter' },
-      { wait: { until: `${DIALOG} === null && !document.body.textContent.includes('고친 선수 1명')` } },
-      { assert: "!document.body.textContent.includes('고친 선수 1명')", message: 'Enter로 확인하면 반영되어 고친 선수 표시가 사라진다' },
+      { wait: { until: `${DIALOG} === null && !${APPLY_COUNT}` } },
+      { assert: `!${APPLY_COUNT} && document.querySelector('.ed-save-line') !== null`, message: 'Enter로 확인하면 반영되어 아래 띠의 칸 수가 사라지고 저장 상태 줄이 뜬다' },
       { click: '.pl-input' },
       { key: 'ArrowUp' },
+      { wait: { until: APPLY_COUNT } },
       { click: { selector: 'button', text: '모두 버리기' } },
       { click: { selector: 'dialog[open] .btn.danger' } },
-      { wait: { until: `${DIALOG} === null && !document.body.textContent.includes('고친 선수 1명')` } },
-      { assert: "!document.body.textContent.includes('고친 선수 1명')", message: '모두 버리기를 확인하면 고친 값이 사라진다' },
+      { wait: { until: `${DIALOG} === null && !${APPLY_COUNT}` } },
+      { assert: `!${APPLY_COUNT}`, message: '모두 버리기를 확인하면 고친 값이 사라져 아래 띠에 반영할 것이 없다' },
       // 설정의 기록: 휴지통으로 보내기를 확인하면 기록이 하나 줄어든다
       { goto: '/#settings', fresh: true },
       { wait: { until: "document.querySelectorAll('.backup-table .btn.danger').length === 2" } },
@@ -185,7 +283,7 @@ const keys = [
     name: 'keys-tip-header',
     viewport: '960x700',
     steps: [
-      { goto: '/#squad', fresh: true },
+      { goto: '/?view=table#squad', fresh: true },
       { wait: { until: "document.querySelectorAll('.ptable tbody tr.row').length > 5" } },
       { assert: "document.querySelectorAll('thead th[title]').length === 0", message: '표 머리 칸에 기본 풍선(title)이 남아 있지 않다' },
       { assert: "document.querySelectorAll('thead tr.heads th[data-tip]').length > 10", message: '표 머리 칸이 data-tip 풍선을 가진다' },
@@ -233,14 +331,15 @@ const keys = [
     viewport: '1304x800',
     steps: [
       { goto: '/#dashboard', fresh: true },
-      { assert: "document.querySelector('.sidebar') !== null && document.querySelectorAll('.nav-item[title]').length === 0", message: '메뉴 항목에 기본 풍선(title)이 남아 있지 않다' },
+      { assert: "document.querySelector('.topbar') !== null && document.querySelectorAll('.nav-item[title]').length === 0", message: '메뉴 항목에 기본 풍선(title)이 남아 있지 않다' },
+      // 위쪽 메뉴 줄은 탭이 맨 앞이다(상표는 초점을 받지 않는다): 첫 Tab이 첫 메뉴 항목(대시보드)에 닿는다
       { key: 'Tab' },
-      { assert: "document.activeElement.classList.contains('nav-item')", message: '첫 Tab이 사이드바의 첫 메뉴 항목에 닿는다' },
+      { assert: "document.activeElement.classList.contains('nav-item') && document.activeElement.dataset.route === 'dashboard'", message: '첫 Tab이 위쪽 메뉴의 첫 항목(대시보드)에 닿는다' },
       { assert: `${BUBBLE_OPEN} !== null && ${BUBBLE_OPEN}.textContent === document.activeElement.getAttribute('data-tip')`, message: '키보드 초점이 닿으면 기다리지 않고 메뉴 이름 풍선이 뜬다' },
       { assert: `document.activeElement.getAttribute('aria-describedby') === ${BUBBLE_OPEN}.id`, message: '메뉴 항목의 aria-describedby가 풍선을 가리킨다' },
       { assert: `${BUBBLE_OPEN}.textContent.startsWith('대시보드: ')`, message: "풍선 글이 '이름: 한 줄 설명' 꼴이다" },
       { key: 'Tab' },
-      { assert: `${BUBBLE_OPEN} !== null && ${BUBBLE_OPEN}.textContent.startsWith('시작: ')`, message: '다음 메뉴 항목으로 옮기면 바로 그 풍선으로 바뀐다' },
+      { assert: `${BUBBLE_OPEN} !== null && ${BUBBLE_OPEN}.textContent.startsWith('전술판: ')`, message: '다음 메뉴 항목(전술판)으로 옮기면 바로 그 풍선으로 바뀐다' },
       { key: 'Escape' },
       { assert: `${BUBBLE_OPEN} === null`, message: 'Esc로 닫힌다' },
       { assert: "document.activeElement.classList.contains('nav-item')", message: '풍선을 닫아도 초점은 그대로다' },
@@ -264,7 +363,7 @@ const keys = [
         message: '움직임 줄이기: 확인창과 그 안의 모든 것의 전환·애니메이션 시간이 0이다'
       },
       { key: 'Escape' },
-      { goto: '/#squad', fresh: true },
+      { goto: '/?view=table#squad', fresh: true },
       { wait: { until: "document.querySelectorAll('.ptable tbody tr.row').length > 5" } },
       { hover: 'thead tr.heads th:nth-child(4)' },
       { wait: 600 },
@@ -297,7 +396,7 @@ const photos = [
     { assert: `${DIALOG} !== null`, message: '모두 버리기 확인창이 열려 있다' }
   ]),
   photo('tip-header', (theme) => [
-    { goto: url('squad', 'scene=tip', themeQuery(theme)), fresh: true },
+    { goto: url('squad', 'view=table', 'scene=tip', themeQuery(theme)), fresh: true },
     { wait: { until: `${BUBBLE_OPEN} !== null` } },
     { assert: `${BUBBLE_OPEN} !== null`, message: '표 머리 풍선이 떠 있다' }
   ]),

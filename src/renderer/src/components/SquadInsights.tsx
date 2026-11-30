@@ -73,15 +73,11 @@ function Card(props: { card: InsightCard; onPick: (idx: number) => void }) {
   )
 }
 
-/** 선수단 진단 카드들. strip은 표 위에 가로로, side는 전술판 옆에 세로로 놓는다. */
-export function SquadInsights(props: {
-  cards: InsightCard[]
-  layout: 'strip' | 'side'
-  onPick: (idx: number) => void
-}) {
-  const { cards, layout, onPick } = props
+/** 선수단 진단 카드들. 스쿼드 표 위에 가로로 놓는다 */
+export function SquadInsights(props: { cards: InsightCard[]; onPick: (idx: number) => void }) {
+  const { cards, onPick } = props
   return (
-    <section className={`insights ${layout}`} aria-label="선수단 진단">
+    <section className="insights strip" aria-label="선수단 진단">
       {cards.map((card) => (
         <Card key={card.id} card={card} onPick={onPick} />
       ))}

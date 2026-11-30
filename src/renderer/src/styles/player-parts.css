@@ -1,7 +1,6 @@
 /* ---------- 현재 능력 / 잠재 능력 ---------- */
 
-.pl-ability,
-.ed-ability {
+.pl-ability {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
@@ -16,6 +15,9 @@
   align-content: start;
 }
 .pl-score-label {
+  display: flex;
+  align-items: center;
+  gap: 2px;
   color: var(--text-2);
   font-size: var(--fs-small);
   font-weight: var(--fw-strong);
@@ -48,11 +50,6 @@
 .pl-score.pot .pl-bar i {
   background: var(--gold);
 }
-.pl-scale {
-  grid-column: 1 / -1;
-  color: var(--text-2);
-  font-size: 12.5px;
-}
 .pl-room {
   grid-column: 1 / -1;
   justify-self: start;
@@ -63,9 +60,6 @@
   color: var(--good);
   font-size: 14px;
   font-weight: var(--fw-title);
-}
-.ed-ability + .pl-room {
-  margin-top: 10px;
 }
 
 /* ---------- 기본 정보 ---------- */
@@ -96,6 +90,22 @@
   font-size: 15px;
   font-weight: var(--fw-strong);
   overflow-wrap: anywhere;
+}
+/* 몸값·주급·계약 만료 세 칸. 창이 좁으면 한 칸씩 쌓는다 */
+.pl-info.pl-three {
+  grid-template-columns: repeat(3, auto);
+}
+.pl-three dd {
+  white-space: nowrap;
+}
+@container (max-width: 400px) {
+  .pl-info.pl-three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* 칸 수가 홀수일 때 비는 칸: 덩어리 색으로 채워 구분선 색이 비쳐 보이지 않게 한다 */
+.pl-info-pad {
+  background: var(--raised);
 }
 
 /* ---------- 능력치 세 줄 ---------- */
@@ -135,13 +145,6 @@
   font-size: 13.5px;
   line-height: 1.25;
 }
-.pl-col li > label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  width: 100%;
-}
 .pl-col li.changed {
   color: var(--text);
 }
@@ -159,6 +162,10 @@
   margin-right: 2px;
   font-size: var(--fs-micro);
 }
+/* 이 역할의 핵심 능력치 이름이 굵다는 한 줄 */
+.pl-legend-core {
+  color: var(--text-2);
+}
 
 /* ---------- 숨은 능력치 ---------- */
 
@@ -169,8 +176,7 @@
   padding: 0;
   list-style: none;
 }
-.pl-hidden li,
-.pl-hidden li > label {
+.pl-hidden li {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -180,9 +186,6 @@
   padding: 8px 14px;
   border-radius: var(--radius-s);
   background: var(--raised);
-}
-.pl-hidden li > label {
-  width: 100%;
 }
 .pl-hidden li div {
   display: grid;

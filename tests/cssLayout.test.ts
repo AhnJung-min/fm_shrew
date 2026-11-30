@@ -1,6 +1,6 @@
 /**
  * CSS 파일 나누기의 짜임새(디자인 적용 1차, 계획 2.3절).
- * app.css, player.css, squad.css, targets.css는 @import 줄만 든 목록 파일이고, 목록의 순서가 원래 줄 순서다.
+ * app.css, player.css, squad.css, tactics.css, targets.css는 @import 줄만 든 목록 파일이고, 목록의 순서가 원래 줄 순서다.
  * CSS는 뒤에 온 같은 힘의 규칙이 이기므로 순서가 곧 화면이다. 그래서 목록 파일에 규칙을 쓰지 않고, 순서를 이 시험이 지킨다.
  * (순서를 바꾸거나 파일을 더하려면 이 시험의 목록도 함께 고치고 리드에게 알린다.)
  */
@@ -31,7 +31,9 @@ const LISTS: Record<string, string[]> = {
     'guide.css'
   ],
   'player.css': ['player-panel.css', 'player-parts.css', 'editor-card.css', 'face.css'],
-  'squad.css': ['tactics-board.css', 'insights.css', 'tactics-panel.css'],
+  'squad.css': ['insights.css'],
+  // 전술판 화면(2026-11-30에 스쿼드의 전술판 보기가 제 화면으로 나갔다)
+  'tactics.css': ['tactics-board.css', 'tactics-panel.css'],
   'targets.css': ['targets-tools.css', 'reco.css']
 }
 
@@ -62,7 +64,7 @@ function importedByCode(): Set<string> {
   return found
 }
 
-describe('목록 파일(app, player, squad, targets)', () => {
+describe('목록 파일(app, player, squad, tactics, targets)', () => {
   for (const [list, parts] of Object.entries(LISTS)) {
     it(`${list}에는 @import 줄만 있다(규칙도 주석도 없다)`, () => {
       const lines = linesOf(list)
@@ -108,7 +110,7 @@ describe('나눈 파일들', () => {
     expect(orphans, '어디에서도 불리지 않는 CSS 파일(목록에 더하거나, 그것을 쓰는 부품 TSX가 import한다)').toEqual([])
   })
 
-  it('목록 파일 넷은 코드가 부르던 그대로 불린다(app.css는 main.tsx, 나머지는 그 화면 코드. 옛 import가 그대로 돈다)', () => {
+  it('목록 파일 다섯은 코드가 부르던 그대로 불린다(app.css는 main.tsx, 나머지는 그 화면 코드. 옛 import가 그대로 돈다)', () => {
     const direct = importedByCode()
     for (const list of Object.keys(LISTS)) expect(direct.has(list), `${list}를 부르는 코드가 없다`).toBe(true)
   })

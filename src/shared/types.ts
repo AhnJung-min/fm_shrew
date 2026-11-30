@@ -142,8 +142,6 @@ export interface Settings {
   // ---------- 디자인 적용 1차 ----------
   /** 글자 크기(화면 배율). 없으면 1(보통) */
   uiScale?: UiScale
-  /** 창을 늘 다른 창 위에 둔다. 없으면 끔 */
-  alwaysOnTop?: boolean
 }
 
 /** 세이브 사본 하나 */
@@ -240,7 +238,7 @@ export interface Api {
   backupDelete(id: string): Promise<void>
   /** 사본이 생기거나 없어졌을 때 */
   onBackupChanged(cb: () => void): () => void
-  /** 본체가 설정을 바꿨을 때(예: 알림 영역 메뉴의 '항상 위에 두기'). 바뀐 뒤의 설정 전체를 준다 */
+  /** 본체가 설정을 바꿨을 때. 바뀐 뒤의 설정 전체를 준다 */
   onSettingsChanged(cb: (settings: Settings) => void): () => void
   // 기록 보관(성장 스냅샷·경기 평점)
   recordsList(): Promise<SaveRecords[]>

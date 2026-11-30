@@ -6,12 +6,10 @@
  */
 
 export interface ActionArgs {
-  /** 선수 찾기 창을 연다(Ctrl+K, 사이드바 찾기 칸) */
+  /** 선수 찾기 창을 연다(Ctrl+K, 메뉴 줄의 찾기 칸) */
   'search.open': void
   'nav.back': void
   'nav.forward': void
-  /** 사이드바 접기·펴기 */
-  'sidebar.toggle': void
   'zoom.in': void
   'zoom.out': void
   'zoom.reset': void

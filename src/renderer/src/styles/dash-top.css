@@ -1,0 +1,402 @@
+/*
+  대시보드의 맨 위: 구단 현황 띠, 오늘 할 일, 줄인 카드 넷(영입 추천, 정리 후보, 리그 순위, 계약이 곧 끝나는 선수).
+  가장 먼저 읽을 것(구단 상황, 할 일)을 크게 두고, 자세한 내용은 아래의 카드에 있다. 색은 tokens.css의 토큰만 쓴다.
+*/
+
+.dash-top {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+/* ---------- 구단 현황 띠 ---------- */
+
+.dh {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px 0;
+  min-height: 128px;
+  padding: 14px 26px;
+  border-radius: 18px;
+  background: var(--grad-hero);
+}
+.dh-team {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.dh-id {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.dh-big {
+  overflow: hidden;
+  font-size: 30px;
+  font-weight: var(--fw-heavy);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dh-sub {
+  color: var(--hero-ink-2);
+  font-size: var(--fs-small);
+}
+/* 띠의 칸 하나(리그 순위, 최근 경기, 다음 경기): 왼쪽에 옅은 구분선 */
+.dh-stat {
+  flex: 0 0 196px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-left: 24px;
+  border-left: 1px solid var(--hero-line);
+}
+.dh-label {
+  color: var(--hero-ink-2);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-strong);
+}
+.dh-rank {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.dh-rank-num {
+  color: var(--gold);
+  font-size: 46px;
+  font-weight: var(--fw-heavy);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.dh-unit {
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-title);
+}
+/* 최근 경기: 승은 파랑, 무는 옅은 칸, 패는 산호색. 칸마다 글자(승, 무, 패)가 있어 색만으로 알리지 않는다 */
+.dh-form {
+  display: flex;
+  gap: 5px;
+  margin: 7px 0;
+  padding: 0;
+  list-style: none;
+}
+.dh-form li {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  font-size: var(--fs-small);
+  font-weight: var(--fw-title);
+}
+.dh-form [data-result='win'] {
+  background: var(--accent-bright);
+  color: var(--bg);
+}
+.dh-form [data-result='draw'] {
+  background: var(--hero-chip);
+  color: var(--text);
+}
+.dh-form [data-result='loss'] {
+  background: var(--bad-fill);
+  color: var(--gold-ink);
+}
+.dh-next-big {
+  margin: 6px 0 4px;
+  font-size: 23px;
+  font-weight: var(--fw-heavy);
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+/* ---------- 세 단: 오늘 할 일 | 영입 추천과 정리 후보 | 리그 순위와 계약 ---------- */
+
+.dash-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 400fr) minmax(0, 440fr) minmax(0, 388fr);
+  gap: var(--sp-4);
+  align-items: stretch;
+}
+.dash-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+/* 오늘 할 일: 카드 하나가 할 일 하나. 왼쪽 띠의 색과 낱말 표지(시급, 주의, 참고, 좋음)가 급한 정도다 */
+.dt {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.dt-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.dt-head h2,
+.ds-title {
+  font-size: 16.5px;
+  font-weight: var(--fw-title);
+  letter-spacing: -0.01em;
+}
+.dt-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dt-card {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 14px 18px 14px 20px;
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+.dt-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 4px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent-bright);
+}
+.dt-card[data-tone='bad']::before {
+  background: var(--bad-fill);
+}
+.dt-card[data-tone='warn']::before {
+  background: var(--gold);
+}
+.dt-card[data-tone='good']::before {
+  background: var(--good);
+}
+.dt-title {
+  margin-top: 3px;
+  font-size: 17px;
+  font-weight: var(--fw-title);
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+.dt-body {
+  margin: 0 0 8px;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+/* 단추는 카드의 맨 아래에 놓인다(카드 높이가 달라도 단추 자리가 맞는다) */
+.dt-act {
+  height: 32px;
+  margin-top: auto;
+  padding: 0 10px 0 13px;
+  font-size: 14px;
+}
+
+/* 줄인 카드: 제목과 옆 글, 줄 몇 개, 단추 하나 */
+.ds {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px;
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+.dash-col > .ds:first-child {
+  flex: 1;
+}
+.ds-title {
+  margin: 0 0 9px;
+}
+.ds-side {
+  margin-left: 8px;
+  color: var(--accent-text);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-strong);
+}
+.ds-body {
+  flex: 1;
+  min-width: 0;
+}
+.ds-act {
+  align-self: flex-start;
+  margin-top: 10px;
+}
+.ds-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* 줄 카드(영입 추천): 점수 색 칸, 이름과 한 줄, 오른쪽 숫자 */
+.ds-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  min-height: 54px;
+  padding: 4px 14px 4px 8px;
+  border-radius: var(--radius-m);
+  background: var(--raised);
+}
+.ds-who {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.35;
+}
+.ds-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--fs-body);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ds-meta {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ds-end {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.ds-gap-num {
+  color: var(--accent-text);
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-heavy);
+}
+.ds-gap-num[data-sign='minus'] {
+  color: var(--bad);
+}
+.ds-strong {
+  font-size: 14.5px;
+  font-weight: var(--fw-title);
+}
+/* 면 없는 줄(정리 후보, 계약): 같은 카드 안에서 가는 선으로만 가른다 */
+.ds-list.plain {
+  gap: 0;
+}
+.ds-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  min-height: 46px;
+  border-top: 1px solid var(--line);
+}
+.ds-line:first-child {
+  border-top: 0;
+}
+/* 줄인 순위표: 내 팀 줄은 고른 탭과 같은 면 */
+.ds-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14.5px;
+}
+.ds-table th,
+.ds-table td {
+  height: 38px;
+  padding: 0 10px;
+  font-weight: var(--fw-regular);
+  text-align: left;
+}
+.ds-table thead th {
+  height: 24px;
+  color: var(--text-2);
+  font-size: var(--fs-micro);
+  font-weight: var(--fw-strong);
+}
+.ds-table tbody th {
+  font-weight: var(--fw-strong);
+}
+.ds-table .ds-rank {
+  width: 30px;
+  color: var(--text-2);
+}
+.ds-table .ds-n {
+  width: 52px;
+  text-align: right;
+}
+.ds-table .mine > * {
+  background: var(--tab-on);
+  color: var(--text);
+}
+.ds-table .mine > :first-child {
+  border-radius: 10px 0 0 10px;
+}
+.ds-table .mine > :last-child {
+  border-radius: 0 10px 10px 0;
+}
+.ds-table .mine th {
+  font-weight: var(--fw-title);
+}
+
+/* 자세한 카드들 앞의 구역 제목 */
+.dash-more-title {
+  grid-column: 1 / -1;
+  margin: var(--sp-2) 2px 0;
+  color: var(--text-2);
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-title);
+}
+
+/* ---------- 좁은 창 ---------- */
+
+/* 두 단: 할 일이 윗줄을 다 쓰고 카드가 가로로 놓인다 */
+@media (max-width: 1179px) {
+  .dash-cols {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .dash-cols > .dt {
+    grid-column: 1 / -1;
+  }
+  .dt-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .dt-card {
+    flex: 1 1 260px;
+  }
+}
+/* 한 단 */
+@media (max-width: 760px) {
+  .dash-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dh {
+    padding: 14px 16px;
+  }
+  .dh-stat {
+    flex: 1 1 140px;
+    padding-left: 14px;
+  }
+  .dh-big {
+    font-size: var(--fs-h1);
+  }
+}

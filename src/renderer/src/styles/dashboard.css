@@ -1,5 +1,5 @@
 /*
-  대시보드: 첫 덩어리(브리핑) 하나와 구역 패널들. 위계는 docs/design.md 4번.
+  대시보드: 맨 위 덩어리(구단 현황 띠, 오늘 할 일, 줄인 카드: dash-top.css)와 그 아래의 자세한 구역 패널들.
   넓이 약 900px 안팎에서 한 줄에 패널 둘, 좁으면 하나.
 */
 
@@ -19,12 +19,12 @@
 }
 
 /* 구역 패널 */
+/* 구역 패널: 선 대신 면으로 가른다(맨 위의 줄인 카드와 같은 면) */
 .dash-card {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-l);
   background: var(--surface);
 }
 .dash-card-head {
@@ -159,73 +159,6 @@
 }
 .dash-list li:last-child {
   border-bottom: 0;
-}
-
-/* 첫 덩어리: 오늘의 브리핑. 한 줄에 한 가지, 톤은 아이콘과 글자로 */
-.dash-card.hero {
-  border-color: var(--line-strong);
-  border-radius: var(--radius-l);
-  background: var(--raised);
-}
-.dash-card.hero .dash-card-head {
-  padding: 22px 26px 0;
-}
-.dash-card.hero h2 {
-  font-size: 22px;
-  font-weight: var(--fw-title);
-}
-.dash-card.hero .dash-card-body {
-  padding: var(--sp-3) 26px var(--sp-3);
-}
-.dash-card.hero .dash-source {
-  padding: 0 26px 16px;
-}
-.brief {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.brief li {
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr);
-  align-items: baseline;
-  gap: var(--sp-4);
-  padding: 12px 0;
-  border-bottom: 1px solid var(--line-inner);
-  font-size: 16.5px;
-  line-height: 1.6;
-}
-.brief li:last-child {
-  border-bottom: 0;
-}
-.brief-tone {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 26px;
-  padding: 0 9px 0 7px;
-  border-radius: var(--radius-xs);
-  background: var(--info-soft);
-  color: var(--text);
-  font-size: var(--fs-small);
-  font-weight: var(--fw-title);
-  white-space: nowrap;
-  transform: translateY(-1px);
-}
-.brief-tone svg {
-  flex: none;
-}
-.brief-good .brief-tone {
-  background: var(--good-soft);
-  color: var(--good);
-}
-.brief-warn .brief-tone {
-  background: var(--warn-soft);
-  color: var(--warn);
-}
-.brief-bad .brief-tone {
-  background: var(--bad-soft);
-  color: var(--bad);
 }
 
 /* 선수단 현황: 전광판 숫자 세 칸이 한 덩어리 */
@@ -397,93 +330,11 @@
   letter-spacing: 0;
 }
 
-/* 영입 추천 */
-.rec-slot {
-  max-width: 68ch;
-  font-size: var(--fs-body);
-}
-.rec-cards {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  gap: var(--sp-3);
-}
-.rec-card {
-  display: grid;
-  gap: var(--sp-2);
-  padding: 14px 16px;
-  border-radius: var(--radius-m);
-  background: var(--raised);
-}
-.rec-top {
-  display: flex;
+/* 임대 복귀 표지 한 쌍: 태그(임대 복귀)와 추정 태그가 붙어 다닌다 */
+.dash-loan {
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-}
-.rec-who {
-  flex: 1;
-  display: grid;
-  min-width: 0;
-}
-.rec-who strong {
-  font-size: var(--fs-h3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.rec-who span {
-  font-size: var(--fs-small);
-}
-.rec-total {
-  display: grid;
-  justify-items: end;
-  gap: 2px;
-}
-.rec-total strong {
-  font-size: var(--fs-score);
-  font-weight: var(--fw-heavy);
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-  color: var(--gold);
-}
-.rec-tier {
-  padding: 1px 8px;
-  border-radius: var(--radius-xs);
-  background: var(--bg);
-  color: var(--text-2);
-  font-size: var(--fs-micro);
-  font-weight: var(--fw-strong);
-  white-space: nowrap;
-}
-.rec-tier.tier-top {
-  color: var(--gold);
-  box-shadow: inset 0 0 0 1px var(--gold);
-}
-.rec-tier.tier-good {
-  color: var(--good);
-  box-shadow: inset 0 0 0 1px var(--good);
-}
-.rec-club {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  font-size: 14px;
-}
-
-/* 선수 정보 서랍: 대시보드 위에 겹쳐 연다(화면 위에 뜨는 것이라 그림자를 쓴다) */
-.dash-drawer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: var(--z-overlay-top);
-  display: flex;
-  box-shadow: var(--shadow-float);
-}
-.dash-drawer .drawer {
-  height: 100%;
+  gap: var(--sp-1);
 }
 
 @media (max-width: 1100px) {
@@ -500,9 +351,5 @@
     grid-template-columns: 76px minmax(24px, 1fr) 44px 40px;
     gap: var(--sp-2);
     padding: 8px 10px;
-  }
-  .brief li {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
   }
 }

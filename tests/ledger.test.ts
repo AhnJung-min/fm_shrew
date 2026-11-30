@@ -116,6 +116,7 @@ const STRUCTURAL: Record<string, string> = {
   'insights.ts:MAX_LINES': '진단 카드마다 이름을 보여 주는 최대 줄 수(화면 줄 수)',
   'dashboard.ts:OVERPAID_SHOWN': '주급 과다 의심 목록에 보여 주는 인원(화면 줄 수)',
   'dashboard.ts:SURPLUS_SHOWN': '정리 후보·임대 유망주 목록에 보여 주는 인원(화면 줄 수)',
+  'dashboard.ts:TODO_RANK': '오늘 할 일을 놓는 차례(시급, 주의, 참고, 좋음). 점수가 아니라 정렬 순서다',
   'dashboard.ts:WAGE_CA_CENTER': '로그 주급 모델의 열 눈금(현재 능력 기준점). 식을 다시 매개화할 뿐이라 값을 바꿔도 적합 결과가 같다',
   'dashboard.ts:WAGE_CA_QUAD_SCALE': '로그 주급 모델의 2차항 눈금. 위와 같다',
   'club.ts:HEALTH_PER_REQUEST': '게임 플러그인이 한 번에 받는 선수 수(플러그인 PersonInfo.MaxPeople. 통신 규격)',

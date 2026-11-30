@@ -1,44 +1,179 @@
-/* ---------- 시작 화면: 게임 연결과 세이브 고르기 ---------- */
+/* ---------- 연결 화면: 연결 상태 띠, 걸음(세이브 고르기, 내 팀 확인, 적용), 옆 카드(게임, 지금 쓰는 값, 이 앱이 건드리는 것) ---------- */
 
+.start-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+/* 맨 위 띠: 지금 연결 상태를 한 문장으로. 세이브를 적용한 뒤에는 다음 할 일 단추가 붙는다 */
+.cn-hero {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+  min-height: 104px;
+  max-width: 1160px;
+  padding: 16px 24px;
+  border-radius: 18px;
+  background: var(--grad-hero);
+}
+.cn-hero-mark {
+  flex: none;
+  width: 60px;
+  height: 60px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--hero-chip);
+}
+/* 띠 위의 상태 아이콘은 흰색이다(뜻 색은 띠의 파랑 위에서 대비가 모자란다. 뜻은 문장이 말한다) */
+.cn-hero-mark .start-mark,
+.cn-hero-mark .start-mark.good,
+.cn-hero-mark .start-mark.warn {
+  width: 26px;
+  height: 26px;
+  color: var(--text);
+}
+.cn-hero-text {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cn-hero-big {
+  font-size: 26px;
+  font-weight: var(--fw-heavy);
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.cn-hero-sub {
+  color: var(--hero-ink-2);
+  font-size: 14px;
+  line-height: var(--lh-para);
+}
+.cn-hero-acts {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 두 단: 왼쪽은 걸음, 오른쪽은 옆 카드들 */
 .start {
   display: grid;
-  gap: 14px;
-  max-width: 860px;
+  grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr);
+  gap: var(--sp-3);
+  align-items: start;
+  max-width: 1160px;
+}
+.start-side {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+@media (max-width: 1000px) {
+  .start {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .start-line {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-3);
 }
-.start .panel-body > .faint {
-  margin-top: 6px;
+/* 게임 연결 상태: 제목 한 줄과 그 아래 까닭·다음 할 일 */
+.start-state {
+  display: grid;
+  gap: var(--sp-2);
+}
+.start-state p {
+  margin: 0;
+  line-height: var(--lh-para);
+}
+.start-state .start-line strong {
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-title);
+}
+/* 상태 아이콘: 색은 뜻이 있을 때만(연결됨 초록, 옛 플러그인 주황). 꺼져 있음은 평소 상태라 중립색이다 */
+.start-mark {
+  flex: none;
   color: var(--text-2);
-  font-size: 12.5px;
+}
+.start-mark.good {
+  color: var(--good);
+}
+.start-mark.warn {
+  color: var(--warn);
+}
+/* 게임이 답하지 않는 까닭 둘과 확인하는 법 */
+.start-reasons {
+  display: grid;
+  gap: var(--sp-3);
+  margin: var(--sp-1) 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: reason;
+}
+.start-reasons li {
+  display: grid;
+  gap: 2px;
+  padding-left: var(--sp-5);
+  position: relative;
+  counter-increment: reason;
+  line-height: var(--lh-para);
+}
+.start-reasons li::before {
+  content: counter(reason) '.';
+  position: absolute;
+  left: 0;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.start-note {
+  margin-top: var(--sp-3);
+}
+/* 점선 길의 걸음 사이: 내용이 있는 걸음은 아래에 숨 쉴 자리를 둔다(점선은 걸음의 높이를 따라 이어진다) */
+.start .ui-step-body {
+  padding-bottom: var(--sp-3);
+}
+/* 믿음 문장 세 줄: 이 앱이 건드리는 것을 한 문장씩 */
+.start-trust {
+  display: grid;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  line-height: var(--lh-para);
 }
 .save-list {
   margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 4px;
+  gap: 6px;
 }
+/* 세이브 한 줄: 올린 면의 줄 카드. 고른 줄은 한 단 밝은 면과 파란 테두리(자리 카드와 같은 표시) */
 .save-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-m);
+  background: var(--raised);
   cursor: pointer;
+  transition: background-color var(--dur-fast) ease;
 }
 .save-row:hover {
   background: var(--hover);
 }
 .save-row.on {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  box-shadow: inset 3px 0 0 var(--accent);
+  background: var(--hover);
+  box-shadow: inset 0 0 0 2px var(--accent-bright);
 }
 .save-row .save-name {
   font-weight: var(--fw-strong);

@@ -136,7 +136,7 @@ const fail = (rows: string[]): string => rows.join('\n')
 
 describe('토큰 읽개', () => {
   it('블루와 블랙의 면과 글자를 읽는다(블랙은 블루 위에 덮어쓴다)', () => {
-    expect(colorOf('var(--bg)', blue)).toMatchObject({ r: 10, g: 19, b: 36, a: 1 })
+    expect(colorOf('var(--bg)', blue)).toMatchObject({ r: 11, g: 20, b: 38, a: 1 })
     expect(colorOf('var(--bg)', black)).toMatchObject({ r: 8, g: 9, b: 11, a: 1 })
     // 블랙이 바꾸지 않는 토큰은 블루와 같다
     expect(black.get('--gold')).toBe(blue.get('--gold'))

@@ -17,7 +17,7 @@
   묶음(--sets)
     core     화면 8개(dashboard, home, squad, targets, compare, editor, backups, settings) × --sizes × --themes
     states   dashboard와 home의 ?empty ?off ?off&seen ?old ?noteam ?badformat
-    table    영입 후보의 창 열림과 오른쪽으로 민 표, 스쿼드의 오른쪽으로 민 표·전술판·뎁스·창 열림
+    table    영입 후보의 창 열림과 오른쪽으로 민 표, 스쿼드의 오른쪽으로 민 표·뎁스·창 열림
     narrow   880x640과 380x520의 core 화면들과 영입 후보 창 열림
     zoom     110%·125%와 같은 배치(1185x727@1.1, 1043x640@1.25, 873x636@1.1, 768x560@1.25). 참고용
     motion   움직임 줄이기 흉내    forced   고대비(forced-colors) 흉내
@@ -46,7 +46,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '..')
 const AUDIT_SOURCE_PATH = join(HERE, 'ui-audit.js')
 
-const SCREENS = ['dashboard', 'home', 'squad', 'targets', 'compare', 'editor', 'backups', 'settings']
+const SCREENS = ['dashboard', 'home', 'tactics', 'squad', 'targets', 'compare', 'editor', 'backups', 'settings']
 const DEFAULT_SIZES = '1304x800,960x700'
 const DEFAULT_THEMES = 'blue,black'
 const STATES = [
@@ -749,10 +749,10 @@ function expandSets(sets, { sizes, themes, only }) {
         for (const theme of themes) {
           push('targets', 'open', '', size, theme, [CLICK_FIRST_ROW])
           push('targets', 'scrollright', '', size, theme, [SCROLL_TABLE_RIGHT, { wait: 200 }])
-          push('squad', 'scrollright', '', size, theme, [SCROLL_TABLE_RIGHT, { wait: 200 }])
-          push('squad', 'tactics', '', size, theme, [VIEW_BUTTON('전술판')])
+          push('squad', 'scrollright', '', size, theme, [VIEW_BUTTON('표'), { wait: 300 }, SCROLL_TABLE_RIGHT, { wait: 200 }])
           push('squad', 'depth', '', size, theme, [VIEW_BUTTON('뎁스 차트')])
-          push('squad', 'open', '', size, theme, [CLICK_FIRST_ROW])
+          push('squad', 'open', '', size, theme, [VIEW_BUTTON('표'), { wait: 300 }, CLICK_FIRST_ROW])
+          push('squad', 'list-open', '', size, theme, [{ click: '.sl-row' }])
         }
       }
     } else if (set === 'narrow') {
@@ -1092,7 +1092,7 @@ const METRICS = [
   ['tableRows', '표 줄(보임)', (a) => a.tableRows],
   ['tableRowCapacity', '표 줄(들어감)', (a) => a.tableRowCapacity],
   ['stickyCols', '고정 칸', (a) => a.stickyCols],
-  ['sidebarFree', '사이드바 남는 높이', (a) => a.sidebarFits?.free],
+  ['sidebarFree', '메뉴 줄 남는 폭', (a) => a.sidebarFits?.free],
   ['titles', 'title 속성', (a) => a.titleCount?.total],
   ['tabStops', '표 Tab 멈춤', (a) => a.tabStops],
   ['smallColorNoIcon', '작은 뜻 색 글자(아이콘 없음)', (a) => a.smallColorNoIcon]

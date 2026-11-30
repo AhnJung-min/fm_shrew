@@ -1,42 +1,10 @@
 /* ---------- 좁은 창(게임 옆에 붙여 쓸 때) ---------- */
 
+/*
+  위쪽 메뉴 줄은 창이 좁아지면 차례로 줄어든다(shell.css: 상표 이름, 연결 단추의 말, 탭의 이름 차례로 숨는다).
+  900px 이하에서는 화면의 좌우 여백을 줄이고, 선수 정보 창이 메뉴 줄 아래의 화면을 모두 덮는다.
+*/
 @media (max-width: 900px) {
-  .app {
-    grid-template-columns: 56px minmax(0, 1fr);
-  }
-  /* 좁은 창에서는 글자 대신 아이콘 모서리의 점으로 알린다 */
-  .tag.edited.nav-mark {
-    position: absolute;
-    top: 6px;
-    right: 8px;
-    width: 10px;
-    height: 10px;
-    padding: 0;
-    border-radius: 50%;
-    background: var(--gold);
-  }
-  .nav-mark-text {
-    display: none;
-  }
-  .brand span,
-  .nav-text,
-  .nav-later,
-  .status-row > span:not(.dot) {
-    display: none;
-  }
-  .brand {
-    justify-content: center;
-    padding: 2px 0 16px;
-  }
-  .nav-item {
-    justify-content: center;
-    min-height: 44px;
-    padding: 0;
-  }
-  .status-card {
-    justify-items: center;
-    padding: 10px 0;
-  }
   .page-head,
   .toolbar {
     padding-left: 14px;
@@ -45,11 +13,11 @@
   .page-body {
     padding: 14px;
   }
+  /* 메뉴 줄 아래에 얹힌다 */
   .drawer {
     position: fixed;
-    inset: 0 0 0 56px;
+    inset: var(--topbar-h) 0 0 0;
     width: auto;
     z-index: var(--z-overlay);
   }
 }
-
