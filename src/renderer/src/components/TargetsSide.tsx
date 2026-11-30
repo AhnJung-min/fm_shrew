@@ -1,10 +1,10 @@
 import { Search } from 'lucide-react'
 import type { CSSProperties } from 'react'
-import { ROLES } from '@shared/roles'
 import { CATEGORY_HELP, CATEGORY_LABEL, type CandidateCategory } from '@shared/world'
 import { NEED_TONE, Tag } from '@/components/ui/Tag'
 import { Toggle } from '@/components/ui/Toggle'
 import { termTip } from '@/lib/glossary'
+import type { RoleGroup } from '@/lib/tacticView'
 import { AGE_MIN, AGE_NO_LIMIT, ageFromSlider, ageSliderValue, ageWord, type SlotCard } from '@/lib/targetsList'
 import '@/styles/targets-list.css'
 
@@ -30,6 +30,8 @@ export function TargetsSide(props: {
   /** 자리 대신 역할을 직접 골라 찾는 중인가 */
   manual: boolean
   roleId: string
+  /** 역할로 직접 찾을 때 고르는 역할들(포지션 묶음별) */
+  roleGroups: readonly RoleGroup[]
   onRole: (roleId: string) => void
   category: CandidateCategory
   counts: Record<CandidateCategory, number> | null
@@ -49,7 +51,7 @@ export function TargetsSide(props: {
   changed: boolean
   onReset: () => void
 }) {
-  const { cards, more, allSlots, onAllSlots, onPickSlot, note, manual, roleId, onRole, category, counts, onCategory, maxAge, onMaxAge } = props
+  const { cards, more, allSlots, onAllSlots, onPickSlot, note, manual, roleId, roleGroups, onRole, category, counts, onCategory, maxAge, onMaxAge } = props
   const age = ageSliderValue(maxAge)
   const fill = ((age - AGE_MIN) / (AGE_NO_LIMIT - AGE_MIN)) * 100
   const bySlot = cards !== null && !manual
@@ -111,10 +113,14 @@ export function TargetsSide(props: {
             <span className="tg-role-label">{cards ? '역할로 직접 찾기' : '역할'}</span>
             <select className="field" value={cards && !manual ? NO_ROLE : roleId} onChange={(event) => event.target.value !== NO_ROLE && onRole(event.target.value)}>
               {cards && !manual && <option value={NO_ROLE}>자리로 찾는 중</option>}
-              {ROLES.map((role) => (
-                <option key={role.id} value={role.id}>
-                  {role.label}
-                </option>
+              {roleGroups.map((group) => (
+                <optgroup key={group.id} label={group.label}>
+                  {group.roles.map((role) => (
+                    <option key={role.id} value={role.id}>
+                      {role.label}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </label>

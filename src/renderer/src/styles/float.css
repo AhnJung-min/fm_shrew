@@ -149,3 +149,17 @@
   gap: var(--sp-2);
   margin-top: var(--sp-2);
 }
+
+/* 설정을 새 역할 체계로 옮긴 뒤 한 번 보이는 알림: 옮기면서 달라진 것들의 목록(길면 여기만 스크롤한다) */
+.migration-notes {
+  max-height: 46vh;
+  margin: 0 0 14px;
+  padding: 0 0 0 20px;
+  overflow: auto;
+  color: var(--text-2);
+  font-size: var(--fs-body);
+  line-height: var(--lh-para);
+}
+.migration-notes li + li {
+  margin-top: 6px;
+}

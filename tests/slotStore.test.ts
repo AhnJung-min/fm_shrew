@@ -1,15 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createCompareStore, MAX_COMPARE } from '../src/renderer/src/lib/compareStore'
-import { createSlotStore, resolveSlot, type SlotChoice } from '../src/renderer/src/lib/slotStore'
+import { createSlotStore, resolveSlot, slotScopeOf, type SlotChoice } from '../src/renderer/src/lib/slotStore'
 
 /** 분석의 자리 묶음 모양만 갖춘 지어낸 자료: 같은 포지션·역할의 자리는 한 묶음이고 slots가 그 자리 번호들이다 */
 const group = (id: string, slots: number[]) => ({ id, slots })
 const GROUPS = [group('keeper', [0]), group('centre-back', [1, 2]), group('wing', [3]), group('striker', [4])]
 /** 보강 필요도가 높은 순 */
 const BY_NEED = [GROUPS[1], GROUPS[3], GROUPS[2], GROUPS[0]]
-const FORMATION = '4-2-3-1'
+/** 자리 범위(전술 번호와 포메이션. 포메이션을 바꾸면 달라진다) */
+const FORMATION = slotScopeOf({ id: 'legacy:4-2-3-1', preset: '4-2-3-1' })
 
-const slot = (index: number, formation = FORMATION): SlotChoice => ({ kind: 'slot', ref: { formation, index } })
+const slot = (index: number, scope = FORMATION): SlotChoice => ({ kind: 'slot', ref: { scope, index } })
 
 describe('slotStore: resolveSlot', () => {
   it('auto는 가장 급한 자리 묶음이고 낡은 것이 아니다', () => {
@@ -53,7 +54,7 @@ describe('slotStore: 저장소', () => {
     expect(store.get()).toEqual(slot(3))
     expect(listener).toHaveBeenCalledTimes(1)
     store.set(slot(3))
-    store.set({ kind: 'slot', ref: { formation: FORMATION, index: 3 } })
+    store.set({ kind: 'slot', ref: { scope: FORMATION, index: 3 } })
     expect(listener).toHaveBeenCalledTimes(1)
     store.set({ kind: 'manual' })
     expect(listener).toHaveBeenCalledTimes(2)
@@ -61,7 +62,7 @@ describe('slotStore: 저장소', () => {
 
   it('받은 값을 복사해 쥔다(밖에서 고쳐도 저장소의 값은 그대로다)', () => {
     const store = createSlotStore()
-    const ref = { formation: FORMATION, index: 2 }
+    const ref = { scope: FORMATION, index: 2 }
     store.set({ kind: 'slot', ref })
     ref.index = 7
     expect(store.get()).toEqual(slot(2))

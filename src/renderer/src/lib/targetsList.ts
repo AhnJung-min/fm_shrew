@@ -3,10 +3,10 @@
  * 화면(components/TargetsSide.tsx, TargetsList.tsx)은 여기서 받은 값을 그리기만 한다.
  * 숫자는 영입 후보 표와 같은 값이다: 추천 점수, 주전 대비(gapEff), 유형. 여기서 새로 계산하는 점수는 없다.
  */
-import { keyAttributesOf } from '@shared/keyAttributes'
+import type { KeyAttribute } from '@shared/keyAttributes'
 import { K } from '@shared/ledger'
 import type { NeedLevelId, SlotGroup } from '@shared/tactic'
-import type { CellValue, Settings } from '@shared/types'
+import type { CellValue } from '@shared/types'
 import { CATEGORY_LABEL, SAVE_ATTRIBUTE_ORDER, type CandidateBench, type CandidateCategory, type CandidateRow } from '@shared/world'
 import { strengthsAndWeaknesses, type AttrPoint } from './playerSummary'
 
@@ -186,18 +186,17 @@ export function verdictOf(row: Pick<CandidateRow, 'categories' | 'gapEff' | 'clu
 // ---------- 강점 ----------
 
 /**
- * 후보의 강점: 고른 역할의 핵심 능력치 가운데 11 이상을 높은 순으로 셋까지(선수 정보 창, 스쿼드의 선수 목록과 같은 함수).
+ * 후보의 강점: 고른 자리(또는 역할)의 핵심 능력치 가운데 11 이상을 높은 순으로 셋까지(선수 정보 창, 스쿼드의 선수 목록과 같은 함수).
+ * keys는 그 자리의 주요 능력치(화면이 고른다. 자리면 두 국면의 역할을 함께 본 것이다).
  * 후보의 능력치는 세이브 순서(SAVE_ATTRIBUTE_ORDER)의 수 목록이라 능력치 이름으로 옮겨서 넘긴다.
  */
-export function candidateStrengths(row: Pick<CandidateRow, 'attributes'>, roleId: string, weights: Settings['roleWeights'], count = 3): AttrPoint[] {
+export function candidateStrengths(row: Pick<CandidateRow, 'attributes'>, keys: readonly KeyAttribute[], count = 3): AttrPoint[] {
   const cells: Record<string, CellValue> = {}
   SAVE_ATTRIBUTE_ORDER.forEach((id, at) => {
     const value = row.attributes[at]
     if (typeof value === 'number' && Number.isFinite(value)) cells[id] = { raw: String(value), num: value }
   })
-  const core = keyAttributesOf(roleId, weights)
-    .filter((key) => key.core)
-    .map((key) => key.id)
+  const core = keys.filter((key) => key.core).map((key) => key.id)
   return strengthsAndWeaknesses(cells, core, count).strengths
 }
 

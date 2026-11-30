@@ -5,13 +5,15 @@
  * 환경 변수가 모두 있어야 돌고, 없으면 건너뛴다(느리다: 상수 100개 남짓 × 2방향 × 후보 찾기 수십 번).
  *   FMB_TEST_SAVE       고정해 둔 세이브 사본의 경로(tests/baseline.test.ts와 같다)
  *   FMB_TEST_TEAM       그 세이브에서 내 팀 번호
- *   FMB_SENSITIVITY     1이어야 돈다(18분쯤 걸려서, 세이브 변수만 준 채 시험 전체를 돌릴 때 끼지 않게 했다)
+ *   FMB_SENSITIVITY     1이어야 돈다(20~30분쯤 걸려서, 세이브 변수만 준 채 시험 전체를 돌릴 때 끼지 않게 했다)
  *   FMB_SENSITIVITY_OUT 보고서 JSON을 쓸 경로(없으면 쓰지 않는다). 상수 이름이 열쇠이고 선수 이름은 없다
  *   FMB_SENSITIVITY_ONLY 쉼표로 나눈 상수 이름만 잰다(고칠 때 빠르게 보는 용도)
  *
  * 무엇을 재나
- * - 포메이션은 기본 프리셋(4-2-3-1), 역할 가중치는 기본값. 자리 묶음(같은 포지션·같은 역할)마다 탭 5개
- *   (즉시 전력, 로테이션, 유망주, 자유 계약, 전체)의 후보 찾기를 돌려 상위 10명을 모은다(앱이 쓰는 WorldService.candidates 그대로).
+ * - FM26 카탈로그의 4-2-3-1 프리셋(칸 종류의 기본 역할, 공 소유 시 비중은 대장의 기본값 IP_SHARE_DEFAULT 0.6)과 기본 역할 가중치(2단계 전환 뒤. 그 전에는 옛 14역할이었다).
+ *   자리 묶음(같은 공 소유 시·공 미소유 시 포지션과 역할)마다 탭 5개
+ *   (즉시 전력, 로테이션, 유망주, 자유 계약, 전체)의 후보 찾기를 돌려 상위 10명을 모은다(앱이 쓰는 WorldService.candidates 그대로, { tactic, index } 꼴).
+ *   프리셋은 비중을 적지 않아(null) 대장 값을 그때그때 읽으므로, IP_SHARE_DEFAULT를 바꾸면 모든 자리의 섞기가 따라 바뀐다.
  * - 조건은 둘이다. 기본(후보 화면의 "뛸 수 있는 선수만"이 켜진 상태, 화면의 처음 값)과 넓힘(그것을 끈 상태: 숙련 15 미만 선수도 후보에 든다).
  *   숙련 15 미만 구간의 감점 계수(PENALTY_AWKWARD_*, PENALTY_POOR_*, LOW_GATE_*)는 기본 조건에서는 그 선수가 목록에 못 들어 닿지 않으므로 넓힘에서만 드러난다.
  *   상수의 점수는 두 조건을 모두 아울러 가장 나쁜 값이다.
@@ -26,6 +28,7 @@
  * 어떻게 바꾸나(규칙은 tests/helpers/sensitivity.ts)
  * - 숫자 하나는 ×0.8과 ×1.2. 포지션 숙련 감점 계수 5개(PENALTY_ACCOMPLISHED_PER_POINT, PENALTY_AWKWARD_BASE,
  *   PENALTY_AWKWARD_PER_POINT, PENALTY_POOR_BASE, PENALTY_POOR_PER_POINT)는 ×0.5와 ×2.
+ *   공 소유 시 비중의 기본값(IP_SHARE_DEFAULT)은 ±20%(0.48, 0.72)에 더해 0.4와 0.8도 본다(tests/helpers/sensitivity.ts의 EXTRA_VALUES).
  * - 정수로 읽는 상수(나이·일수·인원·경기 수·숙련·현재 능력 단위)는 반올림한다. 반올림해도 같으면 한 칸 움직인다.
  * - 비율·충족도·위험·확신도는 0~1로, 숙련은 1~20으로, 현재 능력은 0~200으로 자른다. 자르고 나니 값이 같으면 그 방향은 뺀다.
  * - 숫자 배열과 묶음은 모든 숫자를 바꾼다. [축, 값] 쌍의 표(성장 몫, 계약 쉬움)는 축(나이·일수)을 두고 값만 바꾼다.
@@ -47,9 +50,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { FM26_CATALOG } from '../src/shared/catalogFm26'
 import { K, LEDGER, SENSITIVE_BELOW, withLedger, type LedgerEntry, type LedgerMeasure } from '../src/shared/ledger'
-import { analyseTactic, type SlotGroup } from '../src/shared/tactic'
-import { groupQuery, openBaselineWorld, type BaselineWorld } from './helpers/baselineWorld'
+import { defaultSharePct } from '../src/shared/slotProfile'
+import { analyseTactic } from '../src/shared/tactic'
+import { FM26_SETUP, groupQuery, openBaselineWorld, type BaselineWorld } from './helpers/baselineWorld'
 import {
   ledgerDisagreements,
   ledgerTableLine,
@@ -103,6 +108,18 @@ describe('민감도 검사의 바꾸기·세기 규칙, 대장 표 모양과 견
     expect(scaleNumber(18, 1.2, '숙련')).toBe(20)
     expect(scaleNumber(18, 1.2, '현재 능력')).toBe(22)
     expect(scaleNumber(190, 1.2, '현재 능력')).toBe(200)
+  })
+
+  it('공 소유 시 비중의 기본값은 ±20%(0.48, 0.72)에 더해 0.4와 0.8도 본다. 바뀐 값은 비중 글자(정수 백분율)로 읽힌다', () => {
+    expect(variantsOf(find('IP_SHARE_DEFAULT')).map((v) => [v.direction, v.value])).toEqual([
+      ['-20%', 0.48],
+      ['+20%', 0.72],
+      ['0.4로', 0.4],
+      ['0.8로', 0.8]
+    ])
+    expect(variantsOf(find('IP_SHARE_DEFAULT')).map((v) => withLedger({ IP_SHARE_DEFAULT: v.value as number }, () => defaultSharePct()))).toEqual([48, 72, 40, 80])
+    // 덧붙이는 값은 이 상수만이다: 다른 비율 상수는 ±20%뿐이다
+    expect(variantsOf(find('WAGE_SHARE')).map((v) => v.direction)).toEqual(['-20%', '+20%'])
   })
 
   it('[축, 값] 표는 값만 바꾸고, 항목 가중치 표는 항목을 하나씩 바꾼다', () => {
@@ -197,9 +214,11 @@ describe.skipIf(!SAVE || !Number.isInteger(TEAM) || TEAM <= 0 || !RUN)('고정 �
     '상수마다 ±20%로 바꿔 탭별 상위 10명 겹침을 잰다',
     async () => {
       const started = performance.now()
-      const world: BaselineWorld = await openBaselineWorld(SAVE!, TEAM)
+      // FM26 카탈로그의 프리셋(칸 종류의 기본 역할). 비중을 적지 않아(null) 대장의 IP_SHARE_DEFAULT를 그때그때 읽는다
+      const world: BaselineWorld = await openBaselineWorld(SAVE!, TEAM, FM26_SETUP)
       const { ws, dash } = world
       const wageModel = dash as unknown as { model: unknown }
+      const tactic = FM26_SETUP.tacticOf!(FORMATION)
 
       const clearCaches = (): void => ws.clearScoringCaches()
       const refitWage = async (): Promise<void> => {
@@ -209,7 +228,9 @@ describe.skipIf(!SAVE || !Number.isInteger(TEAM) || TEAM <= 0 || !RUN)('고정 �
 
       const squad = ws.squad()
       expect(squad.ok, squad.message).toBe(true)
-      const groups: SlotGroup[] = analyseTactic({ rows: squad.rows, columns: squad.columns, today: squad.today, formation: FORMATION, slotRoles: {}, roleWeights: {}, norms: squad.roleNorms })!.groups
+      // 자리 묶음은 전술의 모양만으로 정해져 기준 분포가 없어도 같다
+      const groups = analyseTactic({ rows: squad.rows, columns: squad.columns, today: squad.today, tactic, catalog: FM26_CATALOG, roleWeights: {}, norms: ws.normsForTactic(tactic) })!.groups
+      console.log(`\n[민감도] FM26 ${FORMATION} 프리셋, 공 소유 시 비중 기본 ${defaultSharePct()}, 자리 묶음 ${groups.length}개`)
 
       type Lists = Record<Mode, Record<Tab, number[][]>>
       /** 조건 × 탭 × 자리 묶음의 상위 10명(선수 고유 번호) */
@@ -219,7 +240,7 @@ describe.skipIf(!SAVE || !Number.isInteger(TEAM) || TEAM <= 0 || !RUN)('고정 �
           lists[mode] = {} as Record<Tab, number[][]>
           for (const tab of TABS) {
             lists[mode][tab] = groups.map((group) =>
-              ws.candidates({ ...groupQuery(group, FORMATION, tab), onlyEligible: mode === '기본' }).rows.slice(0, 10).map((row) => row.uid)
+              ws.candidates({ ...groupQuery(group, FORMATION, tab, false, tactic), onlyEligible: mode === '기본' }).rows.slice(0, 10).map((row) => row.uid)
             )
           }
         }

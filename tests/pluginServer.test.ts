@@ -173,10 +173,46 @@ describe('게임 쪽 예외의 글은 응답에 싣지 않는다(N-03)', () => {
   })
 })
 
+/** 소스에서 그 글자가 든 줄이 모두 개발용 블록(#if DEV_ENDPOINTS의 참인 쪽) 안에 있는가. 그 글자가 없으면 거짓 */
+function onlyInDevBlock(source: string, needle: string): boolean {
+  const stack: Array<'dev' | 'other' | 'notDev'> = []
+  let seen = 0
+  for (const line of source.split('\n')) {
+    const trimmed = line.trim()
+    if (/^#if\s+DEV_ENDPOINTS\s*$/.test(trimmed)) stack.push('dev')
+    else if (trimmed.startsWith('#if')) stack.push('other')
+    else if (trimmed.startsWith('#else')) {
+      const top = stack.pop()
+      stack.push(top === 'dev' ? 'notDev' : (top ?? 'other'))
+    } else if (trimmed.startsWith('#endif')) stack.pop()
+    if (!trimmed.startsWith('//') && !trimmed.startsWith('///') && trimmed.includes(needle)) {
+      seen++
+      if (!stack.includes('dev')) return false
+    }
+  }
+  return seen > 0
+}
+
+describe('조사용 화면 기록(Watcher)은 개발용 빌드에서만 돈다', () => {
+  // 일반 배포본에서 돌면 2초마다 화면 전체를 훑고, 처음 보는 화면마다 1MB 안팎의 글을 게임의 화면 스레드에서 파일로 써서 게임이 느려진다(0.14.0까지 그랬다)
+  it('매 프레임 부르는 곳(Plugin.cs)에서 Watcher.Tick이 개발용 블록 안에만 있다', () => {
+    expect(onlyInDevBlock(read('Plugin.cs'), 'Watcher.Tick()')).toBe(true)
+  })
+
+  it('화면 기록을 파일로 남기는 호출(Watcher.DumpToFile, DumpDataToFile)이 Watcher 밖에서는 개발용 블록 안에만 있다', () => {
+    for (const file of ['MatchCards.cs', 'Server.cs', 'TalkBox.cs', 'RatingsRecorder.cs', 'LiveState.cs', 'Plugin.cs']) {
+      const source = read(file)
+      for (const call of ['Watcher.DumpToFile(', 'Watcher.DumpDataToFile(']) {
+        if (source.includes(call)) expect(onlyInDevBlock(source, call), `${file}: ${call}`).toBe(true)
+      }
+    }
+  })
+})
+
 describe('플러그인 버전', () => {
-  it('Plugin.cs의 버전은 앱의 버전 문 표의 가장 높은 문(모든 기능이 켜지는 버전) 이상이고, 게임 전술 읽기 기능이 들어간 0.14.0이다', () => {
+  it('Plugin.cs의 버전은 앱의 버전 문 표의 가장 높은 문(모든 기능이 켜지는 버전) 이상이고, 조사용 화면 기록을 뗀 0.14.1이다', () => {
     const version = /public const string Version = "([^"]+)";/.exec(read('Plugin.cs'))?.[1] ?? ''
-    expect(version).toBe('0.14.0')
+    expect(version).toBe('0.14.1')
     expect(versionOlder(version, FULL_PLUGIN)).toBe(false)
     expect(versionOlder(version, TACTIC_PLUGIN)).toBe(false)
   })

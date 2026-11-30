@@ -89,7 +89,7 @@ export const NEED_FACTOR_LABEL: Record<NeedFactorId, string> = {
 }
 
 export const NEED_FACTOR_HELP: Record<NeedFactorId, string> = {
-  quality: '주전의 적합도가 같은 역할의 상위권 선수들(평균 μ점)에 견줘 얼마나 낮은가. 역할마다 점수 눈금이 달라 같은 역할 선수들의 보통 점수 차이로 재고, 주전의 포지션 숙련이 20보다 낮으면 그만큼 뺀 점수로 봅니다.',
+  quality: '주전의 적합도가 같은 역할 상위권 선수들의 평균 점수에 견줘 얼마나 낮은가. 역할마다 점수 눈금이 달라 같은 역할 선수들의 보통 점수 차이로 재고, 주전의 포지션 숙련이 20보다 낮으면 그만큼 뺀 점수로 봅니다.',
   depth: '이 자리를 뛸 수 있는 후보가 몇 명이고, 첫 후보가 주전과 얼마나 차이 나는가.',
   age: '주전이 31세 이상(골키퍼는 34세 이상)이면 곧 내려갈 것으로 봅니다.',
   contract: '주전의 계약이 12개월 안에 끝나는가. 가까울수록 위험합니다. 임대로 온 주전은 임대가 끝나는 날(오늘 이후 첫 6월 30일로 어림)에 원 소속 팀으로 돌아가므로 그날을 계약이 끝나는 날로 봅니다.'
@@ -658,9 +658,9 @@ function needOf(args: {
     starter.score - eff > 0.05
       ? mixedRatings
         ? ` 포지션 숙련(공 소유 시 ${starter.rating}, 공 미소유 시 ${starter.oopRating})에 따라 적합도 ${starter.score}점에서 ${round1(starter.score - eff)}점 빼고 견주었습니다.`
-        : ` 포지션 숙련이 ${starter.rating}이라 적합도 ${starter.score}점에서 ${round1(starter.score - eff)}점 빼고 견주었습니다.`
+        : ` 포지션 숙련 ${starter.rating}에 따라 적합도 ${starter.score}점에서 ${round1(starter.score - eff)}점 빼고 견주었습니다.`
       : ''
-  const temporary = starter.temporary ? ` 숙련 ${starter.rating}이라 임시로 세웠습니다.` : ''
+  const temporary = starter.temporary ? ` 포지션 숙련이 모자라(${starter.rating}) 임시로 세운 주전입니다.` : ''
   risks.quality.note = `주전 ${name}의 적합도 ${round1(eff)}점은 ${base}(${round1(norm.mu)}점)보다 ${Math.abs(round1(eff - norm.mu))}점 ${eff >= norm.mu ? '높고' : '낮고'}, 이 역할의 보통 점수 차이(${round1(norm.sigma)}점)로 보면 ${zWords(z)}.${penalty}${temporary}`
   const crowd = normSource === 'world' ? '이 역할 상위권' : '기본 기준'
   // 0 ≤ z < 1: 평균보다 조금 높지만 뛰어난 수준(μ+σ)에는 못 미친다. "조금 높은 수준"만 쓰면 괜찮다는 뜻으로 읽혀 보강 이유와 어긋난다(5회차 P9)
@@ -746,7 +746,7 @@ function needOf(args: {
     // 임시 주전이면 그 사실을 맨 앞에 두고 이유는 하나만 더한다
     .slice(0, starter.temporary ? 1 : 2)
   const phrases = top.map((each) => each.phrase)
-  if (starter.temporary) phrases.unshift(`주전 ${withJosa(name, '이/가')} 숙련 ${starter.rating}이라 임시로 세웠습니다`)
+  if (starter.temporary) phrases.unshift(`주전 ${withJosa(name, '은/는')} 포지션 숙련이 모자라(${starter.rating}) 임시로 세웠습니다`)
   const reason = phrases.length > 0 ? joinClauses(phrases) : '눈에 띄는 문제가 없습니다.'
   return { need, factors, reason }
 }

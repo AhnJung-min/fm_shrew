@@ -54,7 +54,7 @@ export class ClubService {
         `이 정보는 게임 안 플러그인 ${CLUB_PLUGIN} 이상에서 읽습니다(지금 올라가 있는 것은 ${game.pluginVersion || '알 수 없는 버전'}). FM을 완전히 껐다가 다시 켜 주세요.`
       )
     }
-    if (!world || !this.world.path) return emptySnapshot('noSave', '먼저 시작 화면에서 세이브를 골라 적용해 주세요.')
+    if (!world || !this.world.path) return emptySnapshot('noSave', '먼저 연결 화면에서 세이브를 골라 적용해 주세요.')
     if (world.teamId === undefined) {
       return emptySnapshot('noTeam', NO_TEAM_MESSAGE)
     }

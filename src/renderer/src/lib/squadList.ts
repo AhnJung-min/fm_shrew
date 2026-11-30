@@ -1,16 +1,18 @@
 /**
  * 스쿼드의 '선수 목록' 보기에 쓰는 계산만 모은 곳: 선수 한 명을 한 줄 카드로 보여 줄 값(적합도와 가장 맞는 역할, 강점 셋, 성장 여지, 계약),
  * 맨 위 요약 네 칸, 줄 묶음(골키퍼, 수비, 미드필더, 공격), 정렬과 걸러 보기. 화면(components/SquadList.tsx)은 받은 값을 그리기만 한다.
- * 숫자는 스쿼드 표와 전술판이 쓰는 계산(bestRoleOf, analyseTactic, 12개월 안의 정의)을 그대로 쓴다.
+ * 숫자는 스쿼드 표와 전술판이 쓰는 계산(bestRolesOf, analyseTactic, 12개월 안의 정의)을 그대로 쓴다.
  */
 import { firstTeamPlayers } from '@shared/dashboard'
-import { bestRoleOf, type BestRole } from '@shared/depth'
-import { keyAttributesOf, playsInGroup, POSITION_GROUPS, type PositionGroup } from '@shared/keyAttributes'
+import { bestRolesOf, type BestRole } from '@shared/depth'
+import { playsInGroup, POSITION_GROUPS, type PositionGroup } from '@shared/keyAttributes'
 import { K } from '@shared/ledger'
+import { LEGACY_CATALOG, type RoleCatalog } from '@shared/roleCatalog'
 import { daysBetween, isContractSoon, type TacticAnalysis, type Ymd } from '@shared/tactic'
 import type { Settings, SquadResult } from '@shared/types'
 import { seedFromRow } from './playerPanel'
 import { strengthsAndWeaknesses, type AttrPoint } from './playerSummary'
+import { roleKeyAttributes } from './tacticView'
 
 /** '성장 여지' 표지를 붙이는 잠재 능력과 현재 능력의 차이(이 이상). 나이는 스쿼드 진단의 성장 여지 카드와 같은 23세 이하다 */
 export const GROWTH_MIN = 10
@@ -44,8 +46,11 @@ export interface SquadListItem {
   soon: boolean
 }
 
-/** 선수마다 한 줄 카드의 값을 만든다. 차례는 스쿼드 표가 받은 차례 그대로다 */
-export function buildSquadList(snapshot: SquadResult, weights: Settings['roleWeights'], analysis: TacticAnalysis | null): SquadListItem[] {
+/**
+ * 선수마다 한 줄 카드의 값을 만든다. 차례는 스쿼드 표가 받은 차례 그대로다.
+ * 가장 맞는 역할은 쓰는 역할 목록(catalog. 주지 않으면 옛 14역할)의 공 소유 시 역할 가운데 고른다.
+ */
+export function buildSquadList(snapshot: SquadResult, weights: Settings['roleWeights'], analysis: TacticAnalysis | null, catalog: RoleCatalog = LEGACY_CATALOG): SquadListItem[] {
   if (!snapshot.ok) return []
   const starters = new Map<number, boolean>()
   for (const each of analysis?.slots ?? []) {
@@ -55,8 +60,8 @@ export function buildSquadList(snapshot: SquadResult, weights: Settings['roleWei
   const players = firstTeamPlayers(snapshot.rows, snapshot.columns)
   return snapshot.rows.map((row, at) => {
     const player = players[at]
-    const best = bestRoleOf(row, snapshot.columns, weights)
-    const core = best ? keyAttributesOf(best.roleId, weights).filter((key) => key.core).map((key) => key.id) : []
+    const best = bestRolesOf(row, snapshot.columns, { catalog, overrides: weights }).ip
+    const core = best ? roleKeyAttributes(catalog, best.roleId, weights).filter((key) => key.core).map((key) => key.id) : []
     const strengths = best ? strengthsAndWeaknesses(seedFromRow(row, snapshot.columns).cells ?? {}, core).strengths : []
     const daysLeft = snapshot.today && player.contractEnd ? daysBetween(snapshot.today, player.contractEnd) : null
     const line = POSITION_GROUPS.find((group) => playsInGroup(player.position, group))?.id ?? null

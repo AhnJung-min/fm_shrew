@@ -13,6 +13,7 @@ import { defaultSettings, SettingsStore, writeFileAtomic, type AtomicIo } from '
 import { ackMigration, saveTactics } from '../src/main/tacticStore'
 import { FM26_CATALOG } from '../src/shared/catalogFm26'
 import { DEFAULT_CATALOG } from '../src/shared/catalogs'
+import { SETTINGS_VERSION } from '../src/shared/limits'
 import { legacyTactic, presetTactic, resolveMainTactic, validateTactic, type Tactic, type TacticSet } from '../src/shared/tacticModel'
 import type { Settings } from '../src/shared/types'
 
@@ -64,12 +65,15 @@ const oldFile = (over: Record<string, unknown> = {}): Record<string, unknown> =>
 describe('설정 파일 읽기와 쓰기(get·set의 꼴은 그대로다)', () => {
   it('파일이 없으면 기본값으로 시작하고 파일을 만들지 않는다. set은 합쳐 쓰고 새 저장소로 읽어도 같다', () => {
     const store = open()
-    expect(store.get()).toEqual(defaultSettings(DOCS))
+    // 새로 시작한 설정은 이전할 옛 설정이 없어 FM26 체계의 판 표시만 갖는다(이전 알림은 없다)
+    const fresh = { ...defaultSettings(DOCS), settingsVersion: SETTINGS_VERSION }
+    expect(store.get()).toEqual(fresh)
+    expect(store.get().migration).toBeUndefined()
     expect(names()).toEqual([])
     const next = store.set({ theme: 'black', backupKeep: 9 })
     expect(next).toBe(store.get())
-    expect(next).toEqual({ ...defaultSettings(DOCS), theme: 'black', backupKeep: 9 })
-    expect(json()).toEqual({ ...defaultSettings(DOCS), theme: 'black', backupKeep: 9 })
+    expect(next).toEqual({ ...fresh, theme: 'black', backupKeep: 9 })
+    expect(json()).toEqual({ ...fresh, theme: 'black', backupKeep: 9 })
     expect(open().get()).toEqual(next)
   })
 
@@ -397,7 +401,7 @@ describe('깨진 설정 파일은 말없이 버리지 않는다(N-05)', () => {
     const store = open()
     expect(names()).toEqual([BROKEN_NAME, 'settings.json'])
     expect(text(BROKEN_NAME)).toBe(broken)
-    expect(store.get()).toEqual({ ...defaultSettings(DOCS), settingsProblem: { at: FIXED.toISOString(), file: BROKEN_NAME, message: expect.stringContaining('기본값으로 시작했습니다') } })
+    expect(store.get()).toEqual({ ...defaultSettings(DOCS), settingsVersion: SETTINGS_VERSION, settingsProblem: { at: FIXED.toISOString(), file: BROKEN_NAME, message: expect.stringContaining('기본값으로 시작했습니다') } })
     expect(store.get().settingsProblem?.message).toContain(BROKEN_NAME)
     // 새 파일에도 적혀 있어 다시 켜도 알 수 있다
     expect(json().settingsProblem).toEqual(store.get().settingsProblem)

@@ -285,7 +285,7 @@ function registerIpc(): void {
     world,
     link,
     norms: (profiles) => {
-      if (!world.world) return normsFailed('먼저 시작 화면에서 세이브를 골라 적용해 주세요.')
+      if (!world.world) return normsFailed('먼저 연결 화면에서 세이브를 골라 적용해 주세요.')
       const blocked = world.blocked()
       if (blocked) return normsFailed(blocked)
       // 내 팀을 모르면 기준 능력(C*)이 가장 낮은 값으로 떨어져, 팀이 정해진 뒤와 눈금이 다른 기준 분포가 나온다. 스쿼드와 후보 찾기처럼 막는다

@@ -20,11 +20,15 @@ declare global {
  * 실제 앱에서는 preload가 넣어 준 window.api를 쓴다.
  * 주소에 ?empty를 붙이면 세이브를 적용하기 전, ?off를 붙이면 게임이 꺼진 상태,
  * ?old를 붙이면 게임에 옛 플러그인이 올라가 있는 상태, ?noteam을 붙이면 내 구단을 아직 모르는 상태, ?badformat을 붙이면 세이브 형식 점검에 걸린 상태를 본다.
+ * 쓰는 역할 목록은 ?catalog=fm26 또는 ?catalog=legacy14로 못 박는다(없으면 앱의 기본 역할 목록이다).
+ * ?migrated를 붙이면 설정을 새 역할 체계로 옮긴 뒤의 알림을, ?brokensettings를 붙이면 설정 파일이 깨져 기본값으로 시작했다는 알림을 본다.
+ * ?oldsave를 붙이면 세이브 목록의 둘째 세이브가 앱이 확인하지 않은 게임 버전의 것이라, 적용할 때 확인창이 뜬다.
  * 설정의 시작 값은 ?theme=black, ?density=comfortable, ?scale=1.1 또는 1.25로 바꾼다. ?tick=초를 붙이면 그 간격으로 게임에서 값을 다시 받은 것처럼
  * link:changed에 새 liveAt을 보낸다(앱이 3분마다 하는 다시 받기 흉내). ?seen(이번 실행에서 연결된 적이 있다)은 lib/linkState.ts가 읽는다.
  */
 function createMockApi(): Api & ExtraApi {
   const scale = Number(sceneParam('scale'))
+  const catalog = sceneParam('catalog')
   let settings: Settings = {
     saveDir: 'C:\\Users\\me\\Documents\\Sports Interactive\\Football Manager 26\\games',
     saveTeams: {},
@@ -32,6 +36,7 @@ function createMockApi(): Api & ExtraApi {
     density: sceneParam('density') === 'comfortable' ? 'comfortable' : 'compact',
     theme: sceneParam('theme') === 'black' ? 'black' : 'blue',
     ...(scale === 1.1 || scale === 1.25 ? { uiScale: scale } : {}),
+    ...(catalog === 'fm26' || catalog === 'legacy14' ? { catalog } : {}),
     formation: '4-2-3-1',
     slotRoles: {},
     roleWeights: {},
@@ -44,6 +49,23 @@ function createMockApi(): Api & ExtraApi {
     backupKeep: 3
   }
   const params = new URLSearchParams(location.search)
+  if (params.has('migrated')) {
+    settings.settingsVersion = 2
+    settings.migration = {
+      version: 2,
+      at: new Date().toISOString(),
+      acknowledged: false,
+      notes: [
+        { kind: 'slot', text: '옛 설정의 포메이션(4-2-3-1)과 자리 역할을 FM26 역할로 옮겨 주 전술로 두었습니다' },
+        { kind: 'slot', text: '중앙 미드 자리 2곳: 박스 투 박스와 딥라잉 플레이메이커는 FM26에서 수비형 미드 줄의 역할이라 중앙 미드필더로 바꿨습니다' },
+        { kind: 'slot', text: '공 미소유 시 역할은 모든 자리에서 그 칸의 기본 역할로 두었습니다' },
+        { kind: 'share', text: '공 소유 시 비중은 정하지 않고 기본값(공 소유 시 60 : 공 미소유 시 40, 추정)을 따릅니다' },
+        { kind: 'weightsCarried', text: '고친 가중치를 공 소유 시 역할로 옮겼습니다: 센터백, 윙어' },
+        { kind: 'backup', text: '이전하기 전의 설정은 따로 남겨 두었습니다: settings.v1.json' }
+      ]
+    }
+  }
+  if (params.has('brokensettings')) settings.settingsProblem = { at: new Date().toISOString(), file: 'settings.broken-20261130.json', message: '설정을 다시 맞춰 주세요.' }
   const gameOff = params.has('off')
   const oldPlugin = params.has('old')
   let teamKnown = !params.has('noteam')
@@ -61,7 +83,9 @@ function createMockApi(): Api & ExtraApi {
     path: `${settings.saveDir}\\${names[i]}.fm`,
     name: `${names[i]}.fm`,
     savedAt: new Date(Date.now() - ago * hour).toISOString(),
-    bytes: 145_000_000 - i * 1_300_000
+    bytes: 145_000_000 - i * 1_300_000,
+    gameVersion: params.has('oldsave') && i === 1 ? '26.1.0' : '26.3.2',
+    versionStatus: params.has('oldsave') && i === 1 ? ('unsupported' as const) : ('ok' as const)
   }))
   let applied: SaveFileInfo | null = params.has('empty') ? null : saves[0]
   let mockBackups: BackupEntry[] = [0.4, 2.1, 26, 27.5, 50].map((ago, i) => ({
@@ -141,7 +165,11 @@ function createMockApi(): Api & ExtraApi {
       return { ok: true, message: `내 구단을 ${clubs.find((club) => club.teamId === teamId)?.name ?? ''}(으)로 정했습니다.` }
     },
     listSaves: async () => saves,
-    applySave: async (path) => {
+    applySave: async (path, options) => {
+      const wanted = saves.find((save) => save.path === path)
+      if (wanted?.versionStatus === 'unsupported' && options?.allowUnknownVersion !== true) {
+        return { ok: false, needsConfirm: true, message: `“${wanted.name}”은 게임 ${wanted.gameVersion}에서 저장한 세이브입니다. 앱이 확인한 버전은 26.3.2입니다.` }
+      }
       tell(true)
       await new Promise((resolve) => setTimeout(resolve, 900))
       applied = saves.find((save) => save.path === path) ?? applied
@@ -157,19 +185,19 @@ function createMockApi(): Api & ExtraApi {
       listeners.add(cb)
       return () => listeners.delete(cb)
     },
-    worldSquad: async () => mockSquad(applied === null),
+    worldSquad: async () => mockSquad(applied === null, { settings, savePath: applied?.path ?? null }),
     worldSeason: async () => mockSeason(applied === null),
-    worldDashboard: async () => mockDashboard(applied === null, settings),
+    worldDashboard: async () => mockDashboard(applied === null, settings, applied?.path ?? null),
     worldClub: async () => {
       await new Promise((resolve) => setTimeout(resolve, 350))
       return mockClub({ empty: applied === null, off: gameOff, old: oldPlugin })
     },
 
     // 세이브 전체: 미리보기에서는 지어낸 선수들로 화면만 보여 준다
-    worldCandidates: async (query) => mockCandidates(query, applied === null),
+    worldCandidates: async (query) => mockCandidates(query, applied === null, settings),
     worldMarket: async (uids) => {
       if (gameOff) return { ok: false, message: `게임이 꺼져 있어 몸값과 주급은 세이브에 적힌 값(파운드)을 원화로 바꿔(${WON_RATE_TEXT}) 보여 줍니다.`, players: [] }
-      if (oldPlugin) return { ok: false, message: `몸값과 주급은 세이브에 적힌 값(파운드)을 원화로 바꿔(${WON_RATE_TEXT}) 보여 줍니다. 게임이 보여 주는 금액과 나라·구단 이름은 FM을 완전히 껐다가 다시 켜면 채워집니다.`, players: [] }
+      if (oldPlugin) return { ok: false, message: `몸값과 주급은 세이브에 적힌 값(파운드)을 원화로 바꿔(${WON_RATE_TEXT}) 보여 줍니다. 게임이 보여 주는 금액과 나라, 구단 이름은 FM을 완전히 껐다가 다시 켜면 채워집니다.`, players: [] }
       await new Promise((resolve) => setTimeout(resolve, 400))
       const nations = ['대한민국', '브라질', '프랑스', '잉글랜드', '아르헨티나', '독일']
       return {

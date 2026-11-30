@@ -156,9 +156,9 @@ export class GameLink {
       !next.connected
         ? `게임이 꺼져 있어 몸값과 주급은 세이브에 적힌 값(파운드)을 원화로 바꿔(${WON_RATE_TEXT}) 보여 줍니다.`
         : versionOlder(next.pluginVersion, MARKET_PLUGIN)
-          ? `몸값과 주급은 세이브에 적힌 값(파운드)을 원화로 바꿔(${WON_RATE_TEXT}) 보여 줍니다. 게임이 보여 주는 금액과 나라·구단 이름은 FM을 완전히 껐다가 다시 켜면 채워집니다(게임에 올라가 있는 플러그인 ${next.pluginVersion}, 필요한 버전 ${MARKET_PLUGIN}).`
+          ? `몸값과 주급은 세이브에 적힌 값(파운드)을 원화로 바꿔(${WON_RATE_TEXT}) 보여 줍니다. 게임이 보여 주는 금액과 나라, 구단 이름은 FM을 완전히 껐다가 다시 켜면 채워집니다(게임에 올라가 있는 플러그인 ${next.pluginVersion}, 필요한 버전 ${MARKET_PLUGIN}).`
           : !next.loaded
-            ? '게임에서 세이브를 불러오면 게임이 보여 주는 금액과 나라·구단 이름이 채워집니다.'
+            ? '게임에서 세이브를 불러오면 게임이 보여 주는 금액과 나라, 구단 이름이 채워집니다.'
             : null
     )
     const before = this.game

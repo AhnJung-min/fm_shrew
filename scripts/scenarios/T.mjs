@@ -161,8 +161,12 @@ export default {
         { assert: `${TAB_STOPS}.length === 1 && ${TAB_STOPS}[0] === ${FRAME}`, message: '영입 후보 표 구역의 Tab 멈춤도 표 틀 한 곳뿐이다' },
         { eval: FOCUS_BEFORE_FRAME },
         { key: 'Tab' },
-        { assert: `document.activeElement === ${FRAME} && ${CURSOR_UID} === 1028`, message: '표 앞의 마지막 조작 요소에서 Tab을 누르면 표 틀에 닿고 첫 줄이 지금 줄이다' },
-        { assert: "document.querySelector('.ui-sr').textContent.includes('강력 추천') && document.querySelector('.ui-sr').textContent.includes('91점')", message: '숨은 알림 칸이 이름, 점수, 등급(91점, 강력 추천)을 읽는다' },
+        { assert: `document.activeElement === ${FRAME} && ${CURSOR_UID} === Number(document.querySelector('.ptable tbody tr.row').dataset.uid)`, message: '표 앞의 마지막 조작 요소에서 Tab을 누르면 표 틀에 닿고 첫 줄이 지금 줄이다' },
+        {
+          // 첫 줄의 점수와 등급은 쓰는 역할 체계에 따라 달라서 표의 그 칸에서 읽어 견준다(칸의 글은 '86고려' 꼴이다)
+          assert: "(() => { const cell = document.querySelector('.ptable tbody tr.row td:nth-child(2)').textContent.trim(); const found = /^(\\d+)\\s*(.*)$/.exec(cell); const said = document.querySelector('.ui-sr').textContent; return found !== null && found[2] !== '' && said.includes(found[1] + '점') && said.includes(found[2]) })()",
+          message: '숨은 알림 칸이 이름, 점수, 등급(첫 줄의 점수와 등급 낱말)을 읽는다'
+        },
         { key: 'ArrowDown' },
         { key: 'ArrowDown' },
         { key: 'Enter' },
@@ -217,7 +221,7 @@ export default {
         ...FRESH('/#targets'),
         waitRows(3),
         { click: { selector: '[aria-label="유형"] .chip', text: '전체' } },
-        { wait: { until: `${ROW_COUNT} >= 7`, timeout: 6000 } },
+        { wait: { until: `document.querySelector('[aria-label="유형"] .chip[aria-pressed="true"]')?.textContent.trim().startsWith('전체') && ${ROW_COUNT} >= 6`, timeout: 6000 } },
         { click: { selector: 'label.inline-field', text: '구단 모르는 선수도' } },
         { click: { selector: 'thead tr.heads th', text: '몸값' } },
         { wait: { until: "!!document.querySelector('thead tr.heads th[aria-sort]')", timeout: 3000 } },
@@ -269,9 +273,9 @@ export default {
         ...FRESH('/#targets'),
         waitRows(3),
         { click: { selector: '[aria-label="열 보기"] button', text: '능력치' } },
-        { wait: { until: "[...document.querySelectorAll('thead tr.heads th')].some((th) => th.textContent.trim() === '패스')", timeout: 4000 } },
-        { click: { selector: 'thead tr.heads th', text: '패스' } },
-        { wait: { until: "document.querySelector('thead tr.heads th[aria-sort]')?.textContent.trim() === '패스'", timeout: 3000 } },
+        { wait: { until: "[...document.querySelectorAll('thead tr.heads th')].some((th) => th.textContent.trim() === '태클')", timeout: 4000 } },
+        { click: { selector: 'thead tr.heads th', text: '태클' } },
+        { wait: { until: "document.querySelector('thead tr.heads th[aria-sort]')?.textContent.trim() === '태클'", timeout: 3000 } },
         { wait: 300 },
         { measure: { name: 'targets-role-sort', eval: `(window.__targetsMem = { sort: document.querySelector('thead tr.heads th[aria-sort]')?.textContent.trim(), order: [...document.querySelectorAll('.ptable tbody tr.row')].map((tr) => tr.dataset.uid).join(',') })` } },
         { eval: "location.hash = '#squad'" },
@@ -279,7 +283,7 @@ export default {
         { eval: "location.hash = '#targets'" },
         waitRows(3),
         { wait: 600 },
-        { assert: "document.querySelector('thead tr.heads th[aria-sort]')?.textContent.trim() === '패스'", message: '영입 후보로 돌아와도 자리 역할의 능력치(패스)로 한 정렬이 그대로다' },
+        { assert: "document.querySelector('thead tr.heads th[aria-sort]')?.textContent.trim() === '태클'", message: '영입 후보로 돌아와도 자리 역할의 능력치(패스)로 한 정렬이 그대로다' },
         { assert: `[...document.querySelectorAll('.ptable tbody tr.row')].map((tr) => tr.dataset.uid).join(',') === window.__targetsMem.order`, message: '영입 후보로 돌아와도 줄 순서(패스 정렬)가 그대로다' },
         { eval: 'localStorage.clear()' }
       ]

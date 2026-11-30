@@ -358,8 +358,8 @@ const clamp01 = (x: number): number => Math.min(1, Math.max(0, x))
 
 export const AGE_BAND_DEFS: Array<{ id: AgeBand['id']; label: string; min: number; max: number }> = [
   { id: 'u21', label: '21세 이하', min: 0, max: 21 },
-  { id: 'y22', label: '22–25세', min: 22, max: 25 },
-  { id: 'y26', label: '26–29세', min: 26, max: 29 },
+  { id: 'y22', label: '22~25세', min: 22, max: 25 },
+  { id: 'y26', label: '26~29세', min: 26, max: 29 },
   { id: 'o30', label: '30세 이상', min: 30, max: 200 }
 ]
 
@@ -669,12 +669,12 @@ function surplusReason(player: FirstTeamPlayer, scored: SurplusScore, basis: Fit
   if (basis.kind === 'slot') {
     if (basis.gap >= 0.5) {
       stem(`가장 가까운 ${basis.label} 자리에서도 첫 후보 ${basis.benchmarkName}보다 적합도가 ${basis.gap.toFixed(1)}점(이 역할의 보통 점수 차이의 약 ${(basis.gap / basis.sigma).toFixed(1)}배) 낮`, '고', '습니다')
-    } else stem(`${basis.label} 자리 첫 후보 ${basis.benchmarkName}와 실력은 비슷하지만 그 자리가 이미 찼`, '고', '습니다')
+    } else stem(`${basis.label} 자리 첫 후보 ${withJosa(basis.benchmarkName, '과/와')} 실력은 비슷하지만 그 자리가 이미 찼`, '고', '습니다')
     if (basis.penaltyPoints >= 0.05) {
       // 두 국면의 숙련이 달라 감점이 두 숙련을 섞은 값일 때만 두 숙련을 함께 적는다(같으면 지금 글 그대로)
       stem(
         basis.oopRating === null
-          ? `그 자리 포지션 숙련이 ${basis.rating}이라 ${basis.penaltyPoints.toFixed(1)}점 뺐`
+          ? `그 자리 포지션 숙련 ${basis.rating}에 따라 ${basis.penaltyPoints.toFixed(1)}점 뺐`
           : `그 자리 포지션 숙련(공 소유 시 ${basis.rating}, 공 미소유 시 ${basis.oopRating})에 따라 ${basis.penaltyPoints.toFixed(1)}점 뺐`,
         '고',
         '습니다'

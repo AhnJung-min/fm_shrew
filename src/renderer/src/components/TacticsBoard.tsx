@@ -1,28 +1,34 @@
 import type { CSSProperties } from 'react'
 import { FORMATIONS } from '@shared/depth'
-import { NEED_LEVELS, type SlotAnalysis, type TacticAnalysis } from '@shared/tactic'
-import type { Settings } from '@shared/types'
-import { lanesOf } from '@/lib/tacticsBoard'
+import { NEED_LEVELS, type TacticAnalysis } from '@shared/tactic'
+import { BOARD_VIEW_LABEL, boardRows, type BoardSpot, type BoardView } from '@/lib/tacticView'
 
-/** 경기장 위의 자리 하나: 자리 이름, 주전 이름, 적합도. 왼쪽 띠의 색이 보강 필요도의 단계다(색만으로 알리지 않게 풍선과 낭독 이름에 단계를 적는다) */
-function Chip(props: { slot: SlotAnalysis; x: number; selected: boolean; onSelect: (index: number) => void }) {
-  const { slot, x, selected, onSelect } = props
+/**
+ * 경기장 위의 자리 하나: 첫 줄(자리 이름 또는 역할), 주전 이름, 적합도. 왼쪽 띠의 색이 보강 필요도의 단계다(색만으로 알리지 않게 풍선과 낭독 이름에 단계를 적는다).
+ * 옛 14역할에서는 첫 줄이 자리 이름이고, FM26 역할에서는 보는 국면의 역할 이름이다(자리는 경기장 위의 위치가 말한다).
+ */
+function Chip(props: { spot: BoardSpot; showRole: boolean; viewLabel: string; selected: boolean; onSelect: (index: number) => void }) {
+  const { spot, showRole, viewLabel, selected, onSelect } = props
+  const { slot } = spot
   const { starter } = slot.slot
   const weak = !starter || slot.slot.weak
   const fit = starter ? `주전 ${starter.name}, 적합도 ${Math.round(starter.score)}점${starter.uncertain ? '(추정)' : ''}` : '뛸 선수 없음'
+  const role = showRole ? `${viewLabel} 역할 ${spot.roleLabel}` : spot.roleLabel
+  const moved = spot.moved ? ` ${spot.moved}입니다.` : ''
   return (
     <button
       type="button"
       className="tb-slot"
+      data-label={spot.label}
       data-need={slot.level}
       data-weak={weak ? 'true' : undefined}
       aria-pressed={selected}
-      aria-label={`${slot.label} 자리, ${fit}, 보강 필요도 ${Math.round(slot.need)}점 ${slot.levelLabel}. 이 자리 보기`}
-      data-tip={`${slot.label}(${slot.roleLabel}): 보강 필요도 ${Math.round(slot.need)}점, ${slot.levelLabel}`}
-      style={{ '--x': `${x}%` } as CSSProperties}
+      aria-label={`${spot.label} 자리, ${role}, ${fit}, 보강 필요도 ${Math.round(slot.need)}점 ${slot.levelLabel}.${moved} 이 자리 보기`}
+      data-tip={`${spot.label}(${spot.roleLabel}): 보강 필요도 ${Math.round(slot.need)}점, ${slot.levelLabel}${spot.moved ? `. ${spot.moved}입니다.` : ''}`}
+      style={{ '--x': `${spot.x}%` } as CSSProperties}
       onClick={() => onSelect(slot.slot.index)}
     >
-      <span className="tb-pos">{slot.label}</span>
+      <span className="tb-pos">{showRole ? spot.roleLabel : spot.label}</span>
       <span className="tb-who">
         <span className="tb-name">{starter ? starter.name : '선수 없음'}</span>
         {starter && <span className={starter.uncertain ? 'tb-fit-num num tp-est' : 'tb-fit-num num'}>{Math.round(starter.score)}</span>}
@@ -31,12 +37,21 @@ function Chip(props: { slot: SlotAnalysis; x: number; selected: boolean; onSelec
   )
 }
 
-/** 포메이션 고르기(화면 머리에 놓는다). 포메이션은 뎁스 차트와 같은 설정이라 어느 쪽에서 바꿔도 같이 바뀐다 */
-export function FormationSelect(props: { value: string; onChange: (patch: Partial<Settings>) => void }) {
+/**
+ * 포메이션 고르기(화면 머리에 놓는다). 값은 전술이 시작한 포메이션이고, 포메이션에서 시작하지 않은 전술(게임에서 가져왔거나 직접 놓은 전술)은
+ * '직접 만든 모양'으로 보인다.
+ */
+export function FormationSelect(props: { value: string | null; onChange: (presetId: string) => void; disabled?: boolean }) {
+  const known = props.value !== null && FORMATIONS.some((each) => each.id === props.value)
   return (
     <label className="tb-formation">
       <span className="tb-formation-label">포메이션</span>
-      <select className="field" aria-label="포메이션" value={props.value} onChange={(event) => props.onChange({ formation: event.target.value })}>
+      <select className="field" aria-label="포메이션" value={known ? props.value! : ''} disabled={props.disabled} onChange={(event) => event.target.value && props.onChange(event.target.value)}>
+        {!known && (
+          <option value="" disabled>
+            직접 만든 모양
+          </option>
+        )}
         {FORMATIONS.map((each) => (
           <option key={each.id} value={each.id}>
             {each.label}
@@ -61,40 +76,39 @@ export function NeedLegend() {
 }
 
 /**
- * 전술판의 경기장. 포메이션 모양대로 자리를 놓고, 자리마다 주전과 적합도를 보여 준다. 자리를 누르면 옆 패널이 그 자리의 내 선수와 영입 후보를 보여 준다.
- * 위쪽이 공격 방향이다.
+ * 전술판의 경기장. 전술의 모양대로 자리를 놓고, 자리마다 주전과 적합도를 보여 준다. 자리를 누르면 옆 패널이 그 자리의 내 선수와 영입 후보를 보여 준다.
+ * 위쪽이 공격 방향이다. FM26 역할을 쓰면 보는 국면(공 소유 시, 공 미소유 시)에 따라 자리가 그 국면의 칸에 놓이고 그 국면의 역할을 적는다.
  */
 export function TacticsBoard(props: {
   analysis: TacticAnalysis
+  /** 보는 국면 */
+  view: BoardView
+  /** 옛 14역할을 쓰는가(두 국면이 같아 자리 이름을 적는다) */
+  legacy: boolean
   /** 옆 패널이 보여 주는 자리 번호 */
   selected: number | null
   onSelect: (index: number) => void
 }) {
-  const { analysis, selected, onSelect } = props
-  const { formation } = analysis
+  const { analysis, view, legacy, selected, onSelect } = props
+  const rows = boardRows(analysis, view)
+  const viewLabel = BOARD_VIEW_LABEL[view]
   return (
-    <div className="tb">
-      <div className="tb-pitch" role="group" aria-label={`${formation.label} 전술판. 위쪽이 공격 방향`}>
-        <div className="tb-lines" aria-hidden="true">
-          <i className="tb-box top" />
-          <i className="tb-six top" />
-          <i className="tb-half" />
-          <i className="tb-circle" />
-          <i className="tb-box bottom" />
-          <i className="tb-six bottom" />
-        </div>
-        {formation.rows.map((_, rowIndex) => {
-          const slots = analysis.slots.filter((each) => each.slot.row === rowIndex)
-          const lanes = lanesOf(slots.map((each) => each.slot.position))
-          return (
-            <div className="tb-row" key={rowIndex}>
-              {slots.map((each, at) => (
-                <Chip key={each.slot.index} slot={each} x={lanes[at]} selected={selected === each.slot.index} onSelect={onSelect} />
-              ))}
-            </div>
-          )
-        })}
+    <div className="tb-pitch" role="group" aria-label={`${analysis.formation.label} 전술판${legacy ? '' : `, ${viewLabel}`}. 위쪽이 공격 방향`}>
+      <div className="tb-lines" aria-hidden="true">
+        <i className="tb-box top" />
+        <i className="tb-six top" />
+        <i className="tb-half" />
+        <i className="tb-circle" />
+        <i className="tb-box bottom" />
+        <i className="tb-six bottom" />
       </div>
+      {rows.map((row, rowIndex) => (
+        <div className="tb-row" key={rowIndex}>
+          {row.map((spot) => (
+            <Chip key={spot.slot.slot.index} spot={spot} showRole={!legacy} viewLabel={viewLabel} selected={selected === spot.slot.slot.index} onSelect={onSelect} />
+          ))}
+        </div>
+      ))}
     </div>
   )
 }

@@ -28,6 +28,10 @@ import type { PlayerRow } from '@shared/types'
 import { loanLender, loanParent, type SaveContract } from '../src/main/save/contracts'
 import { mockDashboard, mockSquad } from '../src/renderer/src/lib/mockWorld'
 import { K } from '@shared/ledger'
+import { previewSettings } from './helpers/previewSettings'
+
+/** 미리보기의 대시보드가 받는 설정(옛 14역할, 4-2-3-1) */
+const PREVIEW_SETTINGS = previewSettings()
 
 const player = (over: Partial<FirstTeamPlayer> & { uid: number }): FirstTeamPlayer => ({
   name: `선수${over.uid}`,
@@ -357,7 +361,7 @@ describe('정리 후보 고르기(3회차)', () => {
     expect(a!.fit).toBe('slot')
     expect(b!.fitGap! - a!.fitGap!).toBeGreaterThan(0.85)
     expect(b!.fitGap! - a!.fitGap!).toBeLessThan(1.05)
-    expect(b!.reason).toContain('포지션 숙련이 16이라 1.0점 뺐')
+    expect(b!.reason).toContain('포지션 숙련 16에 따라 1.0점 뺐')
     expect(a!.reason).not.toContain('포지션 숙련이')
   })
 
@@ -805,12 +809,12 @@ describe('오늘 할 일(buildTodos)', () => {
   })
 
   it('미리보기의 대시보드 자료에도 할 일이 실제 앱과 같은 계산으로 채워진다', () => {
-    const data = mockDashboard(false, { formation: '4-2-3-1', slotRoles: {} })
+    const data = mockDashboard(false, PREVIEW_SETTINGS)
     expect(data.todos.length).toBeGreaterThan(0)
     expect(data.todos[0].id).toBe('need')
     expect(data.todos[0].action).toMatchObject({ kind: 'tactics', slot: { formation: '4-2-3-1' } })
     const ranks = data.todos.map((item) => ({ bad: 0, warn: 1, info: 2, good: 3 })[item.tone])
     expect([...ranks].sort((a, b) => a - b)).toEqual(ranks)
-    expect(mockDashboard(true, { formation: '4-2-3-1', slotRoles: {} }).todos).toEqual([])
+    expect(mockDashboard(true, PREVIEW_SETTINGS).todos).toEqual([])
   })
 })

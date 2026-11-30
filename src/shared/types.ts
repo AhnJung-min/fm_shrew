@@ -48,7 +48,7 @@ export interface ColumnInfo {
   numeric: boolean
   /** 열 너비(px)를 직접 정할 때. 없으면 값의 길이로 어림한다 */
   width?: number
-  /** 표 머리에 마우스를 올렸을 때의 설명. 없으면 전체 이름(파일에서 읽은 열이면 파일의 열 이름도) */
+  /** 표 머리에 마우스를 올렸을 때의 설명. 없으면 전체 이름 */
   hint?: string
 }
 

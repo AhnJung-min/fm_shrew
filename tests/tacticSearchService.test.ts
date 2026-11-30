@@ -177,9 +177,9 @@ describe('추천을 만들 수 없을 때는 까닭과 함께 실패하고, 결�
   }
 
   it('세이브를 적용하지 않았거나 내 팀을 모르면 선수단 표가 주는 글을 그대로 준다', async () => {
-    const result = await recommendTactics(deps({ squad: { ok: false, message: '먼저 시작 화면에서 세이브를 골라 적용해 주세요.' } }), current)
+    const result = await recommendTactics(deps({ squad: { ok: false, message: '먼저 연결 화면에서 세이브를 골라 적용해 주세요.' } }), current)
     expectFailed(result)
-    expect(result.message).toBe('먼저 시작 화면에서 세이브를 골라 적용해 주세요.')
+    expect(result.message).toBe('먼저 연결 화면에서 세이브를 골라 적용해 주세요.')
     expectFailed(await recommendTactics(deps({ squad: { ok: false } }), current))
   })
 

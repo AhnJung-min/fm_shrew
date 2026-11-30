@@ -1,5 +1,5 @@
 import { CircleCheck } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   NO_DASHBOARD,
   type DashboardData,
@@ -10,8 +10,7 @@ import {
   type SurplusRow
 } from '@shared/dashboard'
 import type { LinkStatus } from '@shared/game'
-import { bestRoleOf } from '@shared/depth'
-import { keyAttributesOf } from '@shared/keyAttributes'
+import { bestRolesOf } from '@shared/depth'
 import { josa } from '@shared/korean'
 import { formatPounds } from '@shared/playerView'
 import type { SeasonResult } from '@shared/season'
@@ -31,6 +30,7 @@ import { Tag, UnknownTag } from '@/components/ui/Tag'
 import { formatTime } from '@/lib/format'
 import { playerPanel, seedFromRow } from '@/lib/playerPanel'
 import { bestRoleBasis } from '@/lib/playerSummary'
+import { roleKeyAttributes, splitKeys, tacticContextOf } from '@/lib/tacticView'
 import '@/styles/season.css'
 import '@/styles/dashboard.css'
 import { K } from '@shared/ledger'
@@ -123,11 +123,13 @@ export function Dashboard(props: {
   /** 연결 화면을 연다(첫 실행 길잡이의 주 단추) */
   onConnect: () => void
   onGoSquad: () => void
-  onFindTargets: (slot: { formation: string; index: number }) => void
+  onFindTargets: (slot: { index: number }) => void
   /** 할 일의 '전술판에서 보기': 전술판을 그 자리로 연다 */
-  onOpenTactics: (slot: { formation: string; index: number }) => void
+  onOpenTactics: (slot: { index: number }) => void
 }) {
   const { dataKey, link, settings, onConnect, onGoSquad, onFindTargets, onOpenTactics } = props
+  /** 주 전술과 쓰는 역할 목록(본체가 대시보드를 계산할 때 쓰는 것과 같다) */
+  const tactics = useMemo(() => tacticContextOf(settings, link.data.save?.path), [settings, link.data.save?.path])
   const [data, setData] = useState<DashboardData | null>(null)
   const [season, setSeason] = useState<SeasonResult | null>(null)
   const [loading, setLoading] = useState(true)
@@ -173,7 +175,7 @@ export function Dashboard(props: {
       alive = false
     }
     // 세이브·게임 값이 바뀌거나 전술 설정을 고치거나 '다시 읽기'를 누르면 다시 받는다
-  }, [dataKey, ready, link.busy, reloadKey, settings.formation, settings.slotRoles, settings.roleWeights])
+  }, [dataKey, ready, link.busy, reloadKey, tactics.signature, settings.roleWeights])
 
   if (!ready) {
     return (
@@ -204,17 +206,10 @@ export function Dashboard(props: {
       playerPanel.open('dashboard', { uid: player.uid, seed: { name: player.name }, from: 'list' })
       return
     }
-    const best = bestRoleOf(row, squad.columns, settings.roleWeights)
+    const best = bestRolesOf(row, squad.columns, { catalog: tactics.catalog, overrides: settings.roleWeights }).ip
     let basis
     if (best) {
-      const keys = keyAttributesOf(best.roleId, settings.roleWeights)
-      basis = bestRoleBasis({
-        roleLabel: best.label,
-        score: best.score,
-        estimate: best.uncertain,
-        core: keys.filter((key) => key.core).map((key) => key.id),
-        support: keys.filter((key) => !key.core).map((key) => key.id)
-      })
+      basis = bestRoleBasis({ roleLabel: best.label, score: best.score, estimate: best.uncertain, ...splitKeys(roleKeyAttributes(tactics.catalog, best.roleId, settings.roleWeights)) })
     }
     playerPanel.open('dashboard', { uid: player.uid, seed: seedFromRow(row, squad.columns), basis, from: 'list', canCompare: true })
   }
@@ -277,8 +272,8 @@ function Cards(props: {
   loading: boolean
   onOpen: (player: Pick<DashPlayer, 'uid' | 'name'>) => void
   onGoSquad: () => void
-  onFindTargets: (slot: { formation: string; index: number }) => void
-  onOpenTactics: (slot: { formation: string; index: number }) => void
+  onFindTargets: (slot: { index: number }) => void
+  onOpenTactics: (slot: { index: number }) => void
   /** 경기 기록을 읽지 못했을 때 '다시 읽기' */
   onRetrySeason: () => void
   seasonRef: React.RefObject<HTMLDivElement | null>

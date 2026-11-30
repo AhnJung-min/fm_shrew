@@ -9,10 +9,10 @@
  * 시험(tests/viewPresets.test.ts)이 진짜 열 목록으로 그 순서를 지킨다.
  */
 import { FIELDS } from '@shared/fields'
-import { keyAttributesOf } from '@shared/keyAttributes'
+import type { KeyAttribute } from '@shared/keyAttributes'
 import { WON_RATE_TEXT } from '@shared/playerView'
 import { TERM_HELP } from '@shared/recommend'
-import type { ColumnGroup, ColumnInfo, Settings } from '@shared/types'
+import type { ColumnGroup, ColumnInfo } from '@shared/types'
 import { SAVE_ATTRIBUTE_ORDER } from '@shared/world'
 import type { SegmentOption } from '@/components/ui/Segmented'
 import { termTip } from './glossary'
@@ -87,12 +87,13 @@ export const TARGET_COLUMNS: ColumnInfo[] = [...LEAD, ...TRAIL, ...ATTRIBUTE_COL
 const ATTRIBUTE_BY_ID = new Map(ATTRIBUTE_COLUMNS.map((each) => [each.column.field, each.column]))
 
 /**
- * '능력치' 보기의 열: 고른 역할에서 가중치가 걸린 능력치(핵심 → 도움, 무거운 것부터)를 점수 열 바로 뒤에 놓는다.
+ * '능력치' 보기의 열: 고른 자리(또는 역할)에서 가중치가 걸린 능력치(핵심 → 도움, 무거운 것부터)를 점수 열 바로 뒤에 놓는다.
+ * 주요 능력치는 부르는 쪽이 고른다: 자리면 두 국면의 역할을 함께 본 것(profileKeyAttributes), 역할만 고르면 그 역할 하나의 것이다.
  * 능력치 열이 30개 넘게 이어지면 표를 옆으로 한참 밀어야 하고 어느 것이 이 자리에 중요한지 보이지 않았다.
  */
-export function targetKeyColumns(roleId: string, overrides: Settings['roleWeights']): ColumnInfo[] {
+export function targetKeyColumns(keyAttributes: readonly KeyAttribute[]): ColumnInfo[] {
   const keys: ColumnInfo[] = []
-  for (const key of keyAttributesOf(roleId, overrides)) {
+  for (const key of keyAttributes) {
     const column = ATTRIBUTE_BY_ID.get(key.id)
     if (column) {
       keys.push({

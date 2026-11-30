@@ -44,15 +44,17 @@ describe('상수 대장(F-07)', () => {
     }
   })
 
-  it('민감한 상수는 시험 세이브 A의 측정에서 겹침이 0.8 미만이었던 것이다(검사를 다시 돌려 바뀌면 이 목록과 문서를 함께 고친다)', () => {
+  it('민감한 상수는 시험 세이브 A의 측정(FM26 4-2-3-1 프리셋)에서 겹침이 0.8 미만이었던 것이다(검사를 다시 돌려 바뀌면 이 목록과 문서를 함께 고친다)', () => {
     const sensitive = LEDGER.filter((entry) => entry.sensitivity === '민감').sort((a, b) => a.measured!.overlap - b.measured!.overlap || a.name.localeCompare(b.name))
     expect(sensitive.map((entry) => entry.name)).toEqual([
       'CA_GATE',
       'PROSPECT_MAX_AGE',
       'AGING_START_AGE',
-      'PENALTY_ACCOMPLISHED_PER_POINT',
       'GROWTH_SHARE_TABLE',
       'PLAYABLE_RATING',
+      'IP_SHARE_DEFAULT',
+      'PENALTY_ACCOMPLISHED_PER_POINT',
+      'BETA_GROW_MIN_CA',
       'PEAK_OUTFIELD'
     ])
   })

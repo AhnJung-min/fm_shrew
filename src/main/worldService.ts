@@ -84,9 +84,9 @@ const NORM_MEANS_MAX = 20
 
 const ATTRIBUTE_INDEX = new Map<string, number>(SAVE_ATTRIBUTE_ORDER.map((id, i) => [id, i]))
 const POSITION_INDEX = new Map<string, number>(POSITION_KEYS.map((key, i) => [key, i]))
-const NO_SAVE = '먼저 시작 화면에서 세이브를 골라 적용해 주세요.'
+const NO_SAVE = '먼저 연결 화면에서 세이브를 골라 적용해 주세요.'
 /** 내 팀을 모를 때 화면마다 보여 주는 안내 */
-export const NO_TEAM_MESSAGE = '이 세이브에서 내 팀을 아직 찾지 못했습니다. 시작 화면에서 내 구단을 고르거나, 게임을 켜고 이 세이브를 불러오세요.'
+export const NO_TEAM_MESSAGE = '이 세이브에서 내 팀을 아직 찾지 못했습니다. 연결 화면에서 내 구단을 고르거나, 게임을 켜고 이 세이브를 불러오세요.'
 /** 세이브 형식 점검에 걸렸을 때 점수 화면에 주는 안내(걸린 내용은 화면이 따로 보여 준다) */
 export const FORMAT_CHANGED_MESSAGE = '세이브 형식이 바뀐 것 같습니다. 틀린 점수를 보여 주지 않으려고 이 화면을 막았습니다.'
 
@@ -986,7 +986,7 @@ export class WorldService {
     for (let from = 0; from < missing.length; from += PEOPLE_PER_REQUEST) {
       const answers = await gamePeople(missing.slice(from, from + PEOPLE_PER_REQUEST))
       if (answers === null) {
-        return { ok: players.length > 0, message: '게임에서 몸값·주급을 받지 못했습니다. 게임이 날짜를 넘기는 중이면 잠시 뒤에 다시 됩니다.', players }
+        return { ok: players.length > 0, message: '게임에서 몸값과 주급을 받지 못했습니다. 게임이 날짜를 넘기는 중이면 잠시 뒤에 다시 됩니다.', players }
       }
       for (const answer of answers) {
         const info: PlayerMarket = {

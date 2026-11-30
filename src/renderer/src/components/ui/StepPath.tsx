@@ -14,7 +14,7 @@ export interface PathStep {
 }
 
 /**
- * 점선으로 이어진 번호 붙은 걸음들(지금 시작 화면의 점선 길을 부품으로). 대시보드 길잡이와 연결 화면이 같이 쓴다(C-20).
+ * 점선으로 이어진 번호 붙은 걸음들(연결 화면의 점선 길을 부품으로). 대시보드 길잡이와 연결 화면이 같이 쓴다(C-20).
  * 걸음마다 제목과 아래 내용(children)을 둔다. 번호는 실제로 순서가 있는 곳에만 쓴다.
  */
 export function StepPath(props: { label: string; steps: PathStep[] }) {

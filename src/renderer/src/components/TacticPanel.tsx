@@ -78,7 +78,7 @@ function SlotDetail(props: {
       </p>
       {slot.group.slots.length > 1 && (
         <p className="muted slot-facts">
-          같은 포지션·역할의 자리가 {slot.group.slots.length}곳이라, 영입 후보는 그 가운데 가장 약한 주전을 기준으로 찾습니다.
+          같은 자리가 {slot.group.slots.length}곳이라, 영입 후보는 그 가운데 가장 약한 주전을 기준으로 찾습니다.
         </p>
       )}
 

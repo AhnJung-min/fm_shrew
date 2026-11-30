@@ -75,11 +75,12 @@ const keys = [
         assert: `(() => { const need = ${NEED_OF}; const all = [...document.querySelectorAll('.tb-slot')].map(need); return need(${SELECTED}) === Math.max(...all) })()`,
         message: '처음에는 보강이 가장 급한 자리가 골라져 있다'
       },
-      { assert: `document.querySelector('.sp-big').textContent.trim() === ${SELECTED}.querySelector('.tb-pos').textContent.trim()`, message: '옆 패널의 머리가 고른 자리의 이름이다' },
+      { assert: `document.querySelector('.sp-big').textContent.trim() === ${SELECTED}.dataset.label`, message: '옆 패널의 머리가 고른 자리의 이름이다' },
       { assert: `Number(document.querySelector('.sp-need-num').textContent) === ${NEED_OF}(${SELECTED})`, message: '옆 패널의 보강 필요도가 경기장의 그 자리와 같은 값이다' },
       {
-        assert: "(() => { const pitch = document.querySelector('.tb-pitch').getBoundingClientRect(); const side = document.querySelector('.sp').getBoundingClientRect(); return side.left >= pitch.right && Math.abs(side.top - pitch.top) < 2 })()",
-        message: '1304×800: 경기장과 패널이 나란히 서고 위쪽 끝이 맞는다'
+        // 경기장 단(.tb)은 경기장 위에 전술 줄(전술 묶음, 공 소유 시 비중)을 둘 수 있어 단의 위쪽 끝으로 견준다
+        assert: "(() => { const board = document.querySelector('.tb').getBoundingClientRect(); const pitch = document.querySelector('.tb-pitch').getBoundingClientRect(); const side = document.querySelector('.sp').getBoundingClientRect(); return side.left >= pitch.right && Math.abs(side.top - board.top) < 2 })()",
+        message: '1304×800: 경기장 단과 패널이 나란히 서고 위쪽 끝이 맞는다'
       },
       { assert: 'document.scrollingElement.scrollHeight <= innerHeight + 1 && document.querySelector(\'.tactics-screen\').scrollHeight <= document.querySelector(\'.tactics-screen\').clientHeight + 1', message: '1304×800: 화면이 스크롤하지 않는다(패널 안쪽만 스크롤한다)' },
       { assert: "document.querySelector('.sp-foot').getBoundingClientRect().bottom <= innerHeight && document.querySelectorAll('.sp-foot .btn.primary').length === 1", message: '아래 단추 줄이 늘 보이고 주 단추는 하나다' },
@@ -94,11 +95,11 @@ const keys = [
     steps: [
       ...FRESH(url('tactics')),
       BOARD_READY,
-      { eval: `window.__first = ${SELECTED}.querySelector('.tb-pos').textContent.trim()` },
+      { eval: `window.__first = ${SELECTED}.dataset.label` },
       { click: { selector: '.tb-slot', nth: 0 } },
       { wait: { until: "document.querySelectorAll('.tb-slot')[0].getAttribute('aria-pressed') === 'true'" } },
       { assert: "document.querySelectorAll('.tb-slot[aria-pressed=\"true\"]').length === 1", message: '다른 자리를 누르면 그 자리 하나만 골라진다' },
-      { assert: "document.querySelector('.sp-big').textContent.trim() === document.querySelectorAll('.tb-slot')[0].querySelector('.tb-pos').textContent.trim() && document.querySelector('.sp-big').textContent.trim() !== window.__first", message: '패널이 누른 자리로 바뀐다' },
+      { assert: "document.querySelector('.sp-big').textContent.trim() === document.querySelectorAll('.tb-slot')[0].dataset.label && document.querySelector('.sp-big').textContent.trim() !== window.__first", message: '패널이 누른 자리로 바뀐다' },
       CANDS_READY,
       { eval: "window.__picked = document.querySelector('.sp-big').textContent.trim()" },
       // 고른 자리가 영입 후보의 고른 자리 카드로 이어진다(같은 저장소). 영입 후보는 추천 순서 보기로 열린다
@@ -239,7 +240,7 @@ const keys = [
       { eval: "window.__needName = document.querySelectorAll('.need-row .need-row-name')[4].textContent.trim()" },
       { click: { selector: '.need-row', nth: 4 } },
       { wait: { until: "document.querySelector('.sp') !== null" } },
-      { assert: `document.querySelector('.sp-big').textContent.trim() === window.__needName && ${SELECTED}.querySelector('.tb-pos').textContent.trim() === window.__needName`, message: '급한 자리 순서에서 자리를 누르면 그 자리가 골라지고 패널이 열린다' }
+      { assert: `document.querySelector('.sp-big').textContent.trim() === window.__needName && ${SELECTED}.dataset.label === window.__needName`, message: '급한 자리 순서에서 자리를 누르면 그 자리가 골라지고 패널이 열린다' }
     ]
   },
   {
@@ -266,7 +267,7 @@ const keys = [
       { assert: "[...document.querySelectorAll('.tb-slot')].every((el) => el.getBoundingClientRect().width >= 76 && el.getBoundingClientRect().height >= 44)", message: '380×700: 자리 하나가 누르기에 충분히 크다(76×44px 이상)' },
       { click: { selector: '.tb-slot', nth: 1 } },
       { wait: { until: "document.querySelectorAll('.tb-slot')[1].getAttribute('aria-pressed') === 'true'" } },
-      { assert: "document.querySelector('.sp-big').textContent.trim() === document.querySelectorAll('.tb-slot')[1].querySelector('.tb-pos').textContent.trim()", message: '380×700: 자리를 누르면 아래 패널이 그 자리로 바뀐다' },
+      { assert: "document.querySelector('.sp-big').textContent.trim() === document.querySelectorAll('.tb-slot')[1].dataset.label", message: '380×700: 자리를 누르면 아래 패널이 그 자리로 바뀐다' },
       { shot: '380' },
       { viewport: '1304x800' },
       { wait: 300 }

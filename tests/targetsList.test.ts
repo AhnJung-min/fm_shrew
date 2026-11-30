@@ -2,6 +2,7 @@
  * 영입 후보 '추천 순서' 보기의 계산(lib/targetsList.ts): 자리 카드, 머리 문장, 한 줄 평가, 강점, 나이 막대.
  */
 import { describe, expect, it } from 'vitest'
+import { keyAttributesOf } from '@shared/keyAttributes'
 import { K } from '@shared/ledger'
 import { analyseTactic } from '@shared/tactic'
 import { CATEGORY_LABEL, type CandidateBench, type CandidateRow } from '@shared/world'
@@ -27,7 +28,9 @@ import {
 const squad = mockSquad(false)
 const analysis = analyseTactic({ rows: squad.rows, columns: squad.columns, today: squad.today, formation: '4-2-3-1', slotRoles: {}, roleWeights: {} })!
 const groups = analysis.groupsByNeed
-const result = mockCandidates(slotCandidateQuery(analysis.byNeed[0], { formation: '4-2-3-1', slotRoles: {} }), false)
+const result = mockCandidates(slotCandidateQuery(analysis.byNeed[0], analysis.tactic, { formation: '4-2-3-1', slotRoles: {} }), false)
+/** 가장 급한 자리의 주요 능력치(옛 14역할이라 그 역할 하나의 것) */
+const keys = keyAttributesOf(analysis.byNeed[0].group.roleId, {})
 const row = (over: Partial<CandidateRow> = {}): CandidateRow => ({ ...result.rows[0], ...over })
 
 /** 비용 부담 항목만 원하는 값으로 바꾼 추천 점수 */
@@ -191,7 +194,7 @@ describe('verdictOf: 후보의 한 줄 평가', () => {
 
 describe('candidateStrengths: 후보의 강점', () => {
   it('고른 역할의 핵심 능력치 가운데 11 이상을 높은 순으로 셋까지', () => {
-    const points = candidateStrengths(result.rows[0], analysis.byNeed[0].group.roleId, {})
+    const points = candidateStrengths(result.rows[0], keys)
     expect(points.length).toBeGreaterThan(0)
     expect(points.length).toBeLessThanOrEqual(3)
     expect(points.every((point) => point.value >= 11)).toBe(true)
@@ -199,11 +202,11 @@ describe('candidateStrengths: 후보의 강점', () => {
   })
 
   it('능력치가 모두 낮으면 강점이 없다', () => {
-    expect(candidateStrengths({ attributes: result.rows[0].attributes.map(() => 5) }, analysis.byNeed[0].group.roleId, {})).toEqual([])
+    expect(candidateStrengths({ attributes: result.rows[0].attributes.map(() => 5) }, keys)).toEqual([])
   })
 
   it('능력치를 받지 못한 후보는 강점이 없다', () => {
-    expect(candidateStrengths({ attributes: [] }, analysis.byNeed[0].group.roleId, {})).toEqual([])
+    expect(candidateStrengths({ attributes: [] }, keys)).toEqual([])
   })
 })
 

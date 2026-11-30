@@ -1,14 +1,12 @@
 import { Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { FORMATION_BY_ID, FORMATIONS } from '@shared/depth'
 import { MARKET_PLUGIN, type LinkStatus } from '@shared/game'
-import { keyAttributesOf } from '@shared/keyAttributes'
+import { profileKeyAttributes } from '@shared/keyAttributes'
 import { signed } from '@shared/numberFormat'
 import { PLUGIN_GATES } from '@shared/pluginGates'
 import { formatPounds as pounds, shortRange, WON_RATE_TEXT } from '@shared/playerView'
 import { RECOMMEND_TIER_LABEL, REALISM_LABEL, TERM_HELP } from '@shared/recommend'
-import { ROLE_BY_ID, ROLES } from '@shared/roles'
-import { analyseTactic } from '@shared/tactic'
+import { analyseTactic, POSITION_LABEL } from '@shared/tactic'
 import type { CellValue, ColumnInfo, PlayerRow, Settings, SquadResult } from '@shared/types'
 import { benchLine, benchmarkOf, CATEGORY_HELP, rotationBoundaryLine, CATEGORY_LABEL, type CandidateCategory, type CandidateQuery, type CandidateResult, type CandidateRow, type PlayerMarket } from '@shared/world'
 import { api } from '@/api'
@@ -36,6 +34,8 @@ import { targetBasis } from '@/lib/playerSummary'
 import { scenePickedUid, targetsScreen, useScreen } from '@/lib/screenState'
 import { resolveSlot, slotStore, STALE_SLOT_NOTE, useSlotChoice } from '@/lib/slotStore'
 import { scopeTable } from '@/lib/table/tableState'
+import { slotQueryOf } from '@/lib/tacticsBoard'
+import { referenceRoleGroups, referenceRoleOf, roleKeyAttributes, splitKeys, tacticContextOf } from '@/lib/tacticView'
 import { betterCount, slotCards, targetsHead } from '@/lib/targetsList'
 import {
   AGE,
@@ -87,7 +87,7 @@ const sortable = (raw: string | undefined, num: number | undefined): CellValue =
 const FREE_AGENT = CATEGORY_LABEL.free
 
 /** 몸값·주급을 게임에 묻는 기능이 켜지는 플러그인 버전과 기능 이름(꺼졌을 때 그 자리에서 까닭을 말한다) */
-const MARKET_GATE = PLUGIN_GATES.find((gate) => gate.version === MARKET_PLUGIN) ?? { version: MARKET_PLUGIN, feature: '몸값·주급·나라·구단 이름' }
+const MARKET_GATE = PLUGIN_GATES.find((gate) => gate.version === MARKET_PLUGIN) ?? { version: MARKET_PLUGIN, feature: '몸값, 주급, 나라와 구단 이름' }
 
 /** 줄은 선수 고유 번호(uid)로 가리킨다(idx 칸이 그 번호다). 결과를 다시 받아 순서가 바뀌어도 같은 선수의 줄이다 */
 function toRow(row: CandidateRow, market: PlayerMarket | undefined): PlayerRow {
@@ -146,6 +146,8 @@ export function Targets(props: {
   onConnect: () => void
 }) {
   const { dataKey, link, settings, onConnect } = props
+  /** 주 전술과 쓰는 역할 목록(전술판, 스쿼드, 대시보드와 같은 전술) */
+  const tactics = useMemo(() => tacticContextOf(settings, link.data.save?.path), [settings, link.data.save?.path])
   // 고른 유형·조건·정렬은 화면 밖 저장소가 가진다: 다른 화면에 갔다 와도, 게임이 3분마다 값을 다시 보내도 그대로다.
   // 보강할 자리는 스쿼드와 함께 쓰는 자리 저장소(slotStore)가, 열린 선수는 화면마다 열린 선수(playerPanel)가 가진다
   const [screen, patch] = useScreen(targetsScreen)
@@ -198,26 +200,37 @@ export function Targets(props: {
             rows: squadSnap.rows,
             columns: squadSnap.columns,
             today: squadSnap.today,
-            formation: settings.formation,
-            slotRoles: settings.slotRoles,
+            tactic: tactics.tactic,
+            catalog: tactics.catalog,
             roleWeights: settings.roleWeights,
             norms: squadSnap.roleNorms
           })
         : null,
-    [squadSnap, settings.formation, settings.slotRoles, settings.roleWeights]
+    [squadSnap, tactics.tactic, tactics.catalog, settings.roleWeights]
   )
 
   // 보강할 자리: 자리 저장소에서 읽는다(스쿼드와 같은 자리). 처음에는 보강이 가장 급한 자리다. 같은 포지션·역할의 자리(중앙 수비 두 자리 등)는 한 묶음이라 칸 하나다.
-  // 낡은 참조(포메이션이 바뀜)면 가장 급한 자리를 열고 한 줄로 알린다
-  const formationId = (FORMATION_BY_ID[settings.formation] ?? FORMATIONS[0]).id
-  const slot = analysis ? resolveSlot(choice, analysis.groups, analysis.groupsByNeed, formationId) : { group: null, stale: false }
+  // 낡은 참조(전술이 바뀜)면 가장 급한 자리를 열고 한 줄로 알린다
+  const slotScope = tactics.slotScope
+  const slot = analysis ? resolveSlot(choice, analysis.groups, analysis.groupsByNeed, slotScope) : { group: null, stale: false }
   const activeSlot = slot.group
-  const queryRole = activeSlot ? activeSlot.roleId : roleId
+  // 역할만 골라 찾을 때의 역할: 기억해 둔 역할이 지금 쓰는 역할 목록에 없으면(다른 역할 체계에서 고른 값) 목록의 첫 역할
+  const roleGroups = useMemo(() => referenceRoleGroups(tactics.catalog), [tactics.catalog])
+  const pickedRole = referenceRoleOf(tactics.catalog, roleId)
+  const queryRole = activeSlot ? activeSlot.roleId : pickedRole
   const slotIndex = activeSlot ? activeSlot.slots[0] : -1
+  /** 찾는 대상의 이름: 역할만 고르면 그 역할, 자리면 옛 14역할은 그 역할이고 FM26 역할은 자리(두 국면의 역할을 함께 본 값이라 역할 하나로 부를 수 없다) */
+  const roleName = tactics.catalog.role(queryRole)?.label ?? ''
+  const subjectName = activeSlot && !tactics.legacy ? `${POSITION_LABEL[activeSlot.position]} 자리` : roleName
+  /** 찾는 대상의 주요 능력치: 자리면 두 국면의 역할을 비중으로 섞은 것, 역할만 고르면 그 역할 하나의 것 */
+  const subjectKeys = useMemo(
+    () => (activeSlot ? profileKeyAttributes(tactics.catalog, activeSlot.profile, settings.roleWeights) : roleKeyAttributes(tactics.catalog, queryRole, settings.roleWeights)),
+    [activeSlot, queryRole, tactics.catalog, settings.roleWeights]
+  )
 
   const tableColumns = useMemo(
-    () => targetsColumns(view, { all: TARGET_COLUMNS, key: view === 'attributes' ? targetKeyColumns(queryRole, settings.roleWeights) : [] }),
-    [view, queryRole, settings.roleWeights]
+    () => targetsColumns(view, { all: TARGET_COLUMNS, key: view === 'attributes' ? targetKeyColumns(subjectKeys) : [] }),
+    [view, subjectKeys]
   )
   // 보이지 않게 된 열로 정렬해 두었으면 정렬을 푼다(안 보이는 기준으로 줄이 섞여 보이지 않게). 보강할 자리가 정해지기 전에는 그 자리 역할의
   // 주요 능력치 열이 아직 정해지지 않았으므로(임시 열 목록이다) 검사하지 않는다: 다른 화면에 갔다 다시 열 때 임시 목록으로 검사하면
@@ -236,9 +249,11 @@ export function Targets(props: {
       includeUnknownClub,
       search,
       expiringWithinMonths: expiringSoon ? EXPIRING_MONTHS : null,
-      slot: slotIndex >= 0 ? { formation: settings.formation, slotRoles: settings.slotRoles, index: slotIndex } : null
+      slot: slotIndex >= 0 ? slotQueryOf(tactics.tactic, settings, slotIndex) : null
     }),
-    [queryRole, category, maxAge, onlyEligible, includeUnknownClub, search, expiringSoon, slotIndex, settings.formation, settings.slotRoles]
+    // 옛 전술은 포메이션과 자리별 역할로, 그 밖의 전술은 전술 그대로 묻는다(slotQueryOf)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [queryRole, category, maxAge, onlyEligible, includeUnknownClub, search, expiringSoon, slotIndex, tactics.signature, settings.formation, settings.slotRoles]
   )
 
   useEffect(() => {
@@ -321,15 +336,13 @@ export function Targets(props: {
       playerPanel.open('targets', { uid, from, canEdit: true })
       return
     }
-    const keys = keyAttributesOf(queryRole, settings.roleWeights)
     const basis = targetBasis({
-      roleLabel: ROLE_BY_ID[queryRole]?.label ?? '',
+      roleLabel: subjectName,
       categories: candidate.categories,
       gapEff: candidate.gapEff,
       starterName: result?.ok ? (result.bench.starter?.name ?? null) : null,
       spread: result?.ok ? (result.norm?.sigma ?? null) : null,
-      core: keys.filter((key) => key.core).map((key) => key.id),
-      support: keys.filter((key) => !key.core).map((key) => key.id)
+      ...splitKeys(subjectKeys)
     })
     playerPanel.open('targets', { uid, seed: seedFromRow(row, TARGET_COLUMNS), basis, from, canEdit: true })
   }
@@ -454,7 +467,7 @@ export function Targets(props: {
     else if (next === MANUAL_SLOT) slotStore.set({ kind: 'manual' })
     else {
       const group = analysis?.groups.find((each) => each.id === next)
-      if (group) slotStore.set({ kind: 'slot', ref: { formation: formationId, index: group.slots[0] } })
+      if (group) slotStore.set({ kind: 'slot', ref: { scope: slotScope, index: group.slots[0] } })
     }
   }
   const resetConditions = (): void => patch({ maxAge: '', onlyEligible: true, includeUnknownClub: false, expiringSoon: false })
@@ -493,7 +506,7 @@ export function Targets(props: {
   if (mode === 'list') {
     const side = analysis ? slotCards(analysis.groupsByNeed, activeSlot?.id ?? null, allSlots) : null
     const head = targetsHead({
-      subject: activeSlot ? activeSlot.label : (ROLE_BY_ID[queryRole]?.label ?? ''),
+      subject: activeSlot ? activeSlot.label : roleName,
       category,
       matched: result?.ok ? result.matched : 0,
       shown: candidates.length,
@@ -514,7 +527,8 @@ export function Targets(props: {
             onPickSlot={(card) => pickSlot(card.id)}
             note={slot.stale ? STALE_SLOT_NOTE : null}
             manual={choice.kind === 'manual'}
-            roleId={roleId}
+            roleId={pickedRole}
+            roleGroups={roleGroups}
             onRole={(next) => {
               patch({ roleId: next })
               if (analysis) pickSlot(MANUAL_SLOT)
@@ -541,8 +555,7 @@ export function Targets(props: {
               rows={candidates}
               market={market}
               sigma={result?.ok ? (result.norm?.sigma ?? null) : null}
-              roleId={queryRole}
-              roleWeights={settings.roleWeights}
+              keys={subjectKeys}
               category={category}
               ranked={result?.ok ? (result.ranked ?? null) : null}
               openUid={openUid}
@@ -599,11 +612,15 @@ export function Targets(props: {
               {activeSlot === null && (
                 <label className="inline-field">
                   <span className="muted">역할</span>
-                  <select className="field" value={roleId} onChange={(event) => patch({ roleId: event.target.value })}>
-                    {ROLES.map((role) => (
-                      <option key={role.id} value={role.id}>
-                        {role.label}
-                      </option>
+                  <select className="field" value={pickedRole} onChange={(event) => patch({ roleId: event.target.value })}>
+                    {roleGroups.map((group) => (
+                      <optgroup key={group.id} label={group.label}>
+                        {group.roles.map((role) => (
+                          <option key={role.id} value={role.id}>
+                            {role.label}
+                          </option>
+                        ))}
+                      </optgroup>
                     ))}
                   </select>
                 </label>

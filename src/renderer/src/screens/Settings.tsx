@@ -4,6 +4,7 @@ import { APP_NAME } from '@shared/appInfo'
 import type { AppStatus, Density, Settings as SettingsData, ThemeId, UiScale } from '@shared/types'
 import { api } from '@/api'
 import { RecordsSettings } from '@/components/RecordsSettings'
+import { RoleTools } from '@/components/RoleTools'
 import { RoleWeights } from '@/components/RoleWeights'
 import { PageHead } from '@/components/shell/PageHead'
 import { TalkSettings } from '@/components/TalkSettings'
@@ -179,6 +180,9 @@ export function Settings(props: {
             <Section id="weights">
               <div className="set-card">
                 <RoleWeights settings={settings} onChange={onChange} />
+              </div>
+              <div className="set-card">
+                <RoleTools />
               </div>
             </Section>
 

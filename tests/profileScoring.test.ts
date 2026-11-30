@@ -460,7 +460,7 @@ describe('자리 분석의 값: 뛸 수 있는 선수 수와 선수 목록의 �
     expect(noteOf(first, 60)).toContain('포지션 숙련(공 소유 시 20, 공 미소유 시 12)에 따라 적합도 75점에서 2.1점 빼고 견주었습니다.')
     // 비중 100: 점유 시 숙련만 본다. 점유 시 16이면 4 · 0.32 = 1.28점을 빼고, 비점유 시 숙련(12)은 적지 않는다
     const sixteen = player({ name: '시험 선수 마', position: 'AM (R)', level: 15, ratings: { AMR: 16, MR: 12 } })
-    expect(noteOf(sixteen, 100)).toContain('포지션 숙련이 16이라 적합도 75점에서 1.3점 빼고 견주었습니다.')
+    expect(noteOf(sixteen, 100)).toContain('포지션 숙련 16에 따라 적합도 75점에서 1.3점 빼고 견주었습니다.')
     expect(noteOf(sixteen, 100)).not.toContain('공 미소유 시')
   })
 })
@@ -520,7 +520,7 @@ describe('정리 후보와 임대 유망주: 자리 경로는 그 자리 프로�
     expect(rowOf('시험 선수 나').reason).not.toContain('포지션 숙련')
     // 두 숙련이 16으로 같으면 섞지 않고 지금 문장 그대로다: 4 · 0.32 = 1.28점을 빼 격차 2.28점
     expect(rowOf('시험 선수 다')).toMatchObject({ fit: 'slot', fitGap: 2.3 })
-    expect(rowOf('시험 선수 다').reason).toContain('그 자리 포지션 숙련이 16이라 1.3점 뺐')
+    expect(rowOf('시험 선수 다').reason).toContain('그 자리 포지션 숙련 16에 따라 1.3점 뺐')
     expect(rowOf('시험 선수 다').reason).not.toContain('공 소유 시 16')
   })
 
@@ -531,7 +531,7 @@ describe('정리 후보와 임대 유망주: 자리 경로는 그 자리 프로�
     const odd = player({ name: '시험 선수 가', position: 'AM (R)', level: 10, levels: { finishing: 12, dribbling: 12 }, age: 27, ratings: { AMR: 16, MR: 12 } })
     const row = run([first, second, odd], {}, 100).rows.find((each) => each.name === '시험 선수 가')!
     expect(row).toMatchObject({ fit: 'slot', fitGap: 11.3 })
-    expect(row.reason).toContain('그 자리 포지션 숙련이 16이라 1.3점 뺐')
+    expect(row.reason).toContain('그 자리 포지션 숙련 16에 따라 1.3점 뺐')
     expect(row.reason).not.toContain('공 미소유 시')
   })
 

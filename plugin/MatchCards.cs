@@ -155,7 +155,9 @@ internal static class MatchCards
     private static long pendingUntil;
     private static long nextPopupSearch;
     private static string lastPopup = "";
+#if DEV_ENDPOINTS
     private static int popupDumps;
+#endif
 
     /// <summary>"페널티킥 선언" 알림이 떴을 때의 경기 시계(분). 없으면 -1</summary>
     private static int penaltyClock = -1;
@@ -316,11 +318,14 @@ internal static class MatchCards
         Plugin.Logger.LogInfo($"lower third{(isGoal ? " (goal)" : "")}: {joined}{PopupKind()}");
         if (isGoal) return;
 
+#if DEV_ENDPOINTS
+        // 조사용: 경기 중 아래쪽 알림이 뜬 화면을 몇 장 남긴다(개발용 빌드에서만)
         if (popupDumps < 4)
         {
             popupDumps++;
             Plugin.Logger.LogInfo("UI dump: " + Watcher.DumpToFile("lowerthird"));
         }
+#endif
         var last = Goals.Count > 0 ? Goals[^1] : null;
         if (last == null || last.Scorer.Length == 0 || last.Fact.Length > 0 || now - last.At > FactWaitMs) return;
         if (!texts.Contains(last.Scorer)) return;

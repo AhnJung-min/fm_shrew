@@ -1,0 +1,391 @@
+/* 전술 도구: 전술 묶음 줄(전술판의 경기장 위), 전술 편집 화면(칸 격자의 경기장과 편집 패널), 전술 추천 창.
+   모양은 전술판(tactics-board.css)의 자리 상자와 패널을 따른다. */
+
+/* ---------- 전술 묶음 줄 ---------- */
+
+.ts-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 0 0 8px;
+}
+.ts-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ts-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+/* 전술 하나: 주 전술은 밝은 면과 표지, 다른 전술은 누르면 주 전술이 된다 */
+.ts-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 240px;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+.ts-chip:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.ts-chip[aria-pressed='true'] {
+  background: var(--raised);
+  color: var(--text);
+  font-weight: var(--fw-title);
+  cursor: default;
+}
+.ts-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ts-main {
+  flex: none;
+  color: var(--accent-text);
+  font-size: var(--fs-micro);
+  font-weight: var(--fw-strong);
+}
+.ts-remove {
+  width: 26px;
+  height: 26px;
+}
+.ts-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+.ts-acts .btn {
+  height: 34px;
+}
+
+/* ---------- 전술 편집: 칸 격자의 경기장 ---------- */
+
+.te-pitch {
+  padding: 12px 8px;
+}
+/* 줄 여섯(위 = 공격)과 칸 다섯. 게임 전술 화면의 격자와 같은 자리다 */
+.te-grid {
+  position: relative;
+  z-index: var(--z-lift);
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.te-cell {
+  min-width: 0;
+  min-height: 46px;
+  border-radius: var(--radius-m);
+  font: inherit;
+}
+/* 빈 칸: 자리를 고르기 전에는 옅은 점선 자리 표시일 뿐이다 */
+.te-empty {
+  border: 1px dashed color-mix(in srgb, var(--text) 9%, transparent);
+}
+/* 고른 자리를 옮겨 놓을 수 있는 빈 칸 */
+.te-free {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  border: 1px dashed var(--accent-bright);
+  background: color-mix(in srgb, var(--accent) 16%, var(--turf));
+  color: var(--text);
+  font-size: var(--fs-micro);
+  cursor: pointer;
+}
+.te-free:hover {
+  background: color-mix(in srgb, var(--accent) 32%, var(--turf));
+}
+/* 자리: 전술판의 자리 상자와 같은 면. 첫 줄은 역할, 둘째 줄은 주전과 적합도(미리 보기를 받기 전에는 자리 이름) */
+.te-slot {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 0 8px 0 10px;
+  border: 0;
+  background: var(--bg);
+  box-shadow: var(--shadow-card);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.te-slot:hover {
+  background: var(--surface);
+}
+.te-slot[aria-pressed='true'] {
+  background: var(--raised);
+  box-shadow:
+    0 0 0 2px var(--turf),
+    0 0 0 4px var(--gold),
+    var(--shadow-card);
+}
+/* 저장을 막는 문제가 있는 자리 */
+.te-slot[data-problem='true'] {
+  box-shadow:
+    inset 0 0 0 2px var(--bad),
+    var(--shadow-card);
+}
+.te-role {
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: var(--fs-micro);
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.te-who {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+}
+.te-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-small);
+  font-weight: var(--fw-title);
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.te-fit-num {
+  flex: none;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-heavy);
+}
+
+/* ---------- 전술 편집: 패널 ---------- */
+
+.te-head {
+  align-items: stretch;
+}
+.te-head .sp-title {
+  flex: 1;
+  justify-content: center;
+  gap: 6px;
+}
+.te-name-field {
+  width: 100%;
+  max-width: 320px;
+  height: 38px;
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-title);
+}
+.te-state {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6px;
+}
+.te-body {
+  gap: 10px;
+}
+.te-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+.te-card-title {
+  margin: 0;
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-title);
+}
+.te-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.te-hint {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-para);
+}
+.te-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.te-field-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-strong);
+}
+.te-field .field {
+  width: 100%;
+  height: 34px;
+}
+/* 공 소유 시 비중: 이름, 막대, 글, 기본값 표지가 한 줄에 선다(좁으면 내려간다) */
+.te-share {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.te-share-name {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-strong);
+}
+.te-share input[type='range'] {
+  flex: 1 1 120px;
+  min-width: 100px;
+  accent-color: var(--accent-bright);
+}
+.te-share-text {
+  font-size: var(--fs-small);
+  font-weight: var(--fw-strong);
+}
+/* 마지막 동작의 알림: 거절한 까닭은 붉은 표시 줄, 함께 바꾼 것과 안내는 파란 표시 줄 */
+.te-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px 10px 18px;
+  border-radius: var(--radius-s);
+  background: var(--raised);
+  box-shadow: inset 4px 0 0 var(--accent-bright);
+  font-size: var(--fs-small);
+  line-height: var(--lh-para);
+}
+.te-notice[data-kind='rejected'] {
+  box-shadow: inset 4px 0 0 var(--bad);
+}
+.te-notice p {
+  margin: 0;
+}
+.te-problems {
+  box-shadow: inset 4px 0 0 var(--bad);
+}
+.te-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0 0 0 18px;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-para);
+}
+.te-list .text-btn {
+  text-align: left;
+}
+.te-preview {
+  margin: 0 2px;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+.te .sp-foot .chat-caution {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* ---------- 전술 추천 창 ---------- */
+
+.tr-wait {
+  min-height: 120px;
+  display: grid;
+  place-items: center;
+}
+.tr-title {
+  margin: 16px 0 8px;
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-title);
+}
+.tr-empty {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+.tr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tr-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  min-height: 52px;
+  padding: 8px 12px;
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+.tr-row[data-current='true'] {
+  background: var(--raised);
+}
+.tr-rank {
+  flex: none;
+  width: 22px;
+  color: var(--text-2);
+  font-weight: var(--fw-strong);
+  text-align: center;
+}
+.tr-who {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.tr-name {
+  font-weight: var(--fw-title);
+}
+.tr-change {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+.tr-gain {
+  flex: none;
+  font-size: var(--fs-small);
+  font-weight: var(--fw-strong);
+}
+
+@media (max-width: 900px) {
+  .ts-acts {
+    margin-left: 0;
+  }
+  .te-cell {
+    min-height: 54px;
+  }
+  .te-slot {
+    padding: 0 4px 0 6px;
+  }
+}
