@@ -131,10 +131,10 @@ function Best(props: { row: CandidateRow; shared: Shared; roleId: string; roleWe
             )}
           </div>
           <div className="tg-best-acts">
-            <button type="button" className="btn tg-btn-white" aria-pressed={shared.openUid === row.uid} onClick={() => shared.onOpen(row.uid)}>
+            <button type="button" className="btn hero" aria-pressed={shared.openUid === row.uid} onClick={() => shared.onOpen(row.uid)}>
               선수 정보 보기
             </button>
-            <button type="button" className="btn tg-btn-glass" aria-expanded={detail} onClick={() => onDetail(!detail)}>
+            <button type="button" className="btn hero-soft" aria-expanded={detail} onClick={() => onDetail(!detail)}>
               {detail ? '점수 풀이 접기' : '점수 풀이 보기'}
             </button>
           </div>

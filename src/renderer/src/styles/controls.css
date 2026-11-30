@@ -64,6 +64,32 @@
   padding: 0;
   justify-content: center;
 }
+/*
+  그러데이션 띠 위의 단추 둘: 흰 단추(.hero)가 그 띠의 주 단추, 옅은 단추(.hero-soft)가 보조다.
+  띠는 파랑이라 파란 주 단추가 묻히므로 흰 면에 어두운 글자를 쓴다(영입 후보의 띠, 에디터의 머리 띠, 백업의 띠).
+*/
+.btn.hero {
+  background: var(--text);
+  color: var(--bg);
+  font-weight: var(--fw-title);
+}
+.btn.hero:hover:not(:disabled),
+.btn.hero:active:not(:disabled) {
+  background: var(--text-2);
+}
+.btn.hero-soft {
+  background: var(--hero-chip);
+  color: var(--text);
+}
+.btn.hero-soft:hover:not(:disabled),
+.btn.hero-soft:active:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 26%, transparent);
+}
+.btn.hero:disabled,
+.btn.hero-soft:disabled {
+  background: color-mix(in srgb, var(--bg) 30%, transparent);
+  color: var(--hero-ink-2);
+}
 /* 되돌릴 수 없는 단추(키 지우기, 사본 지우기): 평소에도 위험색 글자로 알린다 */
 .btn.danger {
   color: var(--bad);

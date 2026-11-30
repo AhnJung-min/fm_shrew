@@ -29,9 +29,9 @@ const CONTRAST = `
 
 const DIALOG = "document.querySelector('dialog[open]')"
 const IN_DIALOG = `(${DIALOG} !== null && ${DIALOG}.contains(document.activeElement))`
-const DELETE_BUTTON = '.backup-table .actions .btn.danger'
+const DELETE_BUTTON = '.bk-row .btn.danger'
 const BUBBLE_OPEN = "document.querySelector('.float-tip:popover-open')"
-const ROWS = "document.querySelectorAll('.backup-table tbody tr').length"
+const ROWS = "document.querySelectorAll('.bk-row').length"
 // 에디터의 아래 띠가 반영할 것('고친 값 1칸이 아직 게임에 반영되지 않았습니다')을 보이는지. 고친 값이 없으면 그 줄이 없다
 const APPLY_COUNT = "/고친 값 \\d+칸/.test(document.querySelector('.ed-bar-title')?.textContent ?? '')"
 
@@ -106,6 +106,53 @@ const keys = [
     ]
   },
   {
+    // 백업 화면의 모습: 맨 위 띠(마지막 사본, 자동으로 남기기, 지금 사본 남기기), 날짜별 사본 목록, 보관 카드와 되돌리는 차례
+    name: 'keys-backups-shape',
+    viewport: '1304x800',
+    steps: [
+      { goto: '/#backups', fresh: true },
+      { wait: { until: `${ROWS} === 5` } },
+      { assert: "document.querySelectorAll('.page-head .btn:not(.page-back)').length === 0 && document.querySelector('.backup-table') === null", message: '머리에는 단추가 없고 옛 표가 없다(지금 사본 남기기는 띠에 있다)' },
+      // 띠
+      { assert: "document.querySelector('.bk-hero-label').textContent.trim() === '마지막 사본' && /(오늘|어제|\\d+월 \\d+일) (오전|오후) \\d+:\\d{2}$/.test(document.querySelector('.bk-hero-big').textContent.trim())", message: '띠가 마지막 사본의 때를 말한다(오늘·어제 또는 날짜와 시각)' },
+      { assert: "document.querySelector('.bk-hero-big').textContent.trim().endsWith(document.querySelector('.bk-row .bk-time-num').textContent.trim()) && document.querySelector('.bk-hero-sub').textContent.includes(document.querySelector('.bk-row .bk-save-name').textContent.trim())", message: '띠의 마지막 사본이 목록 맨 위의 사본과 같다' },
+      { assert: "(() => { const sw = document.querySelector('.bk-hero-auto [role=switch]'); return sw.getAttribute('aria-checked') === 'true' && sw.textContent.includes('자동으로 남기기') && document.querySelector('.bk-hero-auto .ui-toggle-hint').textContent.startsWith('켜져 있습니다') })()", message: '자동으로 남기기는 켬/끔이고 지금 상태를 한 문장으로 말한다' },
+      { assert: "[...document.querySelectorAll('.bk-hero .btn')].map((b) => b.textContent.trim()).join() === '지금 사본 남기기'", message: '띠의 단추는 지금 사본 남기기 하나다' },
+      // 목록
+      { assert: "(() => { const days = [...document.querySelectorAll('.bk-day')]; return days.length >= 2 && days.reduce((sum, day) => sum + day.querySelectorAll('.bk-row').length, 0) === 5 && days.every((day) => day.querySelector('.bk-day-title').textContent.trim().length > 0) })()", message: '사본이 날짜별로 묶이고 묶음의 사본을 더하면 다섯이다' },
+      { assert: "[...document.querySelectorAll('.bk-row')].every((row) => /^(오전|오후) \\d+:\\d{2}$/.test(row.querySelector('.bk-time-num').textContent.trim()) && row.querySelector('.bk-save-name').textContent.trim().length > 0 && /\\d+(MB|GB)$/.test(row.querySelector('.bk-size').textContent.trim()))", message: '사본마다 시각, 세이브 이름, 크기가 있다' },
+      { assert: "[...document.querySelectorAll('.bk-row')].every((row) => { const buttons = [...row.querySelectorAll('.btn')]; return buttons.length === 2 && buttons[0].textContent.trim() === '이때로 되돌리기' && buttons[1].classList.contains('danger') && buttons[1].getAttribute('aria-label').endsWith('사본 지우기') })", message: '사본마다 이때로 되돌리기와 지우기 단추가 있고 지우기 단추의 낭독 이름이 어느 사본인지 말한다' },
+      { assert: "document.querySelectorAll('.bk-row .ui-tag').length === 1 && document.querySelector('.bk-row .ui-tag').textContent.trim() === '되돌리기 전 상태'", message: '되돌리기 전에 남긴 사본에는 표지가 붙는다' },
+      { assert: "(() => { const times = [...document.querySelectorAll('.bk-day')].map((day) => [...day.querySelectorAll('.bk-time-num')].map((el) => { const m = el.textContent.trim().match(/(오전|오후) (\\d+):(\\d{2})/); return ((Number(m[2]) % 12) + (m[1] === '오후' ? 12 : 0)) * 60 + Number(m[3]) })); return times.every((list) => list.every((t, i) => i === 0 || t <= list[i - 1])) })()", message: '날마다 최근 사본이 위에 있다' },
+      // 옆 카드
+      { assert: "[...document.querySelectorAll('.bk-card-title')].map((el) => el.textContent.trim()).join() === '보관,되돌리면 이렇게 됩니다'", message: '옆에는 보관 카드와 되돌리는 차례 카드가 있다' },
+      { assert: "document.querySelector('.bk-facts dd').textContent.trim().startsWith('5개') && document.querySelector('#bk-keep').value === '3' && [...document.querySelectorAll('#bk-keep option')].map((o) => o.textContent.trim()).join() === '3개,5개,10개,20개,30개'", message: '보관 카드가 사본 수와 용량, 세이브마다 보관할 개수를 보인다' },
+      { assert: "document.querySelectorAll('.bk-steps li').length === 3 && [...document.querySelectorAll('.bk-step-num')].map((el) => el.textContent.trim()).join() === '1,2,3'", message: '되돌리는 차례는 세 걸음이다' },
+      { assert: "document.querySelectorAll('.main [title]').length === 0", message: '기본 풍선(title)이 하나도 없다' },
+      // 자동으로 남기기를 끄면 문장이 바뀐다(다시 켠다)
+      { click: '.bk-hero-auto [role=switch]' },
+      { wait: { until: "document.querySelector('.bk-hero-auto [role=switch]').getAttribute('aria-checked') === 'false'" } },
+      { assert: "document.querySelector('.bk-hero-auto .ui-toggle-hint').textContent.startsWith('꺼져 있습니다')", message: '끄면 꺼져 있다고 말한다' },
+      { click: '.bk-hero-auto [role=switch]' },
+      { wait: { until: "document.querySelector('.bk-hero-auto [role=switch]').getAttribute('aria-checked') === 'true'" } },
+      // 지금 사본 남기기: 알림 한 줄이 나온다
+      { click: { selector: '.bk-hero .btn', text: '지금 사본 남기기' } },
+      { wait: { until: "document.querySelector('.bk-page > .backup-notice, .bk-page > .chat-caution') !== null", timeout: 8000 } },
+      { assert: "document.querySelector('.bk-page > .backup-notice, .bk-page > .chat-caution').textContent.trim().length > 5", message: '지금 사본 남기기를 누르면 결과를 한 줄로 알린다' },
+      { shot: 'shape' },
+      // 좁은 창
+      { viewport: '960x700' },
+      { wait: 400 },
+      { assert: "document.documentElement.scrollWidth <= innerWidth + 1 && (() => { const list = document.querySelector('.bk-list').getBoundingClientRect(); const side = document.querySelector('.bk-side').getBoundingClientRect(); return side.top >= list.bottom - 1 })()", message: '960×700: 가로로 넘치지 않고 옆 카드가 목록 아래로 내려간다' },
+      { viewport: '380x700' },
+      { wait: 400 },
+      { assert: "document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('.bk-row')].every((row) => { const box = row.getBoundingClientRect(); const time = row.querySelector('.bk-time-num').getBoundingClientRect(); const button = row.querySelector('.btn').getBoundingClientRect(); return box.right <= innerWidth + 1 && time.right <= button.left })", message: '380×700: 가로로 넘치지 않고 시각과 되돌리기 단추가 겹치지 않는다' },
+      { shot: '380' },
+      { viewport: '1304x800' },
+      { wait: 300 }
+    ]
+  },
+  {
     name: 'keys-confirm-delete',
     viewport: '1304x800',
     steps: [
@@ -143,8 +190,8 @@ const keys = [
     steps: [
       { goto: '/#backups', fresh: true },
       { wait: { until: `${ROWS} === 5` } },
-      ...OPEN_AND_ESC({ click: { selector: '.backup-table .actions .btn', text: '복원' } }, '저장된 상태로 되돌릴까요?', '되돌리기'),
-      { assert: `${ROWS} === 5`, message: '복원 확인창을 Esc로 닫으면 아무 일도 없다' },
+      ...OPEN_AND_ESC({ click: { selector: '.bk-row .btn', text: '이때로 되돌리기' } }, '저장된 상태로 되돌릴까요?', '되돌리기'),
+      { assert: `${ROWS} === 5`, message: '되돌리기 확인창을 Esc로 닫으면 아무 일도 없다' },
       { goto: '/#settings', fresh: true },
       { wait: { until: "document.querySelector('.backup-table .btn.danger') !== null" } },
       ...OPEN_AND_ESC({ click: '.backup-table .btn.danger' }, '휴지통으로 보낼까요?', '휴지통으로 보내기'),

@@ -386,24 +386,7 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-/* 띠 위의 단추 둘: 흰 단추가 이 화면의 주 단추, 옅은 단추가 보조다 */
-.btn.tg-btn-white {
-  background: var(--text);
-  color: var(--bg);
-  font-weight: var(--fw-title);
-}
-.btn.tg-btn-white:hover:not(:disabled),
-.btn.tg-btn-white:active:not(:disabled) {
-  background: var(--text-2);
-}
-.btn.tg-btn-glass {
-  background: var(--hero-chip);
-  color: var(--text);
-}
-.btn.tg-btn-glass:hover:not(:disabled),
-.btn.tg-btn-glass:active:not(:disabled) {
-  background: color-mix(in srgb, var(--text) 26%, transparent);
-}
+/* 띠 위의 단추 둘(선수 정보 보기, 점수 풀이 보기)은 함께 쓰는 .btn.hero와 .btn.hero-soft다(controls.css) */
 
 /* 펼친 점수 풀이: 띠나 줄 바로 아래의 한 덩어리 */
 .tg-detail {

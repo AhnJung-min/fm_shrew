@@ -92,21 +92,11 @@
   color: var(--hero-ink-2);
   font-size: 14px;
 }
-/* 띠 위의 옅은 단추 */
+/* 띠 위의 옅은 단추(.btn.hero-soft)를 조금 낮게 */
 .btn.ed-revert {
   height: 32px;
   padding: 0 11px;
-  background: var(--hero-chip);
-  color: var(--text);
   font-size: var(--fs-small);
-}
-.btn.ed-revert:hover:not(:disabled),
-.btn.ed-revert:active:not(:disabled) {
-  background: color-mix(in srgb, var(--text) 26%, transparent);
-}
-.btn.ed-revert:disabled {
-  background: color-mix(in srgb, var(--bg) 30%, transparent);
-  color: var(--hero-ink-2);
 }
 /* 현재 능력과 잠재 능력: 이름, −/큰 숫자/+, 막대 */
 .ed-ability {

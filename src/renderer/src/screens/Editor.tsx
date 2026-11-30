@@ -144,7 +144,7 @@ function PlayerCard(props: {
               ]}
             />
           </p>
-          <button className="btn ed-revert" disabled={!changed} onClick={onRevert}>
+          <button className="btn hero-soft ed-revert" disabled={!changed} onClick={onRevert}>
             <RotateCcw size={15} />이 선수 되돌리기
           </button>
         </div>
