@@ -5,6 +5,7 @@ import type { ApplyResult, LinkStatus, SaveFileInfo } from '@shared/game'
 import { oldPluginNotice, pluginUnmetLine } from '@shared/pluginGates'
 import type { AppStatus } from '@shared/types'
 import { api } from '@/api'
+import { confirmDialog } from '@/components/float/Dialog'
 import { ClubPicker } from '@/components/ClubPicker'
 import { MetaLine } from '@/components/MetaLine'
 import { PageHead } from '@/components/shell/PageHead'
@@ -28,9 +29,6 @@ const NO_SAVE: SaveFileInfo = { path: '', name: '', savedAt: '1970-01-01T00:00:0
 function gameViewOf(link: LinkStatus): LinkView {
   return useLinkView({ ...link, busy: false, data: { ...link.data, save: link.data.save ?? NO_SAVE, hasTeam: true } })
 }
-
-/** 공용 코드가 만든 기능 이름('몸값·주급·나라')의 가운뎃점을 쉼표로 바꿔 보인다: 글을 가운뎃점으로 잇지 않는다(C-23) */
-const withoutMiddleDot = (text: string): string => text.replaceAll('·', ', ')
 
 /** 상태의 아이콘: 색만으로 알리지 않는다(연결됨 체크, 꺼져 있음 멈춤, 옛 플러그인 경고) */
 function StateMark(props: { icon: LinkView['icon'] }) {
@@ -62,7 +60,7 @@ function NotConnectedReasons() {
 function GamePanel(props: { link: LinkStatus; view: LinkView }) {
   const { link, view } = props
   const { game } = link
-  const unmet = withoutMiddleDot(pluginUnmetLine(game.pluginVersion))
+  const unmet = pluginUnmetLine(game.pluginVersion)
   const pluginLine = game.connected && !game.pluginOld && (
     <p className="muted num">
       게임 안 플러그인은 {game.pluginVersion}입니다.{unmet && ` ${unmet}`}
@@ -84,7 +82,7 @@ function GamePanel(props: { link: LinkStatus; view: LinkView }) {
         )}
         {view.kind === 'pluginOld' && (
           <p className="muted">
-            {withoutMiddleDot(oldPluginNotice(game.pluginVersion))} 그 전까지는 세이브에 저장된 값만 볼 수 있고, 에디터로 값을 고칠 수 없습니다.
+            {oldPluginNotice(game.pluginVersion)} 그 전까지는 세이브에 저장된 값만 볼 수 있고, 에디터로 값을 고칠 수 없습니다.
           </p>
         )}
         {view.kind === 'gameOff' && (
@@ -157,9 +155,21 @@ export function Home(props: { status: AppStatus | null; link: LinkStatus; onNavi
             setTimeout(() => resolve({ ok: false, message: `“${saves?.find((save) => save.path === chosen)?.name ?? ''}”을 읽지 못했습니다.` }), 300)
           )
         : await api.applySave(chosen)
-    setNotice({ text: result.message, error: !result.ok, needsConfirm: result.needsConfirm })
+    // 앱이 확인하지 않은 게임 판의 세이브는 본체가 적용하지 않고 돌려준다. 까닭을 보이고, 그래도 쓰겠다고 하면 한 번 더 청한다(N-02)
+    let done = result
+    if (!result.ok && result.needsConfirm) {
+      const go = await confirmDialog({
+        title: '확인하지 않은 게임 버전의 세이브입니다',
+        body: `${result.message}
+그래도 적용하면 값이 틀리게 읽힐 수 있습니다. 읽은 값이 이상하면 앱이 점수 화면을 막고 알려 줍니다.`,
+        confirm: '그래도 적용',
+        danger: true
+      })
+      if (go) done = await api.applySave(chosen, { allowUnknownVersion: true })
+    }
+    setNotice({ text: done.message, error: !done.ok, needsConfirm: done.needsConfirm })
     // 실패하면 고른 세이브를 그대로 둔다: 오류 아래의 '다시 읽기'가 실패한 그 세이브를 읽고, 라디오도 거기에 남는다
-    if (result.ok) setPicked(null)
+    if (done.ok) setPicked(null)
     await loadSaves()
   }
 
@@ -207,9 +217,10 @@ export function Home(props: { status: AppStatus | null; link: LinkStatus; onNavi
                       />
                       <span className="save-name">{save.name}</span>
                       {applied === save.path && <Tag tone="mine">적용됨</Tag>}
+                      {save.versionStatus === 'unsupported' && <Tag tone="warn" tip="앱이 확인하지 않은 게임 버전에서 저장한 세이브입니다. 적용하기 전에 한 번 묻습니다.">확인 안 된 버전</Tag>}
                       <span className="spacer" />
                       <span className="muted num">
-                        <MetaLine items={[`${formatTime(save.savedAt)} 저장`, formatBytes(save.bytes)]} />
+                        <MetaLine items={[save.gameVersion ? `게임 ${save.gameVersion}` : null, `${formatTime(save.savedAt)} 저장`, formatBytes(save.bytes)]} />
                       </span>
                     </label>
                   </li>

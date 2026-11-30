@@ -94,6 +94,23 @@
   background: var(--accent-bright);
 }
 
+/* 경기장 위 한 줄: 공 소유 시 비중(기본값이면 '기본, 추정')과 전술을 바꾼 뒤의 '계산 중' */
+.tb-caption {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-height: 24px;
+  margin: 0 2px 8px;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+.tb > .chat-caution {
+  flex: none;
+  margin: 8px 0 0;
+}
+
 /* 위가 상대 골문. 선은 방향을 알려 주는 배경이다 */
 .tb-pitch {
   --tb-line: color-mix(in srgb, var(--text) 12%, transparent);
@@ -303,6 +320,40 @@
 .sp-role-fixed {
   color: var(--hero-ink-2);
   font-size: var(--fs-small);
+}
+/* 두 국면의 역할 고르기: 머리 띠 바로 아래 한 줄(이름표가 위, 고르기 칸이 아래). 좁으면 두 줄로 내려간다 */
+.sp-roles {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 0 2px;
+}
+.sp-phase {
+  flex: 1 1 150px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.sp-phase-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-strong);
+}
+.sp-phase .sp-role {
+  width: 100%;
+}
+.sp-phase .sp-role-fixed {
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  color: var(--text);
 }
 /* 보강 필요도: 띠 안의 어두운 칸(전광판의 숫자 칸). 숫자 색이 단계를 알리고 낱말 태그가 함께 말한다 */
 .sp-need {

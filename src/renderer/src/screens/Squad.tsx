@@ -1,7 +1,8 @@
 import { Search } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { bestRoleOf, FORMATION_BY_ID, FORMATIONS, type BestRole } from '@shared/depth'
-import { groupKeyAttributes, keyAttributesOf, playsInGroup, POSITION_GROUPS, type PositionGroup } from '@shared/keyAttributes'
+import { bestRolesOf, type BestRole } from '@shared/depth'
+import { groupKeyAttributes, playsInGroup, POSITION_GROUPS, type PositionGroup } from '@shared/keyAttributes'
+import type { RoleCatalog } from '@shared/roleCatalog'
 import type { LinkStatus } from '@shared/game'
 import { buildInsights } from '@shared/insights'
 import { withJosa } from '@shared/korean'
@@ -33,6 +34,8 @@ import { bestRoleBasis } from '@/lib/playerSummary'
 import { POSITION_VIEW_KEY, scenePickedUid, squadScreen, useScreen } from '@/lib/screenState'
 import { resolveSlot, slotStore, useSlotChoice } from '@/lib/slotStore'
 import { arrangeSquadList, buildSquadList, SQUAD_SORTS, squadSummary, type SquadSort } from '@/lib/squadList'
+import { useTacticActions } from '@/lib/tacticActions'
+import { roleKeyAttributes, splitKeys, tacticContextOf } from '@/lib/tacticView'
 import { scopeTable } from '@/lib/table/tableState'
 import { hiddenGroupsOf, SQUAD_VIEW_OPTIONS, squadColumns, squadViewOf, writeSquadView, type SquadView } from '@/lib/viewPresets'
 import '@/styles/squad.css'
@@ -57,15 +60,15 @@ interface Fitted {
   best: Map<number, BestRole>
 }
 
-/** 선수마다 최적 역할과 적합도 열을 덧붙인다. */
-function withRoleFit(snapshot: SquadResult, weights: Settings['roleWeights']): Fitted {
+/** 선수마다 최적 역할(쓰는 역할 목록의 공 소유 시 역할 가운데)과 적합도 열을 덧붙인다. */
+function withRoleFit(snapshot: SquadResult, catalog: RoleCatalog, weights: Settings['roleWeights']): Fitted {
   const positionAt = snapshot.columns.findIndex((col) => col.field === 'position')
   if (positionAt < 0 || !snapshot.columns.some((col) => col.isAttr)) return { columns: snapshot.columns, rows: snapshot.rows, best: new Map() }
   const columns = [...snapshot.columns]
   columns.splice(positionAt + 1, 0, FIT_ROLE, FIT_SCORE)
   const best = new Map<number, BestRole>()
   const rows = snapshot.rows.map((row) => {
-    const found = bestRoleOf(row, snapshot.columns, weights)
+    const found = bestRolesOf(row, snapshot.columns, { catalog, overrides: weights }).ip
     if (found) best.set(row.idx, found)
     return {
       ...row,
@@ -89,12 +92,13 @@ type PositionView = 'all' | PositionGroup['id']
 function positionView(
   fitted: { columns: ColumnInfo[]; rows: PlayerRow[] },
   group: PositionGroup,
-  weights: Settings['roleWeights']
+  weights: Settings['roleWeights'],
+  catalog: RoleCatalog
 ): { columns: ColumnInfo[]; rows: PlayerRow[] } {
   const positionHeader = fitted.columns.find((col) => col.field === 'position')?.header
   const rows = positionHeader ? fitted.rows.filter((row) => playsInGroup(row.cells[positionHeader]?.raw ?? '', group)) : fitted.rows
   const keys: ColumnInfo[] = []
-  for (const key of groupKeyAttributes(group, weights)) {
+  for (const key of groupKeyAttributes(group, weights, catalog)) {
     const column = fitted.columns.find((col) => col.isAttr && col.field === key.id)
     if (column) {
       keys.push({
@@ -155,6 +159,9 @@ export function Squad(props: {
 }) {
   const { dataKey, link, settings, onSettings, onConnect } = props
   const [snapshot, setSnapshot] = useState<SquadResult | null>(null)
+  /** 주 전술과 쓰는 역할 목록(전술판, 영입 후보, 대시보드와 같은 전술) */
+  const tactics = useMemo(() => tacticContextOf(settings, link.data.save?.path), [settings, link.data.save?.path])
+  const tacticActions = useTacticActions(settings, tactics, onSettings)
   const linkView = useLinkView(link)
   /** 내 팀을 아직 모를 때 빈 화면의 단추는 연결 단추와 같은 말('내 팀 확인')이다. 누르면 그대로 연결 화면이 열린다 */
   const connectLabel = linkView.kind === 'noTeam' ? '내 팀 확인' : '세이브 고르기'
@@ -184,18 +191,19 @@ export function Squad(props: {
     return () => {
       alive = false
     }
-  }, [dataKey])
+    // 내 선수 표는 주 전술의 비교 기준을 함께 싣고 오므로 주 전술이 바뀌면(뎁스 차트에서 포메이션을 바꿈) 다시 청한다
+  }, [dataKey, tactics.signature])
 
   const fitted = useMemo(
-    () => (snapshot?.ok ? withRoleFit(snapshot, settings.roleWeights) : null),
-    [snapshot, settings.roleWeights]
+    () => (snapshot?.ok ? withRoleFit(snapshot, tactics.catalog, settings.roleWeights) : null),
+    [snapshot, tactics.catalog, settings.roleWeights]
   )
 
   const activeGroup = POSITION_GROUPS.find((group) => group.id === posView) ?? null
   // 포지션별 보기면 그 묶음의 선수와 주요 능력치만 남긴다
   const shown = useMemo(
-    () => (fitted && activeGroup ? positionView(fitted, activeGroup, settings.roleWeights) : fitted),
-    [fitted, activeGroup, settings.roleWeights]
+    () => (fitted && activeGroup ? positionView(fitted, activeGroup, settings.roleWeights, tactics.catalog) : fitted),
+    [fitted, activeGroup, settings.roleWeights, tactics.catalog]
   )
 
   // 보기에 따라 가릴 열 묶음을 뺀다(이름 열은 늘 남는다). 최적 역할은 점수 칸 안에 있으므로 따로 열로 두지 않는다
@@ -219,7 +227,6 @@ export function Squad(props: {
   const rows = useMemo(() => (shown ? sortRows(matchRows(shown.rows, query), sort) : []), [shown, query, sort])
 
   // 진단과 보강할 자리 고르기가 쓰는 전술 분석(주전·후보·보강 필요도). 전술판과 영입 후보 화면도 같은 계산을 쓴다
-  const formation = FORMATION_BY_ID[settings.formation] ?? FORMATIONS[0]
   const analysis = useMemo(
     () =>
       snapshot?.ok
@@ -227,21 +234,22 @@ export function Squad(props: {
             rows: snapshot.rows,
             columns: snapshot.columns,
             today: snapshot.today,
-            formation: formation.id,
-            slotRoles: settings.slotRoles,
+            tactic: tactics.tactic,
+            catalog: tactics.catalog,
             roleWeights: settings.roleWeights,
             norms: snapshot.roleNorms
           })
         : null,
-    [snapshot, formation.id, settings.slotRoles, settings.roleWeights]
+    [snapshot, tactics.tactic, tactics.catalog, settings.roleWeights]
   )
-  const insights = useMemo(
-    () => (snapshot?.ok ? buildInsights(snapshot, analysis, formation.label) : []),
-    [snapshot, analysis, formation.label]
-  )
+  const tacticName = analysis?.formation.label ?? tactics.tactic.name
+  const insights = useMemo(() => (snapshot?.ok ? buildInsights(snapshot, analysis, tacticName) : []), [snapshot, analysis, tacticName])
 
   // 선수 목록: 선수마다 한 줄 카드의 값(가장 맞는 역할, 강점, 성장 여지, 계약)과 맨 위 요약 네 칸
-  const listItems = useMemo(() => (snapshot?.ok ? buildSquadList(snapshot, settings.roleWeights, analysis) : []), [snapshot, settings.roleWeights, analysis])
+  const listItems = useMemo(
+    () => (snapshot?.ok ? buildSquadList(snapshot, settings.roleWeights, analysis, tactics.catalog) : []),
+    [snapshot, settings.roleWeights, analysis, tactics.catalog]
+  )
   const summary = useMemo(() => squadSummary(listItems, analysis), [listItems, analysis])
   /** 찾는 말, 줄 묶음 칩, 요약 칸의 걸러 보기를 지나 줄 세운 선수들 */
   const listShown = useMemo(() => {
@@ -253,8 +261,8 @@ export function Squad(props: {
     )
   }, [fitted, listItems, query, listFilter, listSort, posView])
 
-  // 보강할 자리: 전술판, 영입 후보와 함께 쓰는 자리 저장소에서 읽는다(포메이션이 다르면 낡은 참조라 가장 급한 자리를 보이고, 영입 후보가 한 줄로 알린다)
-  const slot = useMemo(() => (analysis ? resolveSlot(choice, analysis.groups, analysis.groupsByNeed, formation.id) : null), [analysis, choice, formation.id])
+  // 보강할 자리: 전술판, 영입 후보와 함께 쓰는 자리 저장소에서 읽는다(전술이 다르면 낡은 참조라 가장 급한 자리를 보이고, 영입 후보가 한 줄로 알린다)
+  const slot = useMemo(() => (analysis ? resolveSlot(choice, analysis.groups, analysis.groupsByNeed, tactics.tactic.id) : null), [analysis, choice, tactics.tactic.id])
 
   /** 줄의 선수를 열 요청으로: 먼저 그릴 값(표 줄의 칸)과 기준 한 줄(가장 맞는 역할)을 함께 넘기고, 내 팀 선수라 비교에 담을 수 있다 */
   const openPlayer = (uid: number, from: OpenedFrom): void => {
@@ -266,14 +274,7 @@ export function Squad(props: {
     const best = fitted.best.get(uid)
     let basis
     if (best) {
-      const keys = keyAttributesOf(best.roleId, settings.roleWeights)
-      basis = bestRoleBasis({
-        roleLabel: best.label,
-        score: best.score,
-        estimate: best.uncertain,
-        core: keys.filter((key) => key.core).map((key) => key.id),
-        support: keys.filter((key) => !key.core).map((key) => key.id)
-      })
+      basis = bestRoleBasis({ roleLabel: best.label, score: best.score, estimate: best.uncertain, ...splitKeys(roleKeyAttributes(tactics.catalog, best.roleId, settings.roleWeights)) })
     }
     playerPanel.open('squad', { uid, seed: seedFromRow(row, fitted.columns), basis, from, canCompare: true })
   }
@@ -371,7 +372,7 @@ export function Squad(props: {
                 else if (next === MANUAL_SLOT) slotStore.set({ kind: 'manual' })
                 else {
                   const group = analysis.groups.find((each) => each.id === next)
-                  if (group) slotStore.set({ kind: 'slot', ref: { formation: formation.id, index: group.slots[0] } })
+                  if (group) slotStore.set({ kind: 'slot', ref: { tacticId: tactics.tactic.id, index: group.slots[0] } })
                 }
               }}
             />
@@ -547,7 +548,8 @@ export function Squad(props: {
             rows={snapshot.rows}
             norms={snapshot.roleNorms}
             settings={settings}
-            onChange={onSettings}
+            tactics={tactics}
+            actions={tacticActions}
             onPick={pick}
           />
         )}

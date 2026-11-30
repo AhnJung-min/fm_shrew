@@ -2,7 +2,8 @@ import { Plus, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { firstTeamPlayers } from '@shared/dashboard'
 import { FIELD_BY_ID } from '@shared/fields'
-import { bestRoleOf } from '@shared/depth'
+import { bestRolesOf, type BestRole } from '@shared/depth'
+import { activeCatalog } from '@shared/catalogs'
 import type { LinkStatus } from '@shared/game'
 import { parsePositions } from '@shared/positions'
 import { GOALKEEPER_AXES, OUTFIELD_AXES, profileOf } from '@shared/profile'
@@ -22,6 +23,14 @@ import { fitKind } from '@/lib/tacticsBoard'
 
 /** 한 번에 비교하는 선수의 수는 담은 목록(lib/compareStore.ts)이 정한다. 옛 import가 그대로 돌도록 여기서도 다시 내보낸다 */
 export { MAX_COMPARE }
+
+/** 담은 선수 칸의 풍선: 가장 맞는 역할과 적합도. FM26 역할은 국면마다 하나씩 적는다(옛 14역할은 국면이 없어 하나다) */
+function bestTip(bests: { ip: BestRole | null; oop: BestRole | null }, legacy: boolean): string {
+  const one = (best: BestRole): string => `${best.label}, 적합도 ${Math.round(best.score)}점`
+  if (!bests.ip) return ''
+  if (legacy || !bests.oop) return `가장 맞는 역할: ${one(bests.ip)}`
+  return `가장 맞는 역할. 공 소유 시: ${one(bests.ip)}. 공 미소유 시: ${one(bests.oop)}`
+}
 
 /** 고르기 목록에서 아무도 고르지 않았다는 값(선수 번호와 겹치지 않는다) */
 const NOBODY = ''
@@ -52,6 +61,8 @@ export function Compare(props: {
   const { dataKey, idxs, onIdxs, settings, onGoSquad, link } = props
   const linkView = useLinkView(link)
   const [snapshot, setSnapshot] = useState<SquadResult | null>(null)
+  /** 쓰는 역할 목록. 가장 맞는 역할을 이 목록에서 국면마다 고른다 */
+  const catalog = useMemo(() => activeCatalog(settings), [settings])
 
   useEffect(() => {
     let alive = true
@@ -87,10 +98,10 @@ export function Compare(props: {
       .map((row) => ({
         row,
         attrs: attributesOf(row, snapshot.columns),
-        best: bestRoleOf(row, snapshot.columns, settings.roleWeights),
+        bests: bestRolesOf(row, snapshot.columns, { catalog, overrides: settings.roleWeights }),
         fact: facts.get(row.idx) ?? { uid: row.idx, name: row.name, age: null, position: '', ca: null, pa: null, wage: null, contractEnd: null }
       }))
-  }, [snapshot, idxs, settings.roleWeights])
+  }, [snapshot, idxs, settings.roleWeights, catalog])
 
   if (snapshot && !snapshot.ok) {
     return (
@@ -152,12 +163,12 @@ export function Compare(props: {
                 <strong className="cmp-slot-name">{player.row.name}</strong>
                 <span className="cmp-slot-meta">{[player.fact.age !== null && `${player.fact.age}세`, player.fact.position].filter(Boolean).join(', ')}</span>
               </span>
-              {player.best && (
-                <span className="cmp-slot-best" data-tip={`가장 맞는 역할: ${player.best.label}, 적합도 ${Math.round(player.best.score)}점`}>
-                  <span className="score-block num" data-kind={fitKind(player.best.score)}>
-                    {Math.round(player.best.score)}
+              {player.bests.ip && (
+                <span className="cmp-slot-best" data-tip={bestTip(player.bests, catalog.id === 'legacy14')}>
+                  <span className="score-block num" data-kind={fitKind(player.bests.ip.score)}>
+                    {Math.round(player.bests.ip.score)}
                   </span>
-                  <span className="cmp-slot-role">{player.best.label}</span>
+                  <span className="cmp-slot-role">{player.bests.ip.label}</span>
                 </span>
               )}
               <button type="button" className="btn ghost icon" aria-label={`${player.row.name} 빼기`} data-tip="비교에서 빼기" onClick={() => onIdxs(idxs.filter((idx) => idx !== player.row.idx))}>

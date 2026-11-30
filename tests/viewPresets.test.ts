@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { keyAttributesOf } from '../src/shared/keyAttributes'
 import type { ColumnGroup, ColumnInfo } from '../src/shared/types'
 import {
   hiddenGroupsOf,
@@ -33,7 +34,7 @@ function installStorage(): Map<string, string> {
 }
 
 describe('viewPresets: 영입 후보의 보기', () => {
-  const key = targetKeyColumns('cb', {})
+  const key = targetKeyColumns(keyAttributesOf('cb', {}))
 
   it('요약은 지금 열 순서의 앞부분이다: 이름 → 추천 점수 → 소속 구단 → 몸값 → 주급 → 유형 → 적합도', () => {
     const summary = headers(targetsColumns('summary', { all: TARGET_COLUMNS, key }))

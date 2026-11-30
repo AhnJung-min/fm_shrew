@@ -21,11 +21,12 @@ import { footValues, formatPounds, hiddenAttributes, isGoalkeeper, visibleAttrib
 import { POSITION_KEYS, positionsLabel } from '@shared/positions'
 import { FALLBACK_NORM, type RoleNorms } from '@shared/norms'
 import { recommend, squadMoney, tierRanker, type RecommendContext, type RecommendInput, type TraitId, type Traits } from '@shared/recommend'
-import { LEGACY_CATALOG } from '@shared/roleCatalog'
-import { ROLE_BY_ID, ROLES } from '@shared/roles'
+import { effectiveRoleWeights, LEGACY_CATALOG, profileWeights, type RoleCatalog } from '@shared/roleCatalog'
+import { ROLES } from '@shared/roles'
 import { analyseTactic, loanEndFrom, slotBench } from '@shared/tactic'
+import { profileOf, type Tactic } from '@shared/tacticModel'
 import type { SeasonMatch, SeasonResult, SeasonTableRow } from '@shared/season'
-import type { ColumnInfo, SquadResult } from '@shared/types'
+import type { ColumnInfo, Settings, SquadResult } from '@shared/types'
 import {
   categoriesOf,
   effectiveScore,
@@ -42,6 +43,8 @@ import {
   type PlayerProfile
 } from '@shared/world'
 import { K } from '@shared/ledger'
+import { slotQueryOf } from './tacticsBoard'
+import { tacticContextOf } from './tacticView'
 
 /**
  * 브라우저 미리보기(`npm run web`)용으로 지어낸 선수들. 실제 앱에서는 세이브에서 읽는다.
@@ -114,6 +117,18 @@ const ATTRIBUTE_INDEX = new Map<string, number>(SAVE_ATTRIBUTE_ORDER.map((id, i)
 /** 미리보기에는 세이브 전체가 없어 역할별 기준 분포를 구하지 못한다: 모든 역할에 대신하는 값을 주어 실제 앱과 같은 식을 돌린다 */
 const MOCK_NORMS: RoleNorms = Object.fromEntries(ROLES.map((role) => [role.id, FALLBACK_NORM]))
 
+/** 미리보기가 쓰는 설정과 적용한 세이브의 경로. 주지 않으면 옛 14역할과 기본 포메이션이다(시험이 그렇게 부른다) */
+export interface MockTactics {
+  settings: Settings
+  savePath: string | null
+}
+
+/** 전술의 자리마다(그 프로파일의 열쇠로) 대신하는 기준 분포. 실제 앱의 본체가 주 전술의 기준 분포를 스쿼드 결과에 싣는 것과 같은 모양이다 */
+function normsOfTactic(catalog: RoleCatalog, tactic: Tactic): RoleNorms {
+  if (catalog.id === 'legacy14') return MOCK_NORMS
+  return Object.fromEntries(tactic.slots.map((_, index) => [catalog.normKey(profileOf(tactic, index)), FALLBACK_NORM]))
+}
+
 /** 지어낸 주급 기준선: 선수마다 주급이 능력(과 나이)의 지수 함수에 가깝게 흩어지도록 만든 표본에 실제 앱과 같은 식을 맞춘다 */
 function mockWageFit(): NonNullable<ReturnType<typeof fitWageModel>> {
   const points = Array.from({ length: 400 }, (_, i) => {
@@ -125,23 +140,28 @@ function mockWageFit(): NonNullable<ReturnType<typeof fitWageModel>> {
   return fitWageModel(points)!
 }
 
-export function mockCandidates(query: CandidateQuery, empty: boolean): CandidateResult {
+export function mockCandidates(query: CandidateQuery, empty: boolean, settings?: Settings): CandidateResult {
   const counts: Record<CandidateCategory, number> = { all: 0, starter: 0, rotation: 0, prospect: 0, free: 0 }
   if (empty) {
     return { ok: false, message: '세이브 폴더에 세이브가 없습니다. 게임에서 한 번 저장해 주세요.', bench: { starter: null, backup: null }, counts, rows: [], matched: 0 }
   }
   // 전술의 한 자리를 기준으로 찾으면 그 자리의 역할·주전·두 번째 선수·보강 필요도를 쓴다(실제 앱과 같은 계산)
+  const catalog = settings ? tacticContextOf(settings, null).catalog : LEGACY_CATALOG
   const squad = mockSquad(false)
   const analysis = query.slot
     ? isTacticSlot(query.slot)
-      ? analyseTactic({ rows: squad.rows, columns: squad.columns, today: squad.today, tactic: query.slot.tactic, catalog: LEGACY_CATALOG, roleWeights: {}, norms: squad.roleNorms })
+      ? analyseTactic({ rows: squad.rows, columns: squad.columns, today: squad.today, tactic: query.slot.tactic, catalog, roleWeights: {}, norms: normsOfTactic(catalog, query.slot.tactic) })
       : analyseTactic({ rows: squad.rows, columns: squad.columns, today: squad.today, formation: query.slot.formation, slotRoles: query.slot.slotRoles, roleWeights: {}, norms: squad.roleNorms })
     : null
   const slotFound = analysis?.slots[query.slot?.index ?? -1] ?? null
-  const role = ROLE_BY_ID[slotFound ? slotFound.slot.roleId : query.roleId]
-  const slots = (slotFound ? [slotFound.slot.position] : role.positions).map((key) => POSITION_KEYS.indexOf(key))
+  // 자리를 고르면 그 자리의 프로파일(두 국면 역할을 비중으로 섞은 가중치), 역할만 고르면 그 역할 하나의 가중치로 센다
+  const reference = slotFound ? null : catalog.referenceOf(query.roleId)
+  if (!slotFound && !reference) {
+    return { ok: false, message: '알 수 없는 역할입니다.', bench: { starter: null, backup: null }, counts, rows: [], matched: 0 }
+  }
+  const slots = (slotFound ? [slotFound.slot.position] : reference!.positions).map((key) => POSITION_KEYS.indexOf(key))
   const eligible = (player: MockPlayer): boolean => slots.some((slot) => player.positions[slot] >= K.PLAYABLE_RATING)
-  const weights = Object.entries(role.weights)
+  const weights = Object.entries(slotFound ? profileWeights(catalog, slotFound.slot.profile, {}) : effectiveRoleWeights(catalog, reference!.roleId, {})).filter(([, weight]) => weight > 0)
   const total = weights.reduce((sum, [, weight]) => sum + weight, 0)
   const scoreOf = (player: MockPlayer): number =>
     Math.round((weights.reduce((sum, [id, weight]) => sum + shownValue(player.attributes[ATTRIBUTE_INDEX.get(id)!]) * weight, 0) / total / 20) * 1000) / 10
@@ -178,7 +198,7 @@ export function mockCandidates(query: CandidateQuery, empty: boolean): Candidate
   }
   // 미리보기에는 세이브 전체가 없어 기준 분포를 구하지 못한다: 대신하는 값으로 같은 식을 돌린다
   const norm = FALLBACK_NORM
-  const goalkeeper = role.positions.includes('GK')
+  const goalkeeper = slotFound ? slotFound.slot.position === 'GK' : reference!.goalkeeper
   const statusCode = (player: MockPlayer): number => (player.club === '자유 계약' ? 0 : [1, 2, 3, 4][player.uid % 4])
   const inputOf = (player: MockPlayer, score: number): RecommendInput => {
     const free = player.club === '자유 계약'
@@ -325,9 +345,9 @@ export function mockProfile(uid: number, gameOn: boolean): PlayerProfile | null 
   }
 }
 
-/** 내 팀 선수 표 */
-export function mockSquad(empty: boolean): SquadResult {
-  if (empty) return { ok: false, message: '먼저 시작 화면에서 세이브를 골라 적용해 주세요.', columns: [], rows: [] }
+/** 내 팀 선수 표. 기준 분포는 주 전술의 자리마다(옛 14역할은 역할마다) 대신하는 값을 싣는다 */
+export function mockSquad(empty: boolean, tactics?: MockTactics): SquadResult {
+  if (empty) return { ok: false, message: '먼저 연결 화면에서 세이브를 골라 적용해 주세요.', columns: [], rows: [] }
   const info = (header: string, field: string, numeric: boolean): ColumnInfo => ({
     header, field, group: 'info', short: header, label: header, isAttr: false, numeric
   })
@@ -376,7 +396,8 @@ export function mockSquad(empty: boolean): SquadResult {
       }
     }
   })
-  return { ok: true, columns, rows, today, roleNorms: MOCK_NORMS }
+  const main = tactics ? tacticContextOf(tactics.settings, tactics.savePath) : null
+  return { ok: true, columns, rows, today, roleNorms: main ? normsOfTactic(main.catalog, main.tactic) : MOCK_NORMS }
 }
 
 /** 지어낸 경기 일정과 순위표(미리보기용). 팀 이름과 점수는 모두 꾸며 낸 것이다. */
@@ -454,15 +475,17 @@ export function mockSeason(empty: boolean): SeasonResult {
 }
 
 /** 대시보드 미리보기용: 지어낸 선수단과 경기 기록에 실제 앱과 같은 순수 계산을 적용한다 */
-export function mockDashboard(empty: boolean, settings: { formation: string; slotRoles: Record<string, string> }): DashboardData {
+export function mockDashboard(empty: boolean, settings: Settings, savePath: string | null = null): DashboardData {
   if (empty) return { ...NO_DASHBOARD, message: '먼저 세이브를 골라 적용해 주세요.' }
-  const squad = mockSquad(false)
+  // 대시보드는 주 전술을 쓴다(실제 앱의 본체와 같다)
+  const { catalog, tactic } = tacticContextOf(settings, savePath)
+  const squad = mockSquad(false, { settings, savePath })
   const season = mockSeason(false)
   const players = firstTeamPlayers(squad.rows, squad.columns)
-  const analysis = analyseTactic({ rows: squad.rows, columns: squad.columns, today: squad.today, formation: settings.formation, slotRoles: settings.slotRoles, roleWeights: {}, norms: squad.roleNorms })!
+  const analysis = analyseTactic({ rows: squad.rows, columns: squad.columns, today: squad.today, tactic, catalog, roleWeights: {}, norms: squad.roleNorms })!
   const contracts = contractWindows(players, squad.today)
   const need = analysis.byNeed[0]
-  const slot = recommendSlotOf(analysis.formation.id, need)
+  const slot = recommendSlotOf(analysis.formation.id, need, analysis.tactic.id)
 
   const fit = mockWageFit()
   const loanedIn = new Set([MOCK_LOAN_IN])
@@ -476,14 +499,17 @@ export function mockDashboard(empty: boolean, settings: { formation: string; slo
     expired: contracts.expired.length,
     loans: { count: contracts.within1y.filter((row) => row.loan).length, names: contracts.within1y.filter((row) => row.loan).map((row) => row.name) }
   }
-  const surplus = surplusReport({ players, rows: squad.rows, columns: squad.columns, analysis, roleWeights: {}, norms: squad.roleNorms, wageModel: fit, loanedIn })
+  // 자리가 없는 선수의 '가장 맞는 역할'은 역할 하나만 본 기준으로 견준다(옛 14역할은 스쿼드 결과의 기준 분포에 이미 들어 있다)
+  const norms = catalog.id === 'legacy14' ? squad.roleNorms : { ...Object.fromEntries(catalog.references('ip').map((ref) => [ref.key, FALLBACK_NORM])), ...squad.roleNorms }
+  const surplus = surplusReport({ players, rows: squad.rows, columns: squad.columns, analysis, roleWeights: {}, catalog, norms, wageModel: fit, loanedIn })
 
   const candidates = mockCandidates(
     {
       roleId: need.slot.roleId, category: 'starter', maxAge: null, onlyEligible: true, includeUnknownClub: false, search: '', expiringWithinMonths: null,
-      slot: { formation: analysis.formation.id, slotRoles: settings.slotRoles, index: need.slot.index }
+      slot: slotQueryOf(tactic, settings, need.slot.index)
     },
-    false
+    false,
+    settings
   )
   const loan = (uid: number, team: string, club: string): LoanEntry => {
     const found = PLAYERS.find((player) => player.uid === uid)!
@@ -531,7 +557,7 @@ export function mockDashboard(empty: boolean, settings: { formation: string; slo
  * 실제 앱과 같은 변환(shared/club.ts)을 거치게 한다. 구단·경기장·금액은 모두 꾸며 낸 것이다.
  */
 export function mockClub(state: { empty: boolean; off: boolean; old: boolean }): ClubSnapshot {
-  if (state.empty) return emptySnapshot('noSave', '먼저 시작 화면에서 세이브를 골라 적용해 주세요.')
+  if (state.empty) return emptySnapshot('noSave', '먼저 연결 화면에서 세이브를 골라 적용해 주세요.')
   if (state.off) return emptySnapshot('off', 'FM이 켜져 있어야 구단 재정·시설과 선수단 건강을 읽을 수 있습니다. 게임을 켜고 세이브를 불러와 주세요.')
   if (state.old) return emptySnapshot('old', '이 정보는 게임 안 플러그인 0.11.0 이상에서 읽습니다(지금 올라가 있는 것은 0.8.0). FM을 완전히 껐다가 다시 켜 주세요.')
   const club: GameFields = {

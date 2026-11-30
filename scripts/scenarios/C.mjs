@@ -316,7 +316,7 @@ const keys = [
       { eval: "location.hash = '#targets'" },
       waitRows(0),
       { wait: { until: "document.querySelector('.ctx-note') !== null", timeout: 6000 } },
-      { assert: "document.querySelector('.ctx-note').textContent.trim() === '포메이션이 바뀌어 가장 급한 자리를 열었습니다'", message: '포메이션이 바뀌어 낡은 참조면 가장 급한 자리를 열고 한 줄로 알린다' },
+      { assert: "document.querySelector('.ctx-note').textContent.trim() === '전술이 바뀌어 가장 급한 자리를 열었습니다'", message: '포메이션이 바뀌어 낡은 참조면 가장 급한 자리를 열고 한 줄로 알린다' },
       { assert: "document.querySelector('.ctx-slot-auto') !== null", message: '그때 자리 단추는 가장 급한 자리를 보인다' },
       // 자리를 다시 고르면 알림이 사라진다
       ...PICK_SLOT(1),
@@ -335,7 +335,7 @@ const keys = [
       { wait: 500 },
       { eval: "location.hash = '#targets'" },
       { wait: { until: "document.querySelector('.ctx-note') !== null", timeout: 6000 } },
-      { assert: "document.querySelector('.ctx-note').textContent.trim() === '포메이션이 바뀌어 가장 급한 자리를 열었습니다' && document.querySelector('.ctx-slot-auto') !== null", message: '자리 고르기로 고른 자리도 포메이션을 바꾸면 가장 급한 자리와 한 줄 알림이다' }
+      { assert: "document.querySelector('.ctx-note').textContent.trim() === '전술이 바뀌어 가장 급한 자리를 열었습니다' && document.querySelector('.ctx-slot-auto') !== null", message: '자리 고르기로 고른 자리도 포메이션을 바꾸면 가장 급한 자리와 한 줄 알림이다' }
     ]
   },
   {

@@ -2,11 +2,13 @@
  * 전술판 화면의 계산(lib/tacticsBoard.ts): 경기장에서 자리를 놓는 가로 위치, 옆 패널에 보일 자리, 그 자리의 영입 후보를 묻는 조건, 후보 줄의 돈.
  */
 import { describe, expect, it } from 'vitest'
+import { FM26_CATALOG } from '@shared/catalogFm26'
 import { FORMATIONS } from '@shared/depth'
 import { analyseTactic } from '@shared/tactic'
+import { presetTactic } from '@shared/tacticModel'
 import { CATEGORY_LABEL, type CandidateRow } from '@shared/world'
 import { mockCandidates, mockSquad } from '../src/renderer/src/lib/mockWorld'
-import { BOARD_CANDIDATES, BOARD_MINE, candidateClub, candidateMoney, fitKind, lanesOf, shownSlot, slotCandidateQuery, tierKind } from '../src/renderer/src/lib/tacticsBoard'
+import { BOARD_CANDIDATES, BOARD_MINE, candidateClub, candidateMoney, fitKind, lanesOf, shownSlot, slotCandidateQuery, slotQueryOf, tierKind } from '../src/renderer/src/lib/tacticsBoard'
 
 const squad = mockSquad(false)
 const analysisOf = (formation: string) => analyseTactic({ rows: squad.rows, columns: squad.columns, today: squad.today, formation, slotRoles: {}, roleWeights: {} })!
@@ -65,22 +67,22 @@ describe('shownSlot: 옆 패널에 보일 자리', () => {
   const analysis = analysisOf('4-2-3-1')
 
   it('가장 급한 자리를 따라갈 때(auto)와 직접 고르기(manual)는 보강이 가장 급한 자리다', () => {
-    expect(shownSlot(analysis, { kind: 'auto' }, '4-2-3-1')).toBe(analysis.byNeed[0])
-    expect(shownSlot(analysis, { kind: 'manual' }, '4-2-3-1')).toBe(analysis.byNeed[0])
+    expect(shownSlot(analysis, { kind: 'auto' })).toBe(analysis.byNeed[0])
+    expect(shownSlot(analysis, { kind: 'manual' })).toBe(analysis.byNeed[0])
   })
 
-  it('고른 자리가 지금 포메이션의 자리이면 그 자리다', () => {
+  it('고른 자리가 지금 전술의 자리이면 그 자리다', () => {
     for (const each of analysis.slots) {
-      expect(shownSlot(analysis, { kind: 'slot', ref: { formation: '4-2-3-1', index: each.slot.index } }, '4-2-3-1')).toBe(each)
+      expect(shownSlot(analysis, { kind: 'slot', ref: { tacticId: analysis.tactic.id, index: each.slot.index } })).toBe(each)
     }
   })
 
-  it('다른 포메이션에서 고른 자리(낡은 참조)는 가장 급한 자리로 돌아간다', () => {
-    expect(shownSlot(analysis, { kind: 'slot', ref: { formation: '4-4-2', index: 3 } }, '4-2-3-1')).toBe(analysis.byNeed[0])
+  it('다른 전술에서 고른 자리(낡은 참조)는 가장 급한 자리로 돌아간다', () => {
+    expect(shownSlot(analysis, { kind: 'slot', ref: { tacticId: 'legacy:4-4-2', index: 3 } })).toBe(analysis.byNeed[0])
   })
 
   it('그 번호의 자리가 없으면 가장 급한 자리로 돌아간다', () => {
-    expect(shownSlot(analysis, { kind: 'slot', ref: { formation: '4-2-3-1', index: 99 } }, '4-2-3-1')).toBe(analysis.byNeed[0])
+    expect(shownSlot(analysis, { kind: 'slot', ref: { tacticId: analysis.tactic.id, index: 99 } })).toBe(analysis.byNeed[0])
   })
 })
 
@@ -90,7 +92,7 @@ describe('slotCandidateQuery: 그 자리의 영입 후보를 묻는 조건', () 
 
   it('그 자리 묶음의 역할로, 즉시 전력만, 그 자리를 뛸 수 있는 선수만 묻는다', () => {
     const slot = analysis.byNeed[0]
-    const query = slotCandidateQuery(slot, settings)
+    const query = slotCandidateQuery(slot, analysis.tactic, settings)
     expect(query.roleId).toBe(slot.group.roleId)
     expect(query.category).toBe('starter')
     expect(query.onlyEligible).toBe(true)
@@ -100,13 +102,20 @@ describe('slotCandidateQuery: 그 자리의 영입 후보를 묻는 조건', () 
     expect(query.search).toBe('')
   })
 
-  it('자리는 포메이션과 자리별 역할, 자리 번호로 가리킨다(영입 후보 화면과 같은 꼴)', () => {
+  it('옛 전술의 자리는 포메이션과 자리별 역할, 자리 번호로 가리킨다(영입 후보 화면과 같은 꼴)', () => {
     const slot = analysis.slots[4]
-    expect(slotCandidateQuery(slot, settings).slot).toEqual({ formation: '4-2-3-1', slotRoles: settings.slotRoles, index: slot.slot.index })
+    expect(slotCandidateQuery(slot, analysis.tactic, settings).slot).toEqual({ formation: '4-2-3-1', slotRoles: settings.slotRoles, index: slot.slot.index })
+  })
+
+  it('FM26 전술의 자리는 전술과 자리 번호로 가리킨다', () => {
+    const tactic = presetTactic('4-3-3', FM26_CATALOG)
+    const fm26 = analyseTactic({ rows: squad.rows, columns: squad.columns, today: squad.today, tactic, catalog: FM26_CATALOG, roleWeights: {} })!
+    expect(slotCandidateQuery(fm26.slots[2], tactic, settings).slot).toEqual({ tactic, index: 2 })
+    expect(slotQueryOf(tactic, settings, 5)).toEqual({ tactic, index: 5 })
   })
 
   it('미리보기의 지어낸 후보로 물으면 줄이 추천 점수가 높은 순으로 온다', () => {
-    const result = mockCandidates(slotCandidateQuery(analysis.byNeed[0], settings), false)
+    const result = mockCandidates(slotCandidateQuery(analysis.byNeed[0], analysis.tactic, settings), false)
     expect(result.ok).toBe(true)
     const totals = result.rows.map((row) => row.recommend.total)
     expect(totals.length).toBeGreaterThan(0)
@@ -115,7 +124,7 @@ describe('slotCandidateQuery: 그 자리의 영입 후보를 묻는 조건', () 
 })
 
 describe('후보 줄의 값', () => {
-  const row = (over: Partial<CandidateRow>): CandidateRow => ({ ...mockCandidates(slotCandidateQuery(analysisOf('4-2-3-1').byNeed[0], { formation: '4-2-3-1', slotRoles: {} }), false).rows[0], ...over })
+  const row = (over: Partial<CandidateRow>): CandidateRow => ({ ...mockCandidates(slotCandidateQuery(analysisOf('4-2-3-1').byNeed[0], analysisOf('4-2-3-1').tactic, { formation: '4-2-3-1', slotRoles: {} }), false).rows[0], ...over })
 
   it('소속이 없는 선수는 이적료가 없다', () => {
     expect(candidateMoney(row({ club: CATEGORY_LABEL.free, value: 5_000_000 }), undefined).fee).toBe('이적료 없음')

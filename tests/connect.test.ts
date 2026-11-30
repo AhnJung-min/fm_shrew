@@ -1,5 +1,5 @@
 /**
- * 시작 화면 쪽 시험: 내 구단 고르기(A-14), 옛 플러그인 안내 문구(D-10).
+ * 연결 화면 쪽 시험: 내 구단 고르기(A-14), 옛 플러그인 안내 문구(D-10).
  * 구단·선수 이름은 모두 지어낸 것이다.
  */
 import { tmpdir } from 'node:os'
@@ -118,11 +118,11 @@ describe('내 구단 고르기: 서비스', () => {
     expect(ws.clubs().ok).toBe(false)
   })
 
-  it('내 팀을 모르는 세이브에서는 스쿼드가 "시작 화면에서 고르라"고 안내한다', () => {
+  it('내 팀을 모르는 세이브에서는 스쿼드가 "연결 화면에서 고르라"고 안내한다', () => {
     const ws = service(build(), [])
     const squad = ws.squad()
     expect(squad.ok).toBe(false)
-    expect(squad.message).toContain('시작 화면')
+    expect(squad.message).toContain('연결 화면')
   })
 
   it('목록에 없는 팀은 고를 수 없고, 기억하지도 않는다', () => {

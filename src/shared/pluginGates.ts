@@ -17,10 +17,10 @@ export interface PluginGate {
 /** 낮은 버전부터 */
 export const PLUGIN_GATES: PluginGate[] = [
   { version: NEEDED_PLUGIN, feature: '게임의 지금 값 읽기와 에디터' },
-  { version: MARKET_PLUGIN, feature: '몸값·주급·나라·구단 이름' },
-  { version: CLUB_PLUGIN, feature: '구단 현황·건강 카드' },
+  { version: MARKET_PLUGIN, feature: '몸값, 주급, 나라와 구단 이름' },
+  { version: CLUB_PLUGIN, feature: '구단 현황과 건강 카드' },
   { version: EDITOR_SAFE_PLUGIN, feature: '에디터의 되돌림과 온라인 게임 쓰기 차단' },
-  { version: TACTIC_PLUGIN, feature: '게임 전술 가져오기·역할 별점 읽기·게임 버전 확인' }
+  { version: TACTIC_PLUGIN, feature: '게임 전술 가져오기, 역할 별점 읽기, 게임 버전 확인' }
 ].sort((a, b) => (versionOlder(a.version, b.version) ? -1 : versionOlder(b.version, a.version) ? 1 : 0))
 
 /** 앱의 기능이 모두 켜지는 가장 낮은 플러그인 버전 */

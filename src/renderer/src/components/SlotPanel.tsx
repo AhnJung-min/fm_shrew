@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { signed } from '@shared/numberFormat'
-import { rolesFor } from '@shared/roles'
+import type { Phase } from '@shared/slotProfile'
 import type { SlotAnalysis } from '@shared/tactic'
 import { CATEGORY_LABEL, type CandidateResult, type CandidateRow, type PlayerMarket } from '@shared/world'
 import { MetaLine } from '@/components/MetaLine'
@@ -11,6 +11,7 @@ import { needRows, starterPenaltyNote, unknownLine } from '@/lib/breakdown'
 import { UNKNOWN_WORD } from '@/lib/format'
 import { termTip } from '@/lib/glossary'
 import { BOARD_CANDIDATES, BOARD_MINE, candidateClub, candidateMoney, fitKind, tierKind } from '@/lib/tacticsBoard'
+import { BOARD_VIEW_LABEL, roleOptionText, UNCONFIRMED_TIP, UNCONFIRMED_WORD, type RoleOption } from '@/lib/tacticView'
 
 const ROLE_WORD: Record<SlotAnalysis['options'][number]['role'], string> = {
   starter: '이 자리 주전',
@@ -20,6 +21,23 @@ const ROLE_WORD: Record<SlotAnalysis['options'][number]['role'], string> = {
 
 /** 범위로 나온 능력치가 섞인 적합도의 풍선 글(숫자에 점선 밑줄을 긋는다) */
 const ESTIMATE_TIP = '범위로 나온 능력치가 섞여 있어 정확하지 않을 수 있는 추정값입니다.'
+
+/** 한 국면의 역할 고르기. 고를 것이 하나뿐이면 글로만 적는다 */
+function RolePick(props: { label: string; slotLabel: string; options: RoleOption[]; value: string; fallback: string; disabled: boolean; onChange: (roleId: string) => void }) {
+  const { label, slotLabel, options, value, fallback, disabled, onChange } = props
+  if (options.length <= 1) return <span className="sp-role-fixed">{options[0]?.label ?? fallback}</span>
+  // 목록 전체가 확인 전이면 이름표 옆의 표시 하나로 알리고, 섞여 있을 때만 역할마다 붙인다
+  const mixed = options.some((option) => option.unconfirmed) && !options.every((option) => option.unconfirmed)
+  return (
+    <select className="field sp-role" aria-label={`${slotLabel} 자리의 ${label}`} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+      {options.map((option) => (
+        <option key={option.roleId} value={option.roleId}>
+          {mixed || option.custom ? roleOptionText(option) : option.label}
+        </option>
+      ))}
+    </select>
+  )
+}
 
 /**
  * 전술판 옆 패널: 고른 자리 하나를 한눈에. 머리 띠(자리 이름, 역할, 보강 필요도), 까닭 한 문장, 이 자리에 맞는 내 선수, 주전보다 나은 영입 후보,
@@ -32,7 +50,13 @@ export function SlotPanel(props: {
   loading: boolean
   /** 게임에서 받은 몸값·주급(선수 번호별) */
   market: Map<number, PlayerMarket>
-  onRole: (slot: SlotAnalysis, roleId: string) => void
+  /** 이 자리에서 고를 수 있는 역할. oop가 null이면 두 국면이 같은 옛 14역할이라 고르기 칸이 하나다 */
+  roles: { ip: RoleOption[]; oop: RoleOption[] | null }
+  /** 다른 국면에서 다른 칸으로 가는 자리이면 그 말 */
+  moved: string | null
+  /** 전술을 저장하는 중(고르기 칸을 잠근다) */
+  saving: boolean
+  onRole: (phase: Phase, roleId: string) => void
   /** 내 선수를 눌렀다 */
   onPickMine: (idx: number) => void
   /** 영입 후보를 눌렀다 */
@@ -42,10 +66,11 @@ export function SlotPanel(props: {
   /** 전술 전체 분석(줄별 평균, 보강이 급한 자리 순서)을 본다 */
   onShowAnalysis: () => void
 }) {
-  const { slot, candidates, loading, market, onRole, onPickMine, onPickCandidate, onFindTargets, onShowAnalysis } = props
+  const { slot, candidates, loading, market, roles, moved, saving, onRole, onPickMine, onPickCandidate, onFindTargets, onShowAnalysis } = props
   const [allMine, setAllMine] = useState(false)
   const [open, setOpen] = useState(false)
-  const roles = rolesFor(slot.slot.position)
+  /** 그 국면의 역할 목록에 게임에서 확인하지 못한 역할이 있는가(이름표 옆에 표시를 단다) */
+  const unconfirmed = { ip: roles.ip.some((option) => option.unconfirmed), oop: (roles.oop ?? []).some((option) => option.unconfirmed) }
   const weak = !slot.slot.starter || slot.slot.weak
   // 이 자리의 주전을 맨 앞에 두고, 나머지는 받은 차례(적합도 순) 그대로다
   const ordered = [...slot.options.filter((option) => option.role === 'starter'), ...slot.options.filter((option) => option.role !== 'starter')]
@@ -61,16 +86,8 @@ export function SlotPanel(props: {
           <span className="sp-label">고른 자리</span>
           <div className="sp-name-row">
             <h2 className="sp-big">{slot.label}</h2>
-            {roles.length > 1 ? (
-            <select className="field sp-role" aria-label={`${slot.label} 자리의 역할`} value={slot.slot.roleId} onChange={(event) => onRole(slot, event.target.value)}>
-              {roles.map((role) => (
-                <option key={role.id} value={role.id}>
-                  {role.label}
-                </option>
-              ))}
-            </select>
-            ) : (
-              <span className="sp-role-fixed">{slot.roleLabel}</span>
+            {roles.oop === null && (
+              <RolePick label="역할" slotLabel={slot.label} options={roles.ip} value={slot.slot.roleId} fallback={slot.roleLabel} disabled={saving} onChange={(roleId) => onRole('ip', roleId)} />
             )}
           </div>
         </div>
@@ -82,8 +99,27 @@ export function SlotPanel(props: {
           </span>
         </div>
       </header>
+      {roles.oop !== null && (
+        <div className="sp-roles">
+          <label className="sp-phase">
+            <span className="sp-phase-name">
+              {BOARD_VIEW_LABEL.ip}
+              {unconfirmed.ip && <Tag tip={UNCONFIRMED_TIP}>{UNCONFIRMED_WORD}</Tag>}
+            </span>
+            <RolePick label={`${BOARD_VIEW_LABEL.ip} 역할`} slotLabel={slot.label} options={roles.ip} value={slot.slot.roleId} fallback={slot.roleLabel} disabled={saving} onChange={(roleId) => onRole('ip', roleId)} />
+          </label>
+          <label className="sp-phase">
+            <span className="sp-phase-name">
+              {BOARD_VIEW_LABEL.oop}
+              {unconfirmed.oop && <Tag tip={UNCONFIRMED_TIP}>{UNCONFIRMED_WORD}</Tag>}
+            </span>
+            <RolePick label={`${BOARD_VIEW_LABEL.oop} 역할`} slotLabel={slot.label} options={roles.oop} value={slot.slot.oopRoleId} fallback={slot.oopRoleLabel} disabled={saving} onChange={(roleId) => onRole('oop', roleId)} />
+          </label>
+        </div>
+      )}
 
       <div className="sp-body">
+        {moved && <p className="sp-facts">{moved}입니다. 적합도는 두 자리의 숙련을 함께 봅니다.</p>}
         <p className="sp-reason">
           {slot.reason}{' '}
           {!open && (
@@ -105,7 +141,7 @@ export function SlotPanel(props: {
               />
             </p>
             {slot.group.slots.length > 1 && (
-              <p className="sp-facts">같은 포지션·역할의 자리가 {slot.group.slots.length}곳이라, 영입 후보는 그 가운데 가장 약한 주전을 기준으로 찾습니다.</p>
+              <p className="sp-facts">같은 자리가 {slot.group.slots.length}곳이라, 영입 후보는 그 가운데 가장 약한 주전을 기준으로 찾습니다.</p>
             )}
             <ScoreBreakdown
               title="보강 필요도 풀이"

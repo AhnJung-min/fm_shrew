@@ -1,9 +1,10 @@
 import { ArrowLeft } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { FORMATION_BY_ID, FORMATIONS } from '@shared/depth'
 import type { LinkStatus } from '@shared/game'
-import { keyAttributesOf } from '@shared/keyAttributes'
+import { profileKeyAttributes } from '@shared/keyAttributes'
+import type { Phase } from '@shared/slotProfile'
 import { analyseTactic, type SlotAnalysis } from '@shared/tactic'
+import type { TacticSlotRef } from '@shared/tacticModel'
 import type { Settings, SquadResult } from '@shared/types'
 import type { CandidateResult, CandidateRow, PlayerMarket } from '@shared/world'
 import { api } from '@/api'
@@ -14,17 +15,31 @@ import { SlotPanel } from '@/components/SlotPanel'
 import { TacticPanel } from '@/components/TacticPanel'
 import { FormationSelect, NeedLegend, TacticsBoard } from '@/components/TacticsBoard'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { Loading } from '@/components/ui/Loading'
+import { Loading, useDelayedFlag } from '@/components/ui/Loading'
+import { Segmented } from '@/components/ui/Segmented'
+import { Tag } from '@/components/ui/Tag'
 import { termTip } from '@/lib/glossary'
 import { useLinkView } from '@/lib/linkState'
+import { readPref, writePref } from '@/lib/localPref'
 import { playerPanel, usePanel, type DrawerBasis } from '@/lib/playerPanel'
 import { targetBasis } from '@/lib/playerSummary'
 import { slotStore, useSlotChoice } from '@/lib/slotStore'
+import { useTacticActions } from '@/lib/tacticActions'
 import { BOARD_CANDIDATES, shownSlot, slotCandidateQuery } from '@/lib/tacticsBoard'
+import { BOARD_VIEW_OPTIONS, boardViewOf, roleOptions, shareText, splitKeys, tacticContextOf, type BoardView } from '@/lib/tacticView'
 import '@/styles/tactics.css'
+
+/** 경기장이 보여 주는 국면을 이 PC에 기억하는 열쇠 */
+const VIEW_PREF = 'fmb.tactics.view'
 
 /** 옆 패널이 보여 주는 것: 고른 자리, 또는 전술 전체 분석(줄별 평균과 보강이 급한 자리 순서) */
 type SideView = 'slot' | 'analysis'
+
+/** 받은 내 선수 표와 그것을 청할 때의 주 전술(전술이 바뀐 뒤 새 표가 오기 전인지 안다) */
+interface Loaded {
+  signature: string
+  result: SquadResult
+}
 
 /**
  * 받은 후보와 그것을 물은 자리의 열쇠. 자리가 바뀌면 앞 자리의 후보를 새 머리 아래에 보이지 않고,
@@ -36,9 +51,11 @@ interface Fetched {
 }
 
 /**
- * 전술판: 포메이션 모양의 경기장에서 자리를 누르면 그 자리의 내 선수와 영입 후보가 옆에 함께 나온다.
+ * 전술판: 주 전술 모양의 경기장에서 자리를 누르면 그 자리의 내 선수와 영입 후보가 옆에 함께 나온다.
  * 스쿼드의 전술 분석(shared/tactic.ts)과 영입 후보의 추천 계산을 그대로 쓴다. 고른 자리는 영입 후보 화면과 함께 쓰는 저장소(slotStore)에 둔다:
  * 여기서 고른 자리가 영입 후보의 보강할 자리로 이어지고, 영입 후보에서 바꾼 자리가 여기에도 걸린다.
+ * FM26 역할을 쓰면 국면(공 소유 시, 공 미소유 시)을 골라 그 국면의 자리와 역할을 보고, 자리마다 두 국면의 역할을 따로 고른다.
+ * 숫자(적합도, 보강 필요도)는 두 국면을 함께 본 값이라 어느 국면을 보든 같다.
  */
 export function Tactics(props: {
   /** 자료가 바뀌면 달라지는 글자(다시 읽을 때를 안다) */
@@ -49,10 +66,15 @@ export function Tactics(props: {
   /** 연결 화면을 연다(빈 화면의 단추) */
   onConnect: () => void
   /** 고른 자리의 영입 후보를 영입 후보 화면에서 모두 본다 */
-  onFindTargets: (slot: { formation: string; index: number }) => void
+  onFindTargets: (slot: TacticSlotRef) => void
 }) {
   const { dataKey, link, settings, onSettings, onConnect, onFindTargets } = props
-  const [snapshot, setSnapshot] = useState<SquadResult | null>(null)
+  const savePath = link.data.save?.path ?? null
+  /** 주 전술과 쓰는 역할 목록. 본체(기준 분포, 대시보드)가 쓰는 것과 같은 전술이다 */
+  const ctx = useMemo(() => tacticContextOf(settings, savePath), [settings, savePath])
+  const actions = useTacticActions(settings, ctx, onSettings)
+  const [view, setView] = useState<BoardView>(() => readPref(VIEW_PREF, boardViewOf, 'ip'))
+  const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [fetched, setFetched] = useState<Fetched | null>(null)
   const [loading, setLoading] = useState(false)
   const [side, setSide] = useState<SideView>('slot')
@@ -65,17 +87,21 @@ export function Tactics(props: {
   const linkView = useLinkView(link)
   const connectLabel = linkView.kind === 'noTeam' ? '내 팀 확인' : '세이브 고르기'
 
+  // 내 선수 표는 주 전술의 비교 기준(자리마다의 기준 분포)을 함께 싣고 온다. 그래서 자료가 바뀔 때뿐 아니라 주 전술이 바뀔 때도 다시 청한다
+  const { signature } = ctx
   useEffect(() => {
     let alive = true
-    void api.worldSquad().then((loaded) => {
-      if (alive) setSnapshot(loaded)
+    void api.worldSquad().then((result) => {
+      if (alive) setLoaded({ signature, result })
     })
     return () => {
       alive = false
     }
-  }, [dataKey])
+  }, [dataKey, signature])
+  const snapshot = loaded?.result ?? null
+  /** 전술을 바꾼 뒤 새 비교 기준을 아직 받지 못했다(그 사이 숫자는 대신하는 기준으로 계산된다) */
+  const pending = loaded !== null && loaded.signature !== signature
 
-  const formation = FORMATION_BY_ID[settings.formation] ?? FORMATIONS[0]
   const analysis = useMemo(
     () =>
       snapshot?.ok
@@ -83,19 +109,20 @@ export function Tactics(props: {
             rows: snapshot.rows,
             columns: snapshot.columns,
             today: snapshot.today,
-            formation: formation.id,
-            slotRoles: settings.slotRoles,
+            tactic: ctx.tactic,
+            catalog: ctx.catalog,
             roleWeights: settings.roleWeights,
             norms: snapshot.roleNorms
           })
         : null,
-    [snapshot, formation.id, settings.slotRoles, settings.roleWeights]
+    [snapshot, ctx.tactic, ctx.catalog, settings.roleWeights]
   )
-  const shown = useMemo(() => (analysis ? shownSlot(analysis, choice, formation.id) : null), [analysis, choice, formation.id])
+  const shown = useMemo(() => (analysis ? shownSlot(analysis, choice) : null), [analysis, choice])
   const shownIndex = shown?.slot.index ?? -1
+  const busy = useDelayedFlag(pending || actions.saving)
 
   // 고른 자리의 영입 후보(즉시 전력, 추천 순)를 메인 프로세스에 묻는다. 역할 가중치나 자료가 바뀌면 다시 묻는다
-  const query = useMemo(() => (shown ? slotCandidateQuery(shown, settings) : null), [shown, settings])
+  const query = useMemo(() => (shown ? slotCandidateQuery(shown, ctx.tactic, settings) : null), [shown, ctx.tactic, settings])
   const slotKey = query ? JSON.stringify(query) : ''
   useEffect(() => {
     if (!query) return
@@ -147,17 +174,25 @@ export function Tactics(props: {
   }, [candidates, marketKey])
 
   const selectSlot = (index: number): void => {
-    slotStore.set({ kind: 'slot', ref: { formation: formation.id, index } })
+    slotStore.set({ kind: 'slot', ref: { tacticId: ctx.tactic.id, index } })
     setSide('slot')
   }
-  const setRole = (target: SlotAnalysis, roleId: string): void =>
-    onSettings({ slotRoles: { ...settings.slotRoles, [`${formation.id}:${target.slot.index}`]: roleId } })
-
-  /** 그 자리 역할의 핵심·도움 능력치(선수 정보 창이 굵게 보인다) */
-  const keysOf = (slot: SlotAnalysis): { core: string[]; support: string[] } => {
-    const keys = keyAttributesOf(slot.slot.roleId, settings.roleWeights)
-    return { core: keys.filter((key) => key.core).map((key) => key.id), support: keys.filter((key) => !key.core).map((key) => key.id) }
+  const changeView = (next: BoardView): void => {
+    setView(next)
+    writePref(VIEW_PREF, next)
   }
+
+  /** 그 자리(두 국면의 역할을 함께 본 프로파일)의 핵심·도움 능력치(선수 정보 창이 굵게 보인다) */
+  const keysOf = (slot: SlotAnalysis): { core: string[]; support: string[] } => splitKeys(profileKeyAttributes(ctx.catalog, slot.profile, settings.roleWeights))
+  /** 기준 한 줄에 적는 이름: 옛 14역할은 역할 이름, FM26 역할은 자리 이름(두 국면의 역할을 함께 본 값이라 역할 하나로 부를 수 없다) */
+  const basisName = (slot: SlotAnalysis): string => (ctx.legacy ? slot.roleLabel : `${slot.label} 자리`)
+  /** 고른 자리에서 고를 수 있는 역할(국면마다). 옛 14역할은 두 국면이 같아 하나다 */
+  const roles = useMemo(
+    () => (shown ? { ip: roleOptions(ctx.catalog, ctx.tactic, shown.slot.index, 'ip'), oop: ctx.legacy ? null : roleOptions(ctx.catalog, ctx.tactic, shown.slot.index, 'oop') } : null),
+    [shown, ctx]
+  )
+  const moved = shown && shown.slot.oopPosition !== shown.slot.position ? `공 미소유 시에는 ${shown.oopPositionLabel} 자리` : null
+  const share = shareText(ctx.tactic)
 
   // 목록의 선수 누르기: 열려 있는 선수를 다시 누르면 닫고, 다른 선수면 그 선수로 바꾼다
   const pickMine = (idx: number): void => {
@@ -168,7 +203,7 @@ export function Tactics(props: {
     const option = shown?.options.find((each) => each.idx === idx)
     let basis: DrawerBasis | undefined
     if (shown && option) {
-      basis = { line: `${shown.roleLabel} 기준: 적합도 ${Math.round(option.score)}${option.uncertain ? '(추정)' : ''}`, tip: termTip('fit'), ...keysOf(shown) }
+      basis = { line: `${basisName(shown)} 기준: 적합도 ${Math.round(option.score)}${option.uncertain ? '(추정)' : ''}`, tip: termTip('fit'), ...keysOf(shown) }
     }
     playerPanel.open('tactics', { uid: idx, basis, from: 'list', canCompare: true })
   }
@@ -179,7 +214,7 @@ export function Tactics(props: {
     }
     if (!shown) return
     const basis = targetBasis({
-      roleLabel: shown.roleLabel,
+      roleLabel: basisName(shown),
       categories: row.categories,
       gapEff: row.gapEff,
       starterName: candidates?.ok ? (candidates.bench.starter?.name ?? null) : null,
@@ -197,7 +232,8 @@ export function Tactics(props: {
         {data.save && <ClubLogo uid={snapshot?.ok ? snapshot.clubUid : undefined} size={18} />}
         {data.save && <MetaLine items={[data.club || data.save.name, data.source === 'game' ? '게임의 지금 값' : '세이브에 저장된 값']} />}
       </span>
-      {analysis && <FormationSelect value={formation.id} onChange={onSettings} />}
+      {analysis && <FormationSelect value={ctx.tactic.preset} onChange={actions.setPreset} disabled={actions.saving} />}
+      {analysis && !ctx.legacy && <Segmented label="경기장에 보일 국면" options={BOARD_VIEW_OPTIONS} value={view} onChange={changeView} />}
       <div className="spacer" />
       {analysis && <NeedLegend />}
     </PageHead>
@@ -235,19 +271,40 @@ export function Tactics(props: {
         )}
         {analysis && (
           <>
-            <TacticsBoard analysis={analysis} selected={side === 'slot' ? shownIndex : null} onSelect={selectSlot} />
+            <div className="tb" aria-busy={pending || actions.saving}>
+              {!ctx.legacy && (
+                <p className="tb-caption">
+                  <span data-tip="적합도를 낼 때 자리마다 두 국면의 역할을 이 비중으로 섞습니다.">{share.text}</span>
+                  {share.assumed && <Tag tip="전술에 비중을 정하지 않아 기본값을 씁니다. 근거가 있는 값이 아니라 어림한 값입니다.">기본, 추정</Tag>}
+                  {busy && (
+                    <span className="tb-busy" role="status">
+                      계산 중…
+                    </span>
+                  )}
+                </p>
+              )}
+              <TacticsBoard analysis={analysis} view={ctx.legacy ? 'ip' : view} legacy={ctx.legacy} selected={side === 'slot' ? shownIndex : null} onSelect={selectSlot} />
+              {actions.error && (
+                <p className="chat-caution" role="alert">
+                  {actions.error}
+                </p>
+              )}
+            </div>
             <aside className="tactics-aside">
-              {side === 'slot' && shown && (
+              {side === 'slot' && shown && roles && (
                 <SlotPanel
-                  key={`${formation.id}:${shown.slot.index}`}
+                  key={`${ctx.tactic.id}:${shown.slot.index}`}
                   slot={shown}
                   candidates={candidates}
                   loading={loading}
                   market={market}
-                  onRole={setRole}
+                  roles={roles}
+                  moved={moved}
+                  saving={actions.saving}
+                  onRole={(phase: Phase, roleId: string) => actions.setRole(shown.slot.index, phase, roleId)}
                   onPickMine={pickMine}
                   onPickCandidate={pickCandidate}
-                  onFindTargets={() => onFindTargets({ formation: formation.id, index: shown.slot.index })}
+                  onFindTargets={() => onFindTargets({ tacticId: ctx.tactic.id, index: shown.slot.index })}
                   onShowAnalysis={() => setSide('analysis')}
                 />
               )}

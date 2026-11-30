@@ -1,3 +1,4 @@
+import { withJosa } from '@shared/korean'
 import { EDITOR_FIELD_LABEL, type EditorApplyReport, type EditorField, type EditorPlayerResult } from '@shared/connect'
 import type { EditorEdit } from '@shared/world'
 import type { LivePlayer, LiveSetOutcome } from './talk/bridge'
@@ -42,7 +43,7 @@ export function playerResult(edit: EditorEdit, name: string, outcome: LiveSetOut
   if (outcome.kind === 'online') return failedAll({ online: true, note: '온라인(네트워크) 게임에서는 값을 넣을 수 없어 막았습니다.' })
   if (outcome.kind === 'failed') {
     const rolledBack = asFields(outcome.rolledBack)
-    const where = outcome.failedAt ? `${EDITOR_FIELD_LABEL[outcome.failedAt as EditorField] ?? outcome.failedAt}를 넣다가 실패했습니다. ` : ''
+    const where = outcome.failedAt ? `${withJosa(EDITOR_FIELD_LABEL[outcome.failedAt as EditorField] ?? outcome.failedAt, '을/를')} 넣다가 실패했습니다. ` : ''
     // 되돌리지 못했으면 되돌리려던 항목은 새 값이 남아 있을 수 있다. 어느 쪽인지 모르는 항목은 들어간 것으로 세지 않는다
     const note =
       outcome.restored === false

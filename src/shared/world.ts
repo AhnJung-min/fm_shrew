@@ -45,7 +45,7 @@ export const CATEGORY_LABEL: Record<CandidateCategory, string> = {
 }
 
 export const CATEGORY_HELP: Record<CandidateCategory, string> = {
-  all: '즉시 전력·로테이션·유망주에 드는 선수 모두',
+  all: '즉시 전력, 로테이션, 유망주에 드는 선수 모두',
   starter: '이 자리(역할)의 적합도가 내 주전 수준이거나 그 이상인 선수',
   rotation: '주전에는 못 미치지만 내 첫 후보 수준 이상인, 번갈아 쓸 만한 선수(후보가 한 명뿐인 자리는 한 명 더 필요하므로 조금 더 낮은 선수까지)',
   prospect: '23세 이하이고, 크고 나면 내 주전 수준이 될 것으로 보이며 다 컸을 때 적합도가 이 역할 점수 차이의 보통 크기의 절반 넘게 오르는 선수',

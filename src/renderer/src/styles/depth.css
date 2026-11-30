@@ -14,11 +14,6 @@
   flex-wrap: wrap;
   margin-bottom: 14px;
 }
-.depth-formation {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 
 /* 경기장: 위가 상대 골문, 아래가 우리 골문. 선은 장식이 아니라 방향을 알려 준다. */
 .pitch {
@@ -101,6 +96,22 @@
   padding: 0 2px;
   font-size: 13px;
   line-height: 28px;
+}
+/* FM26 역할: 두 국면의 역할을 두 줄로 적는다(위가 공 소유 시, 아래가 공 미소유 시). 역할은 전술판에서 바꾼다 */
+.depth-roles {
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 2px;
+  line-height: 1.35;
+}
+.depth-roles span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.depth-role-off {
+  color: var(--text-2);
 }
 .depth-list {
   margin: 6px 0 0;

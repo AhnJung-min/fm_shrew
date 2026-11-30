@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { extrasOf } from '@shared/connect'
 import { NO_DATA, NO_GAME, type LinkStatus } from '@shared/game'
 import type { AppStatus, Settings as SettingsData } from '@shared/types'
 import { api } from './api'
 import { compareActions } from './components/CompareActions'
+import { MigrationNotice } from './components/MigrationNotice'
 import { PlayerPanelHost } from './components/drawer/PlayerPanelHost'
 import { SearchDialog } from './components/search/SearchDialog'
 import { SaveProblem } from './components/SaveProblem'
@@ -18,6 +19,7 @@ import { playerPanel } from './lib/playerPanel'
 import { isPreview } from './lib/preview'
 import { settingsBus, useSettings } from './lib/settingsBus'
 import { sceneSlot, slotStore } from './lib/slotStore'
+import { tacticContextOf } from './lib/tacticView'
 import { Backups } from './screens/Backups'
 import { Compare } from './screens/Compare'
 import { Dashboard } from './screens/Dashboard'
@@ -135,9 +137,14 @@ export function App() {
     if (sceneSlotDone.current || !settingsReady) return
     sceneSlotDone.current = true
     const index = sceneSlot()
-    const formation = settingsBus.get()?.formation
-    if (index !== null && formation) slotStore.set({ kind: 'slot', ref: { formation, index } })
+    const current = settingsBus.get()
+    if (index !== null && current) slotStore.set({ kind: 'slot', ref: { tacticId: tacticContextOf(current, savePath).tactic.id, index } })
+    // 처음 한 번만 본다(미리보기는 세이브가 처음부터 적용돼 있다)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settingsReady])
+
+  /** 주 전술의 번호: 대시보드의 자리 연결(전술판에서 보기, 이 자리 후보 모두 보기)이 가리키는 전술 */
+  const mainTacticId = useMemo(() => (settings ? tacticContextOf(settings, savePath).tactic.id : ''), [settings, savePath])
 
   // 키보드로 화면을 옮긴 뒤 초점이 문서 몸통으로 떨어져 있으면(옮기기 전의 단추나 표가 사라졌다) 화면 본문으로 돌려놓는다:
   // 그래야 다음 Tab이 새 화면에서 시작하고 화면 낭독도 화면이 바뀐 것을 안다. 새 화면이 스스로 초점을 가져갔으면(표 틀 등) 건드리지 않는다
@@ -164,21 +171,26 @@ export function App() {
   const { check } = extrasOf(link)
   const blockedTitle = check.ok ? null : ({ dashboard: '대시보드', tactics: '전술판', squad: '스쿼드', targets: '영입 후보', compare: '선수 비교' } as Partial<Record<Route, string>>)[route]
 
-  /** 전술판의 '이 자리 후보 모두 보기'와 대시보드의 '목록 열기': 그 자리를 자리 저장소에 두고 영입 후보로 간다(전술판과 영입 후보가 같은 자리를 본다) */
-  const findTargets = (slot: { formation: string; index: number }): void => {
-    slotStore.set({ kind: 'slot', ref: slot })
+  /**
+   * 전술판의 '이 자리 후보 모두 보기'와 대시보드의 '목록 열기': 그 자리를 자리 저장소에 두고 영입 후보로 간다(전술판과 영입 후보가 같은 자리를 본다).
+   * 전술 번호를 주지 않으면 주 전술의 자리다(대시보드는 늘 주 전술로 계산한다)
+   */
+  const findTargets = (slot: { tacticId?: string; index: number }): void => {
+    slotStore.set({ kind: 'slot', ref: { tacticId: slot.tacticId ?? mainTacticId, index: slot.index } })
     navigate('targets')
   }
 
   /** 대시보드의 '전술판에서 보기': 그 자리를 자리 저장소에 두고 전술판으로 간다 */
-  const openTactics = (slot: { formation: string; index: number }): void => {
-    slotStore.set({ kind: 'slot', ref: slot })
+  const openTactics = (slot: { tacticId?: string; index: number }): void => {
+    slotStore.set({ kind: 'slot', ref: { tacticId: slot.tacticId ?? mainTacticId, index: slot.index } })
     navigate('tactics')
   }
 
   return (
     <div className="app">
       <TopBar route={route} onNavigate={navigate} link={link} />
+      {/* 설정을 새 역할 체계로 옮겼을 때 한 번 보이는 알림(확인하면 다시 뜨지 않는다) */}
+      <MigrationNotice settings={settings} />
       <main className="main" ref={mainRef} tabIndex={-1} style={{ outline: 'none' }}>
         {blockedTitle && <SaveProblem title={blockedTitle} check={check} onConnect={() => navigate('home')} />}
         {!blockedTitle && route === 'dashboard' && (

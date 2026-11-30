@@ -7,9 +7,10 @@ const group = (id: string, slots: number[]) => ({ id, slots })
 const GROUPS = [group('keeper', [0]), group('centre-back', [1, 2]), group('wing', [3]), group('striker', [4])]
 /** 보강 필요도가 높은 순 */
 const BY_NEED = [GROUPS[1], GROUPS[3], GROUPS[2], GROUPS[0]]
-const FORMATION = '4-2-3-1'
+/** 전술 번호(옛 14역할은 `legacy:<포메이션>`이라 포메이션을 바꾸면 번호가 달라진다) */
+const FORMATION = 'legacy:4-2-3-1'
 
-const slot = (index: number, formation = FORMATION): SlotChoice => ({ kind: 'slot', ref: { formation, index } })
+const slot = (index: number, tacticId = FORMATION): SlotChoice => ({ kind: 'slot', ref: { tacticId, index } })
 
 describe('slotStore: resolveSlot', () => {
   it('auto는 가장 급한 자리 묶음이고 낡은 것이 아니다', () => {
@@ -53,7 +54,7 @@ describe('slotStore: 저장소', () => {
     expect(store.get()).toEqual(slot(3))
     expect(listener).toHaveBeenCalledTimes(1)
     store.set(slot(3))
-    store.set({ kind: 'slot', ref: { formation: FORMATION, index: 3 } })
+    store.set({ kind: 'slot', ref: { tacticId: FORMATION, index: 3 } })
     expect(listener).toHaveBeenCalledTimes(1)
     store.set({ kind: 'manual' })
     expect(listener).toHaveBeenCalledTimes(2)
@@ -61,7 +62,7 @@ describe('slotStore: 저장소', () => {
 
   it('받은 값을 복사해 쥔다(밖에서 고쳐도 저장소의 값은 그대로다)', () => {
     const store = createSlotStore()
-    const ref = { formation: FORMATION, index: 2 }
+    const ref = { tacticId: FORMATION, index: 2 }
     store.set({ kind: 'slot', ref })
     ref.index = 7
     expect(store.get()).toEqual(slot(2))

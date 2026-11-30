@@ -48,7 +48,7 @@ export async function recommendTactics(deps: Phase2Deps, tactic: Tactic): Promis
   if (problems.length > 0) return failed(`이 전술로는 추천을 만들 수 없습니다. ${problems[0].message}`)
 
   const squad = deps.world.squad()
-  if (!squad.ok) return failed(squad.message ?? '먼저 시작 화면에서 세이브를 골라 적용해 주세요.')
+  if (!squad.ok) return failed(squad.message ?? '먼저 연결 화면에서 세이브를 골라 적용해 주세요.')
   if (squad.rows.length === 0) return failed('내 팀에 선수가 없어 추천을 만들 수 없습니다.')
 
   // 기준 분포 함수: 한도 이하로 나눠 묻고 답을 합친다. 물은 열쇠가 하나라도 답에 없으면 대신 값으로 채우지 않고 멈춘다

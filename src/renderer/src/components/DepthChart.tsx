@@ -1,9 +1,12 @@
 import { useMemo } from 'react'
-import { buildDepth, FORMATION_BY_ID, FORMATIONS, type DepthPlayer, type DepthSlot } from '@shared/depth'
+import { buildDepthFor, shapeOfTactic, type DepthPlayer, type DepthSlot } from '@shared/depth'
 import { POSITION_LABEL } from '@shared/insights'
-import { ROLE_BY_ID, rolesFor } from '@shared/roles'
 import type { RoleNorms } from '@shared/norms'
+import { layoutRows } from '@shared/tacticModel'
 import type { ColumnInfo, PlayerRow, Settings } from '@shared/types'
+import { FormationSelect } from '@/components/TacticsBoard'
+import type { TacticActions } from '@/lib/tacticActions'
+import { BOARD_VIEW_LABEL, roleOptions, type RoleOption, type TacticContext } from '@/lib/tacticView'
 
 function PlayerLine(props: { rank: number; player: DepthPlayer; onPick: (idx: number) => void }) {
   const { rank, player, onPick } = props
@@ -25,11 +28,15 @@ function PlayerLine(props: { rank: number; player: DepthPlayer; onPick: (idx: nu
 
 function SlotCard(props: {
   slot: DepthSlot
+  /** 옛 14역할: 이 자리에서 고를 수 있는 역할(고르기 칸). FM26 역할: null(두 국면의 역할을 글로 적고, 전술판에서 바꾼다) */
+  choices: RoleOption[] | null
+  roleLabel: string
+  oopRoleLabel: string
+  disabled: boolean
   onRole: (slot: DepthSlot, roleId: string) => void
   onPick: (idx: number) => void
 }) {
-  const { slot, onRole, onPick } = props
-  const roles = rolesFor(slot.position)
+  const { slot, choices, roleLabel, oopRoleLabel, disabled, onRole, onPick } = props
   const note = slot.starter === null ? '뛸 선수 없음' : slot.weak ? '약한 자리' : slot.thin ? '후보 없음' : null
 
   return (
@@ -38,21 +45,27 @@ function SlotCard(props: {
         <span className="depth-pos">{POSITION_LABEL[slot.position]}</span>
         {note && <span className={`depth-note ${slot.weak || !slot.starter ? 'bad' : ''}`}>{note}</span>}
       </header>
-      {roles.length > 1 ? (
+      {choices === null ? (
+        <div className="depth-role-fixed depth-roles" data-tip={`${BOARD_VIEW_LABEL.ip} ${roleLabel}, ${BOARD_VIEW_LABEL.oop} ${oopRoleLabel}`}>
+          <span>{roleLabel}</span>
+          <span className="depth-role-off">{oopRoleLabel}</span>
+        </div>
+      ) : choices.length > 1 ? (
         <select
           className="field depth-role"
           aria-label={`${POSITION_LABEL[slot.position]} 자리의 역할`}
           value={slot.roleId}
+          disabled={disabled}
           onChange={(event) => onRole(slot, event.target.value)}
         >
-          {roles.map((role) => (
-            <option key={role.id} value={role.id}>
+          {choices.map((role) => (
+            <option key={role.roleId} value={role.roleId}>
               {role.label}
             </option>
           ))}
         </select>
       ) : (
-        <div className="depth-role-fixed">{ROLE_BY_ID[slot.roleId].label}</div>
+        <div className="depth-role-fixed">{roleLabel}</div>
       )}
       <ol className="depth-list">
         {slot.starter && <PlayerLine rank={1} player={slot.starter} onPick={onPick} />}
@@ -65,22 +78,36 @@ function SlotCard(props: {
   )
 }
 
-/** 포메이션 모양대로 자리마다 주전과 후보, 약한 자리를 보여 준다. */
+/**
+ * 주 전술의 모양대로 자리마다 주전과 후보, 약한 자리를 보여 준다. 전술판과 같은 전술, 같은 계산이다.
+ * 옛 14역할에서는 자리마다 역할을 여기서 고른다. FM26 역할에서는 자리마다 두 국면의 역할을 글로 적고(위가 공 소유 시, 아래가 공 미소유 시) 역할은 전술판에서 바꾼다.
+ */
 export function DepthChart(props: {
   columns: ColumnInfo[]
   rows: PlayerRow[]
-  /** 역할별 기준 분포. 있으면 약한 자리를 그 역할의 눈금으로 가린다 */
+  /** 자리별 기준 분포. 있으면 약한 자리를 그 자리의 눈금으로 가린다 */
   norms?: RoleNorms
   settings: Settings
-  onChange: (patch: Partial<Settings>) => void
+  /** 주 전술과 쓰는 역할 목록 */
+  tactics: TacticContext
+  actions: TacticActions
   onPick: (idx: number) => void
 }) {
-  const { columns, rows, norms, settings, onChange, onPick } = props
-  const formation = FORMATION_BY_ID[settings.formation] ?? FORMATIONS[0]
+  const { columns, rows, norms, settings, tactics, actions, onPick } = props
+  const { tactic, catalog, legacy } = tactics
   const slots = useMemo(
-    () => buildDepth(rows, columns, formation, settings.slotRoles, settings.roleWeights, 2, norms),
-    [rows, columns, formation, settings.slotRoles, settings.roleWeights, norms]
+    () => buildDepthFor(rows, columns, tactic, { catalog, overrides: settings.roleWeights, norms }, 2),
+    [rows, columns, tactic, catalog, settings.roleWeights, norms]
   )
+  /** 화면 줄(위 = 공격). 옛 전술은 옛 포메이션의 줄과 차례 그대로, 그 밖의 전술은 공 소유 시 칸 배치(줄 안은 왼쪽 → 오른쪽) */
+  const lines = useMemo(() => {
+    if (tactic.source === 'legacy') {
+      const { rowOf } = shapeOfTactic(tactic)
+      const count = Math.max(0, ...rowOf) + 1
+      return Array.from({ length: count }, (_, row) => slots.filter((slot) => rowOf[slot.index] === row))
+    }
+    return layoutRows(tactic, 'ip').map((indexes) => indexes.map((index) => slots[index]).filter((slot): slot is DepthSlot => slot !== undefined))
+  }, [tactic, slots])
 
   const hasAttributes = columns.some((col) => col.isAttr)
   const hasPosition = columns.some((col) => col.field === 'position')
@@ -94,41 +121,40 @@ export function DepthChart(props: {
   }
 
   const weakCount = slots.filter((slot) => slot.weak || !slot.starter).length
-  const setRole = (slot: DepthSlot, roleId: string): void =>
-    onChange({ slotRoles: { ...settings.slotRoles, [`${formation.id}:${slot.index}`]: roleId } })
+  const labelOf = (roleId: string): string => catalog.role(roleId)?.label ?? roleId
 
   return (
     <div className="depth">
       <div className="depth-bar">
-        <label className="depth-formation">
-          <span className="muted">포메이션</span>
-          <select
-            className="field"
-            value={formation.id}
-            onChange={(event) => onChange({ formation: event.target.value })}
-          >
-            {FORMATIONS.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <FormationSelect value={tactic.preset} onChange={actions.setPreset} disabled={actions.saving} />
         <p className="muted">
           {weakCount === 0
             ? '주전 점수가 고르게 나옵니다. 눈에 띄게 약한 자리가 없습니다.'
             : `약한 자리 ${weakCount}곳: 같은 역할 기준으로 다른 자리 주전들보다 뚜렷이 낮거나 뛸 선수가 없습니다.`}
+          {!legacy && ' 자리마다 위가 공 소유 시 역할, 아래가 공 미소유 시 역할입니다. 역할은 전술판에서 바꿉니다.'}
         </p>
+        {actions.error && (
+          <p className="chat-caution" role="alert">
+            {actions.error}
+          </p>
+        )}
       </div>
 
       <div className="pitch">
-        {formation.rows.map((_, rowIndex) => (
+        {lines.map((line, rowIndex) => (
           <div className="pitch-row" key={rowIndex}>
-            {slots
-              .filter((slot) => slot.row === rowIndex)
-              .map((slot) => (
-                <SlotCard key={slot.index} slot={slot} onRole={setRole} onPick={onPick} />
-              ))}
+            {line.map((slot) => (
+              <SlotCard
+                key={slot.index}
+                slot={slot}
+                choices={legacy ? roleOptions(catalog, tactic, slot.index, 'ip') : null}
+                roleLabel={labelOf(slot.roleId)}
+                oopRoleLabel={labelOf(slot.oopRoleId)}
+                disabled={actions.saving}
+                onRole={(target, roleId) => actions.setRole(target.index, 'ip', roleId)}
+                onPick={onPick}
+              />
+            ))}
           </div>
         ))}
       </div>

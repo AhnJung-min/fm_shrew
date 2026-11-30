@@ -93,6 +93,13 @@ a {
 .weights label.on {
   color: var(--text);
 }
+/* 이름과 그 옆의 작은 표지(게임, 앱): 이 가중치가 어디서 왔는가 */
+.weights-name {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
 .weights label.changed span::after {
   content: ' (바꿈)';
   color: var(--gold);

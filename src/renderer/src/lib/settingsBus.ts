@@ -30,6 +30,13 @@ export const settingsBus = {
     put(next)
     return next
   },
+  /**
+   * 본체가 다른 창구(전술 저장, 이전 알림 확인, 역할 가중치 묶음 적용)의 답으로 돌려준 설정을 그대로 받는다.
+   * 그 창구들은 본체만 쓰는 칸(전술 묶음, 사용자 역할, 이전 기록)을 바꾸므로 update로는 쓸 수 없다
+   */
+  apply(next: Settings): void {
+    put(next)
+  },
   /** 앱이 한 번 부른다: 처음 설정을 받고, 본체가 바꾼 설정 알림을 이어 듣는다. 돌려주는 함수를 부르면 그만둔다 */
   start(): () => void {
     let active = true

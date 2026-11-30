@@ -133,7 +133,7 @@ function playersToAsk(mine: RosterPlayer[], current: { ids: readonly number[]; n
 export async function importTactic(deps: Phase2Deps, options?: { readRoleLists?: boolean }): Promise<TacticImportResult> {
   const link = deps.link.status()
   const world = deps.world.world
-  if (!world || !deps.world.path) return tacticImportFailed('먼저 시작 화면에서 세이브를 골라 적용해 주세요.')
+  if (!world || !deps.world.path) return tacticImportFailed('먼저 연결 화면에서 세이브를 골라 적용해 주세요.')
   if (world.teamId === undefined) return tacticImportFailed(NO_TEAM_MESSAGE)
   // 게임이 꺼져 있거나 플러그인·게임 판이 맞지 않으면 그 까닭을 먼저 알린다(그 기능만 꺼진다)
   const gate = gameReadGate(link.game, 'tactic')

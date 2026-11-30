@@ -130,7 +130,7 @@ function RecommendMethod(props: { category: CandidateCategory; baseline: SquadMo
               (baseline.medianValue !== null && baseline.topValue !== null
                 ? `, 몸값은 중간 ${formatPounds(baseline.medianValue)}, 최고 ${formatPounds(baseline.topValue)}(세이브에 적힌 기준값)입니다.`
                 : '입니다.')
-            : '내 팀 1군의 주급·몸값을 충분히 알 수 없어 비용 부담은 보통(0.5)으로 봅니다.'}{' '}
+            : '내 팀 1군의 주급과 몸값을 충분히 알 수 없어 비용 부담은 보통(0.5)으로 봅니다.'}{' '}
           이적 예산, 선수의 성격, 게임 안 이적 가능 표시는 세이브에서 읽지 못해 쓰지 않습니다. 이 점수는 게임의 계산이 아니라 이 앱이 정한 어림 기준입니다.
         </p>
       </section>

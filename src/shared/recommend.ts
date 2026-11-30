@@ -60,7 +60,7 @@ export const COMPONENT_HELP: Record<ComponentId, string> = {
   immediate: '이 자리 역할의 적합도가 내 주전과 두 번째 선수보다 얼마나 높은가. 차이는 그 역할 선수들의 보통 점수 차이로 재고, 차이가 클수록 좋지만 어느 정도부터는 더 얹히는 점수가 줄어듭니다. 포지션 숙련이 20보다 낮거나 31세를 넘으면(골키퍼는 34세) 그만큼 뺀 적합도로 견주고, 같은 포지션·역할의 자리가 여럿이면 가장 약한 주전을 기준으로 합니다. 보강 필요도가 높은 자리일수록 이 항목의 비중이 커집니다.',
   maturity: '다 컸을 때의 적합도가 내 주전 기준을 얼마나 넘는가. 어릴수록, 잠재 능력이 현재 능력보다 높을수록 크게 오릅니다. 잠재와 현재의 차이 가운데 이루어질 몫(성장 몫)은 나이별 성장 기록을 따라 17세 이하 78%에서 26세 이상 0%까지 줄어듭니다(골키퍼는 늦게 커서 별도 표를 씁니다). 26세 이상은 지금 적합도가 곧 성숙 시 전력입니다.',
   age: '지금 나이가 전성기에 가까운가. 필드 선수는 24~29세, 골키퍼는 27~33세를 전성기로 봅니다. 너무 어리면 당장은 약하고, 전성기가 지나면 가치가 떨어집니다.',
-  cost: '이 선수의 주급과 몸값이 내 팀의 주급·몸값 수준에 비해 부담스럽지 않은가. 팀에서 가장 많이 받게 되는 선수는 크게 깎습니다.',
+  cost: '이 선수의 주급과 몸값이 내 팀의 주급과 몸값 수준에 비해 부담스럽지 않은가. 팀에서 가장 많이 받게 되는 선수는 크게 깎습니다.',
   ease: '데려오기 쉬운가. 계약이 얼마 안 남았거나 자유 계약이면 쉽고, 구단이 핵심 선수로 약속한 선수는 어렵습니다. 이적 의사와 평판을 읽지 못하는 동안, 현재 능력이 내 주전보다 훨씬 높은 선수(체급이 다른 선수)는 어렵다고 보아 조금 깎습니다.',
   reliability: '꾸준히 제 몫을 하고 다치지 않는가. 일관성, 큰 경기, 부상 빈도, 타고난 체력, 결단력, 비매너 플레이로 봅니다.'
 }
@@ -153,7 +153,7 @@ export function tierRanker(candidates: Array<{ total: number; low: boolean }>): 
 
 /** 유형마다 등급의 뜻(한 줄) */
 export const TIER_MEANING: Record<CandidateCategory, string> = {
-  all: '즉시 전력·로테이션·유망주 자격을 갖춘 선수들 안에서의 순위입니다.',
+  all: '즉시 전력, 로테이션, 유망주 자격을 갖춘 선수들 안에서의 순위입니다.',
   starter: '주전 경쟁: 지금 주전과 자리를 다툴 만한 선수들 안에서의 순위입니다.',
   rotation: '쓸 만한 대안: 주전은 아니어도 번갈아 쓸 만한 선수들 안에서의 순위입니다.',
   prospect: '미래 자산: 크고 나면 주전 수준이 될 것으로 보이는 어린 선수들 안에서의 순위입니다.',
@@ -555,7 +555,7 @@ function immediatePart(input: RecommendInput, ctx: RecommendContext, adjust: Fit
   const f = adjust.effective
   const fit = immediateFit(f, ctx, input.category, input.goalkeeper)
   if (!notes) return { fit, assumed: false, note: '' }
-  const own = adjust.effective === adjust.shown ? `적합도 ${fixed1(f)}점` : `숙련·나이를 뺀 적합도 ${fixed1(f)}점`
+  const own = adjust.effective === adjust.shown ? `적합도 ${fixed1(f)}점` : `숙련과 나이를 뺀 적합도 ${fixed1(f)}점`
   const need = ctx.need ?? null
   const weighting =
     need === null ? '' : need >= 60 ? ` 이 자리는 보강 필요도가 ${Math.round(need)}로 높아 이 항목의 비중을 키웠습니다.` : need <= 35 ? ` 이 자리는 보강 필요도가 ${Math.round(need)}로 낮아 이 항목의 비중을 줄였습니다.` : ''
@@ -568,7 +568,7 @@ function immediatePart(input: RecommendInput, ctx: RecommendContext, adjust: Fit
   }
   const { drop } = benchmarkOf(ctx.starter, norm, input.goalkeeper)
   const delta = f - ctx.starter.score
-  const group = (ctx.groupSlots ?? 1) > 1 ? `같은 포지션·역할의 자리가 ${ctx.groupSlots}곳이라 그 가운데 가장 약한 주전을 기준으로 했습니다. ` : ''
+  const group = (ctx.groupSlots ?? 1) > 1 ? `같은 자리가 ${ctx.groupSlots}곳이라 그 가운데 가장 약한 주전을 기준으로 했습니다. ` : ''
   const versus = `${group}내 주전(${fixed1(ctx.starter.score)}점)보다 ${fixed1(Math.abs(delta))}점 ${delta >= 0 ? '높습니다' : '낮습니다'}`
   const aging =
     drop > 0
@@ -627,7 +627,7 @@ function agePart(input: RecommendInput, notes: boolean): Part {
 }
 
 function costPart(input: RecommendInput, ctx: RecommendContext, notes: boolean): Part {
-  if (!ctx.money) return unknown('내 팀의 주급·몸값 수준을 알 수 없어서,')
+  if (!ctx.money) return unknown('내 팀의 주급과 몸값 수준을 알 수 없어서,')
   const { medianWage, topWage, medianValue, topValue } = ctx.money
   // 소속 없는 선수는 세이브에 주급이 없다: 같은 리그의 기대 주급(능력·나이)으로 어림한다(4회차)
   const estimated = !input.hasClub && input.wage === null && ctx.expectedWage ? ctx.expectedWage(input.ca, input.age) : null
@@ -659,7 +659,7 @@ function costPart(input: RecommendInput, ctx: RecommendContext, notes: boolean):
   const wageLabel = estimated !== null ? '이 주급' : `주급 ${formatPounds(wage!)}`
   const wageNote = !wageKnown
     ? `주급은 정보가 없어 보통(${K.UNKNOWN_FIT})으로 보았습니다${input.hasClub ? '' : '(자유 계약 선수는 세이브에 주급이 적혀 있지 않습니다)'}.`
-    : `${estimated !== null ? `자유 계약 선수라 주급은 같은 리그에서 현재 능력·나이가 비슷한 선수의 기대 주급(${formatPounds(estimated)})으로 어림했습니다. ` : ''}${
+    : `${estimated !== null ? `자유 계약 선수라 주급은 같은 리그에서 현재 능력과 나이가 비슷한 선수의 기대 주급(${formatPounds(estimated)})으로 어림했습니다. ` : ''}${
         wage > topWage
           ? `${withJosa(wageLabel, '은/는')} 내 팀 최고 주급(${formatPounds(topWage)})보다 많아 팀에서 가장 많이 받는 선수가 됩니다.`
           : ratio < K.COST_LOW_RATIO

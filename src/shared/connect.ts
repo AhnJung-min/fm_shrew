@@ -2,7 +2,7 @@ import type { LinkStatus } from './game'
 import type { EditorApplyResult, EditorEdit } from './world'
 
 /**
- * 연결·시작 화면이 쓰는 값들: 세이브 형식 점검(A-16), 내 구단 고르기(A-14), 에디터 반영 결과(A-15).
+ * 연결 화면이 쓰는 값들: 세이브 형식 점검(A-16), 내 구단 고르기(A-14), 에디터 반영 결과(A-15).
  * 기존 LinkStatus·Api 모양을 건드리지 않으려고 따로 둔다. 실행할 때 main이 LinkStatus에 LinkExtras를 얹어 보내고(extrasOf로 읽는다),
  * 새 창구는 ExtraApi로 더한다.
  */

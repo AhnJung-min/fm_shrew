@@ -2,7 +2,7 @@ import { ChevronDown } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { signed } from '@shared/numberFormat'
 import { RECOMMEND_TIER_LABEL } from '@shared/recommend'
-import type { Settings } from '@shared/types'
+import type { KeyAttribute } from '@shared/keyAttributes'
 import { CATEGORY_LABEL, type CandidateCategory, type CandidateRow, type PlayerMarket } from '@shared/world'
 import { MetaLine } from '@/components/MetaLine'
 import { RecommendBreakdown } from '@/components/RecommendPanel'
@@ -84,10 +84,10 @@ function Detail(props: { row: CandidateRow; shared: Shared; onClose: () => void 
  * 가장 추천하는 선수 한 명의 띠: 큰 추천 점수와 등급, 이름과 한 줄 평가, 까닭 셋(주전 대비, 이적료, 주급), 강점 셋, 다음에 할 일 단추.
  * 화면에서 가장 먼저 읽을 덩어리라 그러데이션 띠를 쓴다(대시보드의 구단 현황 띠, 전술판의 고른 자리와 같은 자리).
  */
-function Best(props: { row: CandidateRow; shared: Shared; roleId: string; roleWeights: Settings['roleWeights']; detail: boolean; onDetail: (open: boolean) => void }) {
-  const { row, shared, roleId, roleWeights, detail, onDetail } = props
+function Best(props: { row: CandidateRow; shared: Shared; keys: readonly KeyAttribute[]; detail: boolean; onDetail: (open: boolean) => void }) {
+  const { row, shared, keys, detail, onDetail } = props
   const line = lineOf(row, shared.market.get(row.uid), shared.sigma)
-  const strengths = candidateStrengths(row, roleId, roleWeights)
+  const strengths = candidateStrengths(row, keys)
   return (
     <>
       <section className="tg-best" aria-label="가장 추천하는 선수" data-uid={row.uid} data-open={shared.openUid === row.uid}>
@@ -201,8 +201,8 @@ export function TargetsList(
     /** 추천 순서의 후보들(여자 선수는 뺀 뒤) */
     rows: CandidateRow[]
     /** 고른 역할(강점을 고르는 기준) */
-    roleId: string
-    roleWeights: Settings['roleWeights']
+    /** 고른 자리(또는 역할)의 주요 능력치: 가장 추천하는 선수의 강점을 여기서 고른다 */
+    keys: readonly KeyAttribute[]
     /** 유망주 탭의 한 줄 알림 등 머리 아래에 덧붙이는 글 */
     note?: ReactNode
     empty: ReactNode
@@ -210,7 +210,7 @@ export function TargetsList(
     resetKey: string
   }
 ) {
-  const { head, rows, roleId, roleWeights, note, empty, resetKey, ...shared } = props
+  const { head, rows, keys, note, empty, resetKey, ...shared } = props
   const [shown, setShown] = useState({ key: resetKey, count: LIST_FIRST })
   const [detailUid, setDetailUid] = useState<number | null>(null)
   // 조건이 바뀌면 처음 인원으로 돌아가고 펼친 풀이를 접는다(그리는 중에 맞춘다: 효과로 하면 한 번 더 그린다)
@@ -234,7 +234,7 @@ export function TargetsList(
         <div className="tg-empty">{empty}</div>
       ) : (
         <>
-          <Best row={best} shared={shared} roleId={roleId} roleWeights={roleWeights} {...detailFor(best.uid)} />
+          <Best row={best} shared={shared} keys={keys} {...detailFor(best.uid)} />
           {rest.length > 0 && (
             <>
               <h3 className="tg-sub">다른 후보</h3>
