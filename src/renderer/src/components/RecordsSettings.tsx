@@ -77,7 +77,7 @@ export function RecordsSettings() {
                     className="btn ghost danger"
                     disabled={busy !== null}
                     onClick={() => void remove(entry)}
-                    title="이 세이브의 기록을 휴지통으로 보내기"
+                    data-tip="이 세이브의 기록을 휴지통으로 보내기"
                     aria-label={`${entry.label}의 기록 지우기`}
                   >
                     <Trash2 size={16} />

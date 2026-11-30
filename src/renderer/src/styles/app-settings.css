@@ -1,52 +1,312 @@
 /*
-  설정의 '앱' 구역(디자인 적용 1차, 단위 A): 화면 색, 글자 크기, 표 줄 간격, 알림 영역에 남기기.
-  Settings.tsx가 import한다(app.css 목록에는 더하지 않는다). 접두어 `.app-set` 클래스 하나로만 고르고, 색·굵기·간격은 tokens.css의 이름만 쓴다.
-  한 줄은 왼쪽에 이름, 오른쪽에 고르는 부품, 그 아래 한 줄 설명이다. 켬/끔 줄은 부품이 이름과 설명을 스스로 갖는다.
+  설정의 틀과 '화면' 구역. Settings.tsx가 import한다(app.css 목록에는 더하지 않는다). 색·굵기·간격은 tokens.css의 이름만 쓴다.
+  왼쪽은 구역의 차례(.set-nav: 누르면 그 구역으로 내려가고, 보고 있는 구역이 고른 모양이 된다), 오른쪽은 구역들(.set-sec)이다.
+  '화면' 구역(.app-set)의 한 줄은 왼쪽에 이름과 설명, 오른쪽에 견본이 있는 카드들(.opt-cards)이다.
 */
 
-.app-set {
+.set-page {
   display: grid;
-  gap: var(--sp-4);
+  grid-template-columns: 252px minmax(0, 1fr);
+  gap: var(--sp-5);
+  align-items: start;
+  max-width: 1160px;
 }
 
+/* ---------- 왼쪽: 구역의 차례 ---------- */
+
+.set-nav {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.set-nav-item {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 14px;
+  min-height: 56px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease;
+}
+.set-nav-item:hover {
+  background: var(--surface);
+}
+/* 지금 보고 있는 구역: 고른 탭과 같은 면 */
+.set-nav-item[aria-current='true'] {
+  background: var(--tab-on);
+  color: var(--text);
+}
+.set-nav-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+.set-nav-title {
+  color: var(--text);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-title);
+}
+.set-nav-sub {
+  overflow: hidden;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ---------- 오른쪽: 구역 ---------- */
+
+/* 아래의 빈 자리: 마지막 구역까지 차례를 눌러 화면 위로 올릴 수 있게 한다 */
+.set-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  padding-bottom: 40vh;
+}
+.set-sec {
+  min-width: 0;
+  scroll-margin-top: 4px;
+}
+.set-sec-title {
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-title);
+  letter-spacing: -0.015em;
+}
+.set-sec-lead {
+  max-width: 68ch;
+  margin: 2px 0 10px;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: var(--lh-para);
+}
+.set-card {
+  padding: 16px 20px 18px;
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+.set-version {
+  margin: 12px 0 0;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+
+/* ---------- '화면' 구역 ---------- */
+
+.app-set {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
 .app-set-row {
   display: grid;
-  grid-template-columns: minmax(7.5em, max-content) minmax(0, 1fr);
+  grid-template-columns: minmax(170px, 250px) minmax(0, 1fr);
   align-items: center;
-  gap: var(--sp-1) var(--sp-4);
+  gap: 10px 24px;
+  padding: 14px 18px;
+  border-radius: var(--radius-l);
+  background: var(--surface);
 }
-
-/* 켬/끔 줄은 막대가 구역 끝까지 늘어나지 않게 폭을 제한한다(설명 글도 이 폭 안에서 줄을 바꾼다) */
-.app-set-row-toggle {
-  grid-template-columns: minmax(0, 1fr);
-  max-width: 520px;
-}
-
-.app-set-label {
-  color: var(--text);
-  font-weight: var(--fw-strong);
-}
-
-.app-set-control {
-  display: flex;
+.app-set-text {
   min-width: 0;
 }
-
+.app-set-label {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-title);
+}
 .app-set-hint {
-  grid-column: 2;
-  max-width: 60ch;
-  margin: 0;
+  margin: 2px 0 0;
   color: var(--text-2);
   font-size: var(--fs-small);
   line-height: var(--lh-para);
 }
+/* 켬/끔 줄: 카드 안에서는 테두리와 바탕을 빼고 이름을 왼쪽, 손잡이를 오른쪽 끝에 둔다 */
+.app-set-row-toggle {
+  grid-template-columns: minmax(0, 1fr);
+}
+.app-set-row-toggle .ui-toggle-switch,
+.app-set-row-toggle .ui-toggle-switch[aria-checked='true'],
+.app-set-row-toggle .ui-toggle-switch:hover:not(:disabled) {
+  width: 100%;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  text-align: left;
+}
+.app-set-row-toggle .ui-toggle-label {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-title);
+}
 
-/* 아주 좁은 창에서는 이름 위에 부품, 그 아래 설명을 한 줄씩 쌓는다 */
-@media (max-width: 560px) {
+/* ---------- 견본이 있는 고르기 카드 ---------- */
+
+.opt-cards {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 10px;
+  min-width: 0;
+}
+.opt-card {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 8px 9px;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: var(--raised);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 14px;
+  font-weight: var(--fw-strong);
+  text-align: center;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease;
+}
+.opt-card:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+/* 고른 카드: 파란 테두리, 굵은 이름, 오른쪽 위의 체크 */
+.opt-card[aria-pressed='true'] {
+  background: var(--tab-on);
+  box-shadow: inset 0 0 0 2px var(--accent-bright);
+  color: var(--text);
+  font-weight: var(--fw-title);
+}
+.opt-preview {
+  height: 62px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--radius-s);
+  background: var(--bg);
+}
+.opt-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.opt-check {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 22px;
+  height: 22px;
+  display: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-bright);
+  color: var(--bg);
+}
+.opt-card[aria-pressed='true'] .opt-check {
+  display: grid;
+}
+/* 견본의 줄 셋: 화면 색은 그 테마의 바탕과 줄 색, 줄 간격은 줄 사이의 틈이 다르다 */
+.opt-lines {
+  align-self: stretch;
+  justify-self: stretch;
+  display: grid;
+  align-content: center;
+  gap: 7px;
+  padding: 0 12px;
+}
+.opt-lines i {
+  height: 7px;
+  border-radius: 4px;
+  background: var(--hover);
+}
+.opt-lines i:last-child {
+  width: 60%;
+}
+.opt-lines[data-kind='blue'] {
+  background: var(--sample-blue-bg);
+}
+.opt-lines[data-kind='blue'] i {
+  background: var(--sample-blue-line);
+}
+.opt-lines[data-kind='black'] {
+  background: var(--sample-black-bg);
+}
+.opt-lines[data-kind='black'] i {
+  background: var(--sample-black-line);
+}
+.opt-lines[data-kind='compact'] {
+  gap: 4px;
+}
+.opt-lines[data-kind='comfortable'] {
+  gap: 10px;
+}
+.opt-lines[data-kind='compact'] i,
+.opt-lines[data-kind='comfortable'] i {
+  width: 100%;
+  height: 5px;
+}
+/* 글자 크기 견본: 그 배율로 키운 글자와 능력치 칸 */
+.opt-scale {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  color: var(--text);
+  font-weight: var(--fw-title);
+  white-space: nowrap;
+}
+.opt-scale .attr-chip {
+  min-width: 2em;
+  height: 1.7em;
+  font-size: inherit;
+}
+
+/* ---------- 좁은 창 ---------- */
+
+/* 900px 아래: 차례는 위쪽의 칩 줄이 되고(붙박이지 않는다) 구역이 폭을 다 쓴다 */
+@media (max-width: 900px) {
+  .set-page {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-4);
+  }
+  .set-nav {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .set-nav-item {
+    grid-template-columns: 18px auto;
+    column-gap: 8px;
+    min-height: 36px;
+    padding: 0 12px;
+    border-radius: 18px;
+    background: var(--surface);
+  }
+  .set-nav-sub {
+    display: none;
+  }
+  .set-nav-title {
+    font-size: 14px;
+  }
+  .set-main {
+    padding-bottom: var(--sp-5);
+  }
+}
+/* 700px 아래: 이름 아래에 카드들을 쌓는다 */
+@media (max-width: 700px) {
   .app-set-row {
     grid-template-columns: minmax(0, 1fr);
   }
-  .app-set-hint {
-    grid-column: 1;
+  /* 카드가 좁아지면 이름을 자르지 않고 두 줄로 넘긴다 */
+  .opt-label {
+    white-space: normal;
+    line-height: 1.3;
   }
 }

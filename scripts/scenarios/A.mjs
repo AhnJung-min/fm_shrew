@@ -106,6 +106,53 @@ const keys = [
     ]
   },
   {
+    // 설정의 모습: 왼쪽 차례(누르면 그 구역으로, 보고 있는 구역이 고른 모양), 구역 여섯, '화면' 구역의 견본 카드
+    name: 'keys-settings-shape',
+    viewport: '1304x800',
+    steps: [
+      { goto: '/#settings', fresh: true },
+      { wait: { until: "document.querySelector('.app-set') !== null && document.querySelectorAll('.gloss-item').length > 5" } },
+      { assert: "[...document.querySelectorAll('.set-nav-item .set-nav-title')].map((el) => el.textContent.trim()).join() === '화면,게임 안 직접 답변,역할 가중치,기록,용어 풀이,데이터 위치'", message: '왼쪽 차례는 화면, 게임 안 직접 답변, 역할 가중치, 기록, 용어 풀이, 데이터 위치다' },
+      { assert: "[...document.querySelectorAll('.set-sec-title')].map((el) => el.textContent.trim()).join() === [...document.querySelectorAll('.set-nav-item .set-nav-title')].map((el) => el.textContent.trim()).join() && [...document.querySelectorAll('.set-sec')].every((sec) => sec.querySelector('.set-sec-lead').textContent.trim().endsWith('.'))", message: '오른쪽 구역의 제목이 차례와 같고 구역마다 한 줄 설명이 있다' },
+      { assert: "document.querySelectorAll('.set-nav-item[aria-current=\"true\"]').length === 1 && document.querySelector('.set-nav-item[aria-current=\"true\"] .set-nav-title').textContent.trim() === '화면'", message: '처음에는 화면 구역을 보고 있다' },
+      // 화면 구역: 견본 카드로 고른다
+      { assert: "[...document.querySelectorAll('.app-set .opt-cards')].map((group) => group.getAttribute('aria-label') + ':' + group.querySelectorAll('.opt-card').length).join() === '화면 색:2,글자 크기:3,표 줄 간격:2'", message: '화면 색 둘, 글자 크기 셋, 표 줄 간격 둘을 카드로 고른다' },
+      { assert: "[...document.querySelectorAll('.app-set .opt-cards')].every((group) => group.querySelectorAll('[aria-pressed=\"true\"]').length === 1) && [...document.querySelectorAll('.opt-card')].every((card) => card.querySelector('.opt-preview') !== null && card.querySelector('.opt-label').textContent.trim().length > 0)", message: '묶음마다 하나만 골라져 있고 카드마다 견본과 이름이 있다' },
+      { assert: "(() => { const sizes = [...document.querySelectorAll('[aria-label=\"글자 크기\"] .opt-scale')].map((el) => parseFloat(getComputedStyle(el).fontSize)); return sizes.length === 3 && sizes[0] < sizes[1] && sizes[1] < sizes[2] })()", message: '글자 크기 견본은 뒤로 갈수록 글자가 크다' },
+      { click: { selector: '[aria-label="화면 색"] .opt-card', text: '블랙' } },
+      { wait: { until: "document.documentElement.dataset.theme === 'black'" } },
+      { assert: "document.querySelector('[aria-label=\"화면 색\"] [aria-pressed=\"true\"]').textContent.trim() === '블랙'", message: '블랙 카드를 누르면 화면 색이 바로 바뀌고 그 카드가 골라진다' },
+      { click: { selector: '[aria-label="화면 색"] .opt-card', text: '어두운 블루' } },
+      { wait: { until: "document.documentElement.dataset.theme !== 'black'" } },
+      { click: { selector: '[aria-label="표 줄 간격"] .opt-card', text: '넉넉하게' } },
+      { wait: { until: "document.documentElement.dataset.density === 'comfortable'" } },
+      { assert: "document.querySelector('[aria-label=\"표 줄 간격\"] [aria-pressed=\"true\"]').textContent.trim() === '넉넉하게'", message: '넉넉하게 카드를 누르면 줄 간격이 바뀐다' },
+      { click: { selector: '[aria-label="표 줄 간격"] .opt-card', text: '촘촘하게' } },
+      { wait: { until: "document.documentElement.dataset.density !== 'comfortable'" } },
+      { assert: "getComputedStyle(document.querySelector('.opt-card[aria-pressed=\"true\"] .opt-check')).display !== 'none' && getComputedStyle(document.querySelector('.opt-card[aria-pressed=\"false\"] .opt-check')).display === 'none'", message: '고른 카드에만 체크 표시가 보인다' },
+      { assert: "document.querySelectorAll('.main [title]').length === 0", message: '기본 풍선(title)이 하나도 없다' },
+      { shot: 'top' },
+      // 차례를 누르면 그 구역으로 내려가고 고른 모양이 따라간다
+      { click: { selector: '.set-nav-item', text: '기록' } },
+      { wait: { until: "document.querySelector('.set-nav-item[aria-current=\"true\"] .set-nav-title').textContent.trim() === '기록'", timeout: 5000 } },
+      { assert: "(() => { const body = document.querySelector('.page-body').getBoundingClientRect(); const sec = document.querySelector('#set-records').getBoundingClientRect(); return sec.top >= body.top - 2 && sec.top < body.top + 140 })()", message: '기록을 누르면 기록 구역이 화면 위쪽으로 온다' },
+      { click: { selector: '.set-nav-item', text: '데이터 위치' } },
+      { wait: { until: "document.querySelector('.set-nav-item[aria-current=\"true\"] .set-nav-title').textContent.trim() === '데이터 위치'", timeout: 5000 } },
+      { assert: "(() => { const body = document.querySelector('.page-body').getBoundingClientRect(); const sec = document.querySelector('#set-data').getBoundingClientRect(); return sec.top < body.bottom - 60 && document.querySelector('#set-data .path').textContent.trim().length > 0 })()", message: '마지막 구역(데이터 위치)도 차례로 가면 보인다' },
+      { eval: "document.querySelector('.page-body').scrollTop = 0" },
+      { wait: { until: "document.querySelector('.set-nav-item[aria-current=\"true\"] .set-nav-title').textContent.trim() === '화면'", timeout: 5000 } },
+      { assert: "document.querySelector('.set-nav-item[aria-current=\"true\"] .set-nav-title').textContent.trim() === '화면'", message: '맨 위로 올리면 다시 화면 구역이다' },
+      // 좁은 창: 차례가 위쪽의 칩 줄이 된다
+      { viewport: '380x700' },
+      { wait: 400 },
+      { assert: "document.documentElement.scrollWidth <= innerWidth + 1 && (() => { const nav = document.querySelector('.set-nav').getBoundingClientRect(); const main = document.querySelector('.set-main').getBoundingClientRect(); return main.top >= nav.bottom - 1 && [...document.querySelectorAll('.set-nav-sub')].every((el) => el.getBoundingClientRect().width === 0) })()", message: '380×700: 가로로 넘치지 않고 차례가 구역 위의 칩 줄이 된다' },
+      { assert: "[...document.querySelectorAll('.opt-card')].every((card) => { const box = card.getBoundingClientRect(); return box.right <= innerWidth + 1 && card.querySelector('.opt-label').scrollWidth <= card.querySelector('.opt-label').clientWidth + 1 })", message: '380×700: 고르기 카드가 창 안에 들어가고 이름이 잘리지 않는다' },
+      { shot: '380' },
+      { viewport: '1304x800' },
+      { wait: 300 },
+    ]
+  },
+  {
     // 백업 화면의 모습: 맨 위 띠(마지막 사본, 자동으로 남기기, 지금 사본 남기기), 날짜별 사본 목록, 보관 카드와 되돌리는 차례
     name: 'keys-backups-shape',
     viewport: '1304x800',

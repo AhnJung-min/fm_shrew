@@ -1,9 +1,8 @@
 /* ---------- 설정 ---------- */
 
+/* 구역들이 놓이는 오른쪽 칸(틀은 app-settings.css의 .set-page) */
 .settings {
-  display: grid;
-  gap: 16px;
-  max-width: 820px;
+  min-width: 0;
 }
 
 /* ---------- 용어 풀이: 낱말, 한 문장, 자세히(접이식 하나). 낱말 사전(lib/glossary.ts)의 글을 그대로 보인다 ---------- */
