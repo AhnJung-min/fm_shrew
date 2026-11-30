@@ -22,9 +22,14 @@ const AUDIT_NUMBERS = '({ tableRows: window.__audit.tableRows, tableRowCapacity:
 
 const THEMES = ['blue', 'black']
 const themeQuery = (theme) => (theme === 'black' ? 'theme=black' : '')
+/**
+ * 주소. 스쿼드의 처음 보기는 선수 목록인데 이 묶음은 표를 보는 시나리오라, 보기 방식(view=)을 따로 주지 않으면 표 보기로 연다.
+ * 보기 방식은 화면을 처음 읽을 때 한 번 정해지므로 다른 화면(영입 후보 등)을 여는 주소에도 붙인다(나중에 스쿼드로 옮겨도 표다).
+ */
 const url = (screen, ...queries) => {
-  const query = queries.filter(Boolean).join('&')
-  return `/${query ? '?' + query : ''}#${screen}`
+  const given = queries.filter(Boolean)
+  const query = (given.some((each) => each.startsWith('view=')) ? given : [...given, 'view=table']).join('&')
+  return `/?${query}#${screen}`
 }
 
 /** 기억한 것(고른 보기, 포지션)을 비우고 주소를 새로 연다 */
@@ -435,7 +440,7 @@ const keys = [
     steps: [
       ...FRESH(url('squad')),
       waitRows(10),
-      { assert: "[...document.querySelectorAll('[aria-label=\"보기 방식\"] button')].map((b) => b.textContent.trim()).join() === '표,뎁스 차트'", message: '머리에 보기 방식(표, 뎁스 차트)이 있다(전술판은 위쪽 메뉴의 제 화면이다)' },
+      { assert: "[...document.querySelectorAll('[aria-label=\"보기 방식\"] button')].map((b) => b.textContent.trim()).join() === '선수 목록,표,뎁스 차트'", message: '머리에 보기 방식(선수 목록, 표, 뎁스 차트)이 있다(전술판은 위쪽 메뉴의 제 화면이다)' },
       { assert: "document.querySelector('.page-head .ctx-slot-button') !== null", message: '머리 오른쪽에 자리 고르기 단추가 있다' },
       { assert: "[...document.querySelectorAll('[aria-label=\"포지션별 주요 능력치\"] .chip')].map((b) => b.textContent.trim()).join() === '전체,골키퍼,수비,미드필더,공격'", message: '포지션은 칩이다(전체, 골키퍼, 수비, 미드필더, 공격)' },
       { assert: "document.querySelector('input[aria-label=\"선수 찾기\"]') !== null && document.querySelector('input[aria-label=\"선수 찾기\"]').placeholder === '이름, 포지션, 역할 찾기'", message: '표 위에 찾기 칸이 있다' },
@@ -790,9 +795,11 @@ const keys = [
       waitRows(1),
       { assert: `${PANEL} === null && ${PICKER}.querySelector('.ctx-slot-auto') !== null`, message: '영입 후보로 와도 창은 닫혀 있고 자리는 가장 급한 자리로 돌아와 있다' },
       { click: '.nav-item[data-route="squad"]' },
-      waitRows(10),
+      // 다른 세이브를 적용하면 스쿼드의 보기 방식도 처음 값(선수 목록)으로 돌아온다
+      { wait: { until: "document.querySelectorAll('.sl-row').length > 10", timeout: 10000 } },
+      { assert: "document.querySelector('[aria-label=\"보기 방식\"] button[aria-pressed=\"true\"]').textContent.trim() === '선수 목록'", message: '다른 세이브를 적용하면 스쿼드의 보기 방식이 처음 값(선수 목록)으로 돌아온다' },
       { assert: `${PANEL} === null`, message: '스쿼드의 창도 닫혀 있다' },
-      { click: '.table-scroll tbody tr.row td.sticky-col' },
+      { click: '.sl-row' },
       waitPanel,
       { assert: "[...document.querySelectorAll('.pl-foot .btn')].some((b) => b.textContent.includes('비교에 담기')) && ![...document.querySelectorAll('.pl-foot .btn')].some((b) => b.textContent.includes('비교 보기'))", message: '비교에 담은 선수도 비워졌다(비교에 담기만 있고 비교 보기가 없다)' },
       { key: 'Escape' },

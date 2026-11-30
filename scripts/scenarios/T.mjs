@@ -90,7 +90,15 @@ const NAME_START = `(() => {
 })()`
 
 /** 처음 보는 상태로 연다: 이 PC에 기억한 취향(localStorage)이 앞 시나리오에서 남지 않게 비우고 다시 불러온다 */
-const FRESH = (url) => [{ goto: url, fresh: true }, { eval: 'localStorage.clear()' }, { goto: url, fresh: true }]
+/**
+ * 스쿼드의 처음 보기는 선수 목록인데 이 묶음은 표를 보는 시나리오라, 보기 방식(view=)을 따로 주지 않은 주소에는 표 보기를 붙여 연다.
+ * 보기 방식은 화면을 처음 읽을 때 한 번 정해지므로 영입 후보를 여는 주소에도 붙인다(나중에 스쿼드로 옮겨도 표다).
+ */
+const withTable = (url) => (/[?&]view=/.test(url) ? url : url.includes('?') ? url.replace('?', '?view=table&') : url.replace('#', '?view=table#'))
+const FRESH = (url) => {
+  const target = withTable(url)
+  return [{ goto: target, fresh: true }, { eval: 'localStorage.clear()' }, { goto: target, fresh: true }]
+}
 
 const waitRows = (min = 3) => ({ wait: { until: `${ROW_COUNT} > ${min}`, timeout: 10_000 } })
 
@@ -501,8 +509,8 @@ export default {
         { wait: { until: "!!document.querySelector('.tb-slot')", timeout: 8000 } },
         { assert: "document.querySelector('[aria-label=\"보기 방식\"]') === null && document.querySelectorAll('.tb-slot').length === 11", message: '전술판은 위쪽 메뉴의 제 화면이다(#tactics, 자리 열하나)' },
         ...FRESH('/?view=tactics#squad'),
-        waitRows(10),
-        { assert: "document.querySelector('[aria-label=\"보기 방식\"] button[aria-pressed=true]').textContent.trim() === '표'", message: '옛 장면 열쇠 ?view=tactics는 스쿼드의 표로 연다(전술판 보기는 스쿼드에서 나갔다)' },
+        { wait: { until: "document.querySelectorAll('.sl-row').length > 10", timeout: 10_000 } },
+        { assert: "document.querySelector('[aria-label=\"보기 방식\"] button[aria-pressed=true]').textContent.trim() === '선수 목록'", message: '옛 장면 열쇠 ?view=tactics는 스쿼드의 처음 보기(선수 목록)로 연다(전술판 보기는 스쿼드에서 나갔다)' },
         ...FRESH('/?pick=1003#squad'),
         waitRows(10),
         { wait: { until: `${DRAWER} !== null`, timeout: 4000 } },

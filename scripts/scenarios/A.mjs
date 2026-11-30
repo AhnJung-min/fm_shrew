@@ -189,7 +189,7 @@ const keys = [
     name: 'keys-tip-header',
     viewport: '960x700',
     steps: [
-      { goto: '/#squad', fresh: true },
+      { goto: '/?view=table#squad', fresh: true },
       { wait: { until: "document.querySelectorAll('.ptable tbody tr.row').length > 5" } },
       { assert: "document.querySelectorAll('thead th[title]').length === 0", message: '표 머리 칸에 기본 풍선(title)이 남아 있지 않다' },
       { assert: "document.querySelectorAll('thead tr.heads th[data-tip]').length > 10", message: '표 머리 칸이 data-tip 풍선을 가진다' },
@@ -269,7 +269,7 @@ const keys = [
         message: '움직임 줄이기: 확인창과 그 안의 모든 것의 전환·애니메이션 시간이 0이다'
       },
       { key: 'Escape' },
-      { goto: '/#squad', fresh: true },
+      { goto: '/?view=table#squad', fresh: true },
       { wait: { until: "document.querySelectorAll('.ptable tbody tr.row').length > 5" } },
       { hover: 'thead tr.heads th:nth-child(4)' },
       { wait: 600 },
@@ -302,7 +302,7 @@ const photos = [
     { assert: `${DIALOG} !== null`, message: '모두 버리기 확인창이 열려 있다' }
   ]),
   photo('tip-header', (theme) => [
-    { goto: url('squad', 'scene=tip', themeQuery(theme)), fresh: true },
+    { goto: url('squad', 'view=table', 'scene=tip', themeQuery(theme)), fresh: true },
     { wait: { until: `${BUBBLE_OPEN} !== null` } },
     { assert: `${BUBBLE_OPEN} !== null`, message: '표 머리 풍선이 떠 있다' }
   ]),

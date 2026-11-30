@@ -9,9 +9,14 @@
 
 const THEMES = ['blue', 'black']
 const themeQuery = (theme) => (theme === 'black' ? 'theme=black' : '')
+/**
+ * 주소. 스쿼드의 처음 보기는 선수 목록인데 이 묶음은 표를 보는 시나리오라, 보기 방식(view=)을 따로 주지 않으면 표 보기로 연다.
+ * 보기 방식은 화면을 처음 읽을 때 한 번 정해지므로 다른 화면(영입 후보 등)을 여는 주소에도 붙인다(나중에 스쿼드로 옮겨도 표다).
+ */
 const url = (screen, ...queries) => {
-  const query = queries.filter(Boolean).join('&')
-  return `/${query ? '?' + query : ''}#${screen}`
+  const given = queries.filter(Boolean)
+  const query = (given.some((each) => each.startsWith('view=')) ? given : [...given, 'view=table']).join('&')
+  return `/?${query}#${screen}`
 }
 
 const DIALOG = "document.querySelector('dialog[open]')"

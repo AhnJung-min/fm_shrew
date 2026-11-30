@@ -749,9 +749,10 @@ function expandSets(sets, { sizes, themes, only }) {
         for (const theme of themes) {
           push('targets', 'open', '', size, theme, [CLICK_FIRST_ROW])
           push('targets', 'scrollright', '', size, theme, [SCROLL_TABLE_RIGHT, { wait: 200 }])
-          push('squad', 'scrollright', '', size, theme, [SCROLL_TABLE_RIGHT, { wait: 200 }])
+          push('squad', 'scrollright', '', size, theme, [VIEW_BUTTON('표'), { wait: 300 }, SCROLL_TABLE_RIGHT, { wait: 200 }])
           push('squad', 'depth', '', size, theme, [VIEW_BUTTON('뎁스 차트')])
-          push('squad', 'open', '', size, theme, [CLICK_FIRST_ROW])
+          push('squad', 'open', '', size, theme, [VIEW_BUTTON('표'), { wait: 300 }, CLICK_FIRST_ROW])
+          push('squad', 'list-open', '', size, theme, [{ click: '.sl-row' }])
         }
       }
     } else if (set === 'narrow') {

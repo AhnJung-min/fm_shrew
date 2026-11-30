@@ -14,6 +14,7 @@ import type { CandidateCategory } from '@shared/world'
 import type { SortState } from '@/components/PlayerTable'
 import { readPref } from './localPref'
 import { sceneParam } from './preview'
+import type { SquadFilter, SquadSort } from './squadList'
 import { hiddenGroupsOf, readSquadView } from './viewPresets'
 
 export interface ScreenStore<T extends object> {
@@ -73,7 +74,11 @@ export function useScreen<T extends object>(store: ScreenStore<T>): [T, (patch: 
 }
 
 export interface SquadScreen {
-  view: 'table' | 'depth'
+  /** 보기 방식: 선수 목록(줄 카드, 처음 값), 표, 뎁스 차트 */
+  view: 'list' | 'table' | 'depth'
+  /** 선수 목록의 정렬과 걸러 보기(요약 칸을 눌러 고른다) */
+  listSort: SquadSort
+  listFilter: SquadFilter
   /** 포지션별 보기: 'all' 또는 POSITION_GROUPS의 id */
   positionView: string
   query: string
@@ -112,13 +117,22 @@ function sceneConditions(): Partial<TargetsScreen> {
   return sceneParam('scene') === 'conditions' ? { maxAge: '28', includeUnknownClub: true, expiringSoon: true } : {}
 }
 
-/** 미리보기 장면 ?view=table·depth: 스쿼드의 보기 방식(전술판은 위쪽 메뉴의 제 화면이다) */
+/** 미리보기 장면 ?view=list·table·depth: 스쿼드의 보기 방식. 없으면 선수 목록이다(전술판은 위쪽 메뉴의 제 화면이다) */
 function pickedView(): SquadScreen['view'] {
   const view = sceneParam('view')
-  return view === 'depth' ? view : 'table'
+  return view === 'depth' || view === 'table' ? view : 'list'
 }
 
-const squadFresh = (): SquadScreen => ({ view: 'table', positionView: readPositionView(), query: '', insightsOpen: false, hiddenGroups: hiddenGroupsOf(readSquadView()), sort: null })
+const squadFresh = (): SquadScreen => ({
+  view: 'list',
+  listSort: 'fit',
+  listFilter: 'all',
+  positionView: readPositionView(),
+  query: '',
+  insightsOpen: false,
+  hiddenGroups: hiddenGroupsOf(readSquadView()),
+  sort: null
+})
 const targetsFresh = (): TargetsScreen => ({
   category: 'starter',
   maxAge: '',

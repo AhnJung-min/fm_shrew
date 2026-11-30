@@ -151,11 +151,13 @@ describe('색 칸의 단계', () => {
     expect(tierKind('outside')).toBe('rest')
   })
 
-  it('적합도: 80 이상, 70 이상, 그 아래', () => {
+  it('적합도: 80 이상, 70 이상, 그 아래. 화면에 보이는 숫자(반올림)로 가른다', () => {
     expect(fitKind(80)).toBe('top')
-    expect(fitKind(79.9)).toBe('good')
+    expect(fitKind(79.5)).toBe('top')
+    expect(fitKind(79.4)).toBe('good')
     expect(fitKind(70)).toBe('good')
-    expect(fitKind(69.9)).toBe('rest')
+    expect(fitKind(69.5)).toBe('good')
+    expect(fitKind(69.4)).toBe('rest')
   })
 
   it('옆 패널이 보여 주는 수: 내 선수 2명(주전과 한 명 더), 영입 후보 5명', () => {

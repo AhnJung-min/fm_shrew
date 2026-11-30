@@ -75,9 +75,13 @@ export function tierKind(tier: RecommendTierId): 'top' | 'good' | 'rest' {
   return tier === 'top' ? 'top' : tier === 'good' || tier === 'maybe' ? 'good' : 'rest'
 }
 
-/** 적합도 색 칸의 단계(내 선수): 80 이상 호박색, 70 이상 파랑, 그 밖은 회색. 약한 자리의 주전은 화면이 따로 붉게 칠한다 */
+/**
+ * 적합도 색 칸의 단계(내 선수): 80 이상 호박색, 70 이상 파랑, 그 밖은 회색. 약한 자리의 주전은 화면이 따로 붉게 칠한다.
+ * 화면에 보이는 숫자(반올림한 정수)로 가른다: 79.8은 80으로 보이므로 80의 색이다(숫자와 색이 어긋나지 않게).
+ */
 export function fitKind(score: number): 'top' | 'good' | 'rest' {
-  return score >= 80 ? 'top' : score >= 70 ? 'good' : 'rest'
+  const shown = Math.round(score)
+  return shown >= 80 ? 'top' : shown >= 70 ? 'good' : 'rest'
 }
 
 export interface CandidateMoney {

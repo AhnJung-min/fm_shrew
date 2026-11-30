@@ -19,6 +19,7 @@ import { DrawerDock } from '@/components/drawer/DrawerDock'
 import { PlayerTable, sortRows } from '@/components/PlayerTable'
 import { PageHead } from '@/components/shell/PageHead'
 import { SlotPicker, AUTO_SLOT, MANUAL_SLOT } from '@/components/SlotPicker'
+import { SquadList, SquadSummaryTiles } from '@/components/SquadList'
 import { SquadInsights } from '@/components/SquadInsights'
 import { ScoreCell } from '@/components/table/ScoreCell'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -31,6 +32,7 @@ import { playerPanel, seedFromRow, usePanel, type OpenedFrom } from '@/lib/playe
 import { bestRoleBasis } from '@/lib/playerSummary'
 import { POSITION_VIEW_KEY, scenePickedUid, squadScreen, useScreen } from '@/lib/screenState'
 import { resolveSlot, slotStore, useSlotChoice } from '@/lib/slotStore'
+import { arrangeSquadList, buildSquadList, SQUAD_SORTS, squadSummary, type SquadSort } from '@/lib/squadList'
 import { scopeTable } from '@/lib/table/tableState'
 import { hiddenGroupsOf, SQUAD_VIEW_OPTIONS, squadColumns, squadViewOf, writeSquadView, type SquadView } from '@/lib/viewPresets'
 import '@/styles/squad.css'
@@ -105,11 +107,30 @@ function positionView(
   return { columns: [...fitted.columns.filter((col) => !col.isAttr), ...keys], rows }
 }
 
-/** 보기 방식(표, 뎁스 차트) 단추. 전술판은 위쪽 메뉴의 제 화면으로 나갔다 */
+/** 보기 방식(선수 목록, 표, 뎁스 차트) 단추. 전술판은 위쪽 메뉴의 제 화면으로 나갔다 */
 const VIEW_OPTIONS = [
-  { value: 'table', label: '표' },
+  { value: 'list', label: '선수 목록', tip: '선수 한 명을 한 줄로: 가장 맞는 역할과 적합도, 강점, 성장 여지, 계약' },
+  { value: 'table', label: '표', tip: '모든 능력치를 한 표로' },
   { value: 'depth', label: '뎁스 차트' }
 ] as const
+
+/**
+ * 찾는 말에 맞는 줄만 남긴다: 이름은 띄어쓰기·악센트·초성을 가리지 않고 맞추고(nameSearch), 고유 번호(네 자리 이상)도 받는다.
+ * 이름이 아니면 칸의 글자(포지션, 역할 이름)에서 찾는다. 찾는 말이 비면 그대로 돌려준다. 표와 선수 목록이 같은 규칙을 쓴다.
+ */
+function matchRows(list: PlayerRow[], query: string): PlayerRow[] {
+  const needle = query.trim().toLowerCase()
+  if (needle === '') return list
+  const parsed = parseNameQuery(query)
+  const index = nameIndexFor(list, list.map((row) => row.name))
+  const folded = foldName(query)
+  return list.filter((row, k) => {
+    if (parsed?.kind === 'uid') return row.idx === parsed.uid
+    if (parsed && matchName(index, k, parsed) > 0) return true
+    if (folded !== '' && Object.values(row.cells).some((cell) => foldName(cell.raw).includes(folded))) return true
+    return Object.values(row.cells).some((cell) => cell.raw.toLowerCase().includes(needle))
+  })
+}
 
 /** 능력치 칩의 네 단계 범례: 범위와 뜻 낱말(뜻은 풍선) */
 const LEGEND = [
@@ -139,7 +160,7 @@ export function Squad(props: {
   const connectLabel = linkView.kind === 'noTeam' ? '내 팀 확인' : '세이브 고르기'
   // 보기 방식·포지션·검색어·진단·가린 열 묶음·정렬은 화면 밖 저장소가 가진다: 다른 화면에 갔다 와도, 게임이 3분마다 값을 다시 보내도 그대로다
   const [screen, patch] = useScreen(squadScreen)
-  const { view, query, sort, hiddenGroups, insightsOpen: showInsights } = screen
+  const { view, query, sort, hiddenGroups, insightsOpen: showInsights, listSort, listFilter } = screen
   const posView = screen.positionView as PositionView
   /** 열 보기(능력치, 계약, 모든 열): 가린 열 묶음이 어느 보기와 같은지. 어느 것과도 다르면 처음 모양(능력치)으로 본다 */
   const columnView: SquadView = squadViewOf(hiddenGroups) ?? 'attributes'
@@ -195,21 +216,7 @@ export function Squad(props: {
   }, [fitted, request])
 
   // 이 표에서 찾기: 이름은 띄어쓰기·악센트·초성을 가리지 않고 맞추고(nameSearch), 고유 번호(네 자리 이상)도 받는다. 이름이 아니면 칸의 글자(포지션, 역할 이름)에서 찾는다
-  const rows = useMemo(() => {
-    if (!shown) return []
-    const needle = query.trim().toLowerCase()
-    if (needle === '') return sortRows(shown.rows, sort)
-    const parsed = parseNameQuery(query)
-    const index = nameIndexFor(shown.rows, shown.rows.map((row) => row.name))
-    const folded = foldName(query)
-    const filtered = shown.rows.filter((row, k) => {
-      if (parsed?.kind === 'uid') return row.idx === parsed.uid
-      if (parsed && matchName(index, k, parsed) > 0) return true
-      if (folded !== '' && Object.values(row.cells).some((cell) => foldName(cell.raw).includes(folded))) return true
-      return Object.values(row.cells).some((cell) => cell.raw.toLowerCase().includes(needle))
-    })
-    return sortRows(filtered, sort)
-  }, [shown, query, sort])
+  const rows = useMemo(() => (shown ? sortRows(matchRows(shown.rows, query), sort) : []), [shown, query, sort])
 
   // 진단과 보강할 자리 고르기가 쓰는 전술 분석(주전·후보·보강 필요도). 전술판과 영입 후보 화면도 같은 계산을 쓴다
   const formation = FORMATION_BY_ID[settings.formation] ?? FORMATIONS[0]
@@ -232,6 +239,19 @@ export function Squad(props: {
     () => (snapshot?.ok ? buildInsights(snapshot, analysis, formation.label) : []),
     [snapshot, analysis, formation.label]
   )
+
+  // 선수 목록: 선수마다 한 줄 카드의 값(가장 맞는 역할, 강점, 성장 여지, 계약)과 맨 위 요약 네 칸
+  const listItems = useMemo(() => (snapshot?.ok ? buildSquadList(snapshot, settings.roleWeights, analysis) : []), [snapshot, settings.roleWeights, analysis])
+  const summary = useMemo(() => squadSummary(listItems, analysis), [listItems, analysis])
+  /** 찾는 말, 줄 묶음 칩, 요약 칸의 걸러 보기를 지나 줄 세운 선수들 */
+  const listShown = useMemo(() => {
+    if (!fitted) return []
+    const matched = new Set(matchRows(fitted.rows, query).map((row) => row.idx))
+    return arrangeSquadList(
+      listItems.filter((item) => matched.has(item.uid)),
+      { filter: listFilter, sort: listSort, line: posView === 'all' ? 'all' : posView }
+    )
+  }, [fitted, listItems, query, listFilter, listSort, posView])
 
   // 보강할 자리: 전술판, 영입 후보와 함께 쓰는 자리 저장소에서 읽는다(포메이션이 다르면 낡은 참조라 가장 급한 자리를 보이고, 영입 후보가 한 줄로 알린다)
   const slot = useMemo(() => (analysis ? resolveSlot(choice, analysis.groups, analysis.groupsByNeed, formation.id) : null), [analysis, choice, formation.id])
@@ -327,9 +347,10 @@ export function Squad(props: {
         <div className="spacer" />
         {fitted && (
           <span className="page-sub num">
-            {view !== 'table' || rows.length === fitted.rows.length
-              ? `선수 ${fitted.rows.length}명`
-              : `${fitted.rows.length}명 중 ${rows.length}명`}
+            {(() => {
+              const shownCount = view === 'table' ? rows.length : view === 'list' ? listShown.length : fitted.rows.length
+              return shownCount === fitted.rows.length ? `선수 ${fitted.rows.length}명` : `${fitted.rows.length}명 중 ${shownCount}명`
+            })()}
           </span>
         )}
         {analysis && (
@@ -357,6 +378,38 @@ export function Squad(props: {
           </span>
         )}
       </PageHead>
+
+      {view === 'list' && (
+        <>
+          <div className="toolbar">
+            <label className="search-box">
+              <Search size={15} />
+              <input className="field" type="search" placeholder="이름, 포지션, 역할 찾기" aria-label="선수 찾기" value={query} onChange={(event) => patch({ query: event.target.value })} />
+            </label>
+            <div className="chips" role="group" aria-label="줄 묶음">
+              <button className="chip" aria-pressed={posView === 'all'} data-tip="모든 선수를 봅니다." onClick={() => setPosView('all')}>
+                전체 <span className="num faint">{listItems.length}</span>
+              </button>
+              {POSITION_GROUPS.map((group) => (
+                <button key={group.id} className="chip" aria-pressed={posView === group.id} data-tip={`${group.label} 선수만 봅니다.`} onClick={() => setPosView(group.id)}>
+                  {group.label} <span className="num faint">{listItems.filter((item) => item.line === group.id).length}</span>
+                </button>
+              ))}
+            </div>
+            <label className="sl-sort">
+              <span>정렬</span>
+              <select className="field" aria-label="선수 목록 정렬" value={listSort} onChange={(event) => patch({ listSort: event.target.value as SquadSort })}>
+                {SQUAD_SORTS.map((each) => (
+                  <option key={each.value} value={each.value}>
+                    {each.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {fitted && <SquadSummaryTiles summary={summary} filter={listFilter} onFilter={(next) => patch({ listFilter: next })} />}
+        </>
+      )}
 
       {view === 'table' && (
         <div className="toolbar">
@@ -422,6 +475,31 @@ export function Squad(props: {
           <div className="table-empty">
             <Loading busy what={view === 'depth' ? '뎁스 차트' : '선수 목록'} />
           </div>
+        )}
+        {view === 'list' && fitted && (
+          <SquadList
+            items={listShown}
+            openUid={openUid}
+            onOpen={pick}
+            empty={
+              query.trim() ? (
+                <EmptyState reason="filtered" title={`“${query}”에 맞는 선수가 없습니다`} body="다른 이름이나 포지션으로 찾아보세요." action={{ label: '검색어 지우기', onClick: () => patch({ query: '' }) }} />
+              ) : (
+                <EmptyState
+                  reason="filtered"
+                  title="조건에 맞는 선수가 없습니다"
+                  body="줄 묶음과 요약 칸에서 고른 조건을 풀면 모든 선수를 봅니다."
+                  action={{
+                    label: '모든 선수 보기',
+                    onClick: () => {
+                      setPosView('all')
+                      patch({ listFilter: 'all' })
+                    }
+                  }}
+                />
+              )
+            }
+          />
         )}
         {view === 'table' && fitted && rows.length > 0 && (
           <PlayerTable

@@ -62,7 +62,7 @@ export default {
       name: 'squad-sticky-name',
       viewport: '1304x800',
       steps: [
-        { goto: '/#squad' },
+        { goto: '/?view=table#squad' },
         { assert: "document.querySelectorAll('.ptable tbody tr.row').length > 5", message: '스쿼드 표에 선수 줄이 그려졌다' },
         { measure: 'squad-before-scroll' },
         { wheel: { selector: '.table-scroll', deltaX: 600 } },
