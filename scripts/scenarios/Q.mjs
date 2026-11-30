@@ -9,6 +9,7 @@
 */
 
 import { readFileSync } from 'node:fs'
+import { HAS_SCORE_BLOCK, SCORE_CENTERED } from '../scenario-checks.mjs'
 
 /** 화면 안에서 재는 식(scripts/ui-audit.js)을 그대로 읽어 단언 안에서 돌린다 */
 const AUDIT_SOURCE = readFileSync(new URL('../ui-audit.js', import.meta.url), 'utf8')
@@ -59,6 +60,7 @@ const keys = [
         message: '점수 색 칸의 색이 보이는 숫자와 맞고(80 이상, 70 이상, 그 아래), 붉은 칸에는 약한 자리 표지가 있다'
       },
       { assert: `[...${ROWS}].every((row) => row.querySelectorAll('.attr-pill').length <= 3 && [...row.querySelectorAll('.attr-pill .attr-chip')].every((chip) => Number(chip.textContent) >= 11))`, message: '강점은 셋까지이고 11 이상인 능력치다' },
+      { assert: `${HAS_SCORE_BLOCK} && ${SCORE_CENTERED}`, message: '스쿼드 선수 목록: 점수 색 칸의 숫자가 칸 한가운데에 있다(한쪽으로 쏠리지 않는다)' },
       {
         assert: `[...${ROWS}].every((row) => { const box = row.querySelector('.sl-chips').getBoundingClientRect(); return [...row.querySelectorAll('.attr-pill')].every((chip) => { const b = chip.getBoundingClientRect(); return b.top >= box.bottom || (b.left >= box.left - 0.5 && b.right <= box.right + 0.5) }) })`,
         message: '강점 칩이 중간에서 잘리지 않는다(칸에 다 못 들어가는 칩은 통째로 가려진다)'

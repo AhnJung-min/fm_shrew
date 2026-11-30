@@ -217,7 +217,8 @@
 .tg-search {
   margin-top: 10px;
 }
-.tg-search .field {
+/* 찾기 칸의 기본 폭(220px, .search-box .field)과 같은 세기로 겨루지 않게 한 단 더 세게 적는다 */
+.tg-search.search-box .field {
   width: 100%;
 }
 .tg-reset {

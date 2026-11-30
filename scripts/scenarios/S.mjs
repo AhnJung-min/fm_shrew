@@ -10,6 +10,8 @@
   '항상 위에 두기'는 사용자 결정으로 뺀 기능이다(2026-11-30). 설정의 켬/끔과 머리의 단추가 없는지만 본다(shell-no-pin).
 */
 
+import { HAS_SCORE_BLOCK, SCORE_CENTERED } from '../scenario-checks.mjs'
+
 const SIZES = ['1304x800', '960x700']
 
 /** 메뉴 줄을 보는 여섯 상태(연결 단추의 말은 lib/linkState.ts의 linkViewOf가 정한다) */
@@ -423,6 +425,7 @@ const firstRun = [
         assert: "document.querySelectorAll('.rec-card .rec-total.score-block').length === document.querySelectorAll('.rec-card').length && document.querySelectorAll('.rec-card').length > 0",
         message: '영입 추천 줄마다 점수 색 칸이 하나씩 있다'
       },
+      { assert: `${HAS_SCORE_BLOCK} && ${SCORE_CENTERED}`, message: '대시보드: 점수 색 칸의 숫자가 칸 한가운데에 있다(한쪽으로 쏠리지 않는다)' },
       {
         assert: "[...document.querySelectorAll('.rec-total')].every((el) => getComputedStyle(el).fontWeight === '800' && /추천 점수 \\d+점, (강력 추천|추천|고려|보류)/.test(el.getAttribute('data-tip')))",
         message: '점수 숫자는 가장 굵은 800이고, 색 칸의 등급은 풍선에 낱말로 적혀 있다(색만으로 알리지 않는다)'

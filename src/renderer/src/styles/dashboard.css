@@ -330,71 +330,11 @@
   letter-spacing: 0;
 }
 
-/* 영입 추천 */
-.rec-slot {
-  max-width: 68ch;
-  font-size: var(--fs-body);
-}
-.rec-cards {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  gap: var(--sp-3);
-}
-.rec-card {
-  display: grid;
-  gap: var(--sp-2);
-  padding: 14px 16px;
-  border-radius: var(--radius-m);
-  background: var(--raised);
-}
-.rec-top {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.rec-who {
-  flex: 1;
-  display: grid;
-  min-width: 0;
-}
-.rec-who strong {
-  font-size: var(--fs-h3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.rec-who span {
-  font-size: var(--fs-small);
-}
-/* 카드 오른쪽 위의 점수: 표의 점수 칸(ScoreCell)과 같은 부품을 전광판 숫자로 키우고 그 아래에 등급 태그를 둔다. 숫자에는 색을 입히지 않는다 */
-.rec-total {
-  display: grid;
-  justify-items: end;
-}
-.rec-total .score-cell {
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-}
-.rec-total .score-cell-value {
-  font-size: var(--fs-score);
-  letter-spacing: -0.03em;
-  line-height: 1.05;
-}
 /* 임대 복귀 표지 한 쌍: 태그(임대 복귀)와 추정 태그가 붙어 다닌다 */
 .dash-loan {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1);
-}
-.rec-club {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  font-size: 14px;
 }
 
 @media (max-width: 1100px) {

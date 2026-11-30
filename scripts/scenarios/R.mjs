@@ -10,6 +10,7 @@
 */
 
 import { readFileSync } from 'node:fs'
+import { HAS_SCORE_BLOCK, SCORE_CENTERED } from '../scenario-checks.mjs'
 
 /** 화면 안에서 재는 식(scripts/ui-audit.js)을 그대로 읽어 단언 안에서 돌린다 */
 const AUDIT_SOURCE = readFileSync(new URL('../ui-audit.js', import.meta.url), 'utf8')
@@ -74,6 +75,7 @@ const keys = [
       // 띠와 줄
       { assert: `(() => { const scores = ${SCORES}; return scores.every((score, i) => i === 0 || score <= scores[i - 1]) })()`, message: '띠가 가장 높고 줄은 추천 점수가 높은 순이다' },
       { assert: `[...${ROWS}].map((row) => row.querySelector('.tg-rank').textContent.trim()).join() === [...${ROWS}].map((_, i) => String(i + 2)).join()`, message: '줄의 순위는 2부터 차례대로다' },
+      { assert: `${HAS_SCORE_BLOCK} && ${SCORE_CENTERED}`, message: '영입 후보: 점수 색 칸의 숫자가 칸 한가운데에 있다(한쪽으로 쏠리지 않는다)' },
       { assert: `${BEST}.querySelector('.tg-best-label').textContent.trim() === '가장 추천' && ${BEST}.querySelector('.ui-tag') !== null && ${BEST}.querySelector('.tg-best-say').textContent.trim().length > 5`, message: '띠에 가장 추천, 등급, 한 줄 평가가 있다' },
       { assert: `[...${BEST}.querySelectorAll('.tg-best-why li')].map((li) => li.firstChild.textContent.trim()).join() === '주전 대비,이적료,주급'`, message: '띠의 까닭은 주전 대비, 이적료, 주급이다' },
       { assert: `${BEST}.querySelectorAll('.attr-pill').length <= 3 && [...${BEST}.querySelectorAll('.attr-pill .attr-chip')].every((chip) => Number(chip.textContent) >= 11)`, message: '띠의 강점은 셋까지이고 11 이상인 능력치다' },

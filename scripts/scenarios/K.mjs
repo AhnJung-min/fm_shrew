@@ -9,6 +9,7 @@
 */
 
 import { readFileSync } from 'node:fs'
+import { HAS_SCORE_BLOCK, SCORE_CENTERED } from '../scenario-checks.mjs'
 
 /** 화면 안에서 재는 식(scripts/ui-audit.js)을 그대로 읽어 단언 안에서 돌린다 */
 const AUDIT_SOURCE = readFileSync(new URL('../ui-audit.js', import.meta.url), 'utf8')
@@ -65,6 +66,7 @@ const keys = [
       { assert: `${NAV_CURRENT} === 'tactics' && document.querySelector('.nav-item[data-route="tactics"] .nav-label').textContent.trim() === '전술판'`, message: '위쪽 메뉴에 전술판 탭이 있고 지금 화면이다' },
       { assert: "[...document.querySelectorAll('.nav .nav-item')].map((el) => el.dataset.route).join() === 'dashboard,tactics,squad,targets,compare,editor,backups'", message: '탭 차례는 대시보드, 전술판, 스쿼드, 영입 후보, 선수 비교, 에디터, 백업이다' },
       { assert: "document.querySelector('.page-head h1').textContent.trim() === '전술판' && document.querySelectorAll('h1').length === 1", message: '화면 제목(h1)은 전술판 하나다' },
+      { assert: `${HAS_SCORE_BLOCK} && ${SCORE_CENTERED}`, message: '전술판: 점수 색 칸의 숫자가 칸 한가운데에 있다(한쪽으로 쏠리지 않는다)' },
       { measure: { name: 'slots-1304', eval: SLOTS_LAYOUT } },
       { assert: `${SLOTS_LAYOUT}.count === 11 && ${SLOTS_LAYOUT}.inside && !${SLOTS_LAYOUT}.overlap`, message: '자리 열하나가 경기장 안에 온전히 있고 서로 겹치지 않는다' },
       { assert: "[...document.querySelectorAll('.tb-name')].every((el) => el.scrollWidth <= el.clientWidth + 1)", message: '선수 이름이 하나도 잘리지 않는다' },
