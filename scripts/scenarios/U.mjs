@@ -1,5 +1,6 @@
 /*
-  단위 U(FM26 역할 체계의 화면: 전술판의 국면 보기와 두 국면의 역할 고르기, 주 전술을 쓰는 화면들, 역할 가중치, 설정 이전 알림, 세이브 버전 확인)의 시나리오.
+  단위 U(FM26 역할 체계의 화면: 전술판의 국면 보기와 두 국면의 역할 고르기, 주 전술을 쓰는 화면들, 역할 가중치, 설정 이전 알림, 세이브 버전 확인,
+  전술 묶음 줄과 전술 편집 화면, 전술 추천 창, 가중치 묶음 내보내기와 가져오기)의 시나리오.
   scripts/ui-shots.mjs의 run이 읽는다.
     node scripts/ui-shots.mjs run scripts/scenarios/U.mjs --url http://127.0.0.1:<포트> --out <폴더> [--only 이름,이름]
   이름이 fm26-로 시작하는 것은 단언이고, photo-로 시작하는 것은 증거 사진이다. 단언이 하나라도 틀리면 이 명령은 0이 아닌 값으로 끝난다.
@@ -40,6 +41,13 @@ const SET_SELECT = (selectExpr, valueExpr) => `(() => {
 })()`
 /** 옆 패널의 국면별 역할 고르기 칸(0 = 공 소유 시, 1 = 공 미소유 시) */
 const PHASE_SELECT = (at) => `document.querySelectorAll('.sp-phase')[${at}].querySelector('select')`
+
+/** 전술 편집 화면이 열렸다(칸 격자와 자리 열하나) */
+const EDITOR_READY = { wait: { until: "document.querySelector('.te-grid') !== null && document.querySelectorAll('.te-slot').length === 11", timeout: 8000 } }
+/** 편집 화면의 저장 단추 */
+const SAVE_BUTTON = "document.querySelector('.te .sp-foot .btn.primary')"
+/** 편집 화면에서 고른 자리의 역할 고르기 칸 */
+const PICKED_ROLE = "document.querySelector('.te-card[aria-label=\"고른 자리\"] select')"
 
 const keys = [
   {
@@ -131,7 +139,7 @@ const keys = [
       // 고치지 않은 전술은 묻지 않고 바뀐다
       { eval: SET_SELECT("document.querySelector('select[aria-label=\"포메이션\"]')", "'4-3-3'") },
       { wait: { until: "document.querySelector('select[aria-label=\"포메이션\"]').value === '4-3-3' && document.querySelectorAll('.tb-slot').length === 11", timeout: 5000 } },
-      { assert: "document.querySelector('.float-dialog') === null && document.querySelector('dialog[open]') === null", message: '고치지 않은 전술은 묻지 않고 포메이션을 바꾼다' },
+      { assert: "document.querySelector('dialog[open]') === null", message: '고치지 않은 전술은 묻지 않고 포메이션을 바꾼다' },
       // 역할을 하나 바꾼 뒤에는 묻는다
       { click: '.tb-slot[data-label="중앙 수비 1"]' },
       { wait: { until: "document.querySelectorAll('.sp-phase select').length === 2" } },
@@ -277,6 +285,258 @@ const keys = [
     ]
   },
   {
+    // 전술 묶음 줄: 저장한 전술(처음에는 주 전술 하나)과 전술을 고치고 만들고 추천받는 단추가 경기장 위에 있다
+    name: 'fm26-set-bar',
+    viewport: '1304x800',
+    steps: [
+      ...FRESH(url('tactics', FM26)),
+      BOARD_READY,
+      { assert: "document.querySelectorAll('.ts-chip').length === 1 && document.querySelector('.ts-chip').getAttribute('aria-pressed') === 'true' && document.querySelector('.ts-chip .ts-main').textContent.trim() === '주 전술'", message: '저장한 전술이 하나이고 그것이 주 전술이다' },
+      { assert: "[...document.querySelectorAll('.ts-acts .btn')].map((el) => el.textContent.trim()).join() === '전술 편집,새 전술,전술 추천'", message: '전술 편집, 새 전술, 전술 추천 단추가 있다' },
+      { assert: "document.querySelector('.ts-remove') === null", message: '하나뿐인 전술에는 지우기 단추가 없다' },
+      { assert: 'document.documentElement.scrollHeight <= window.innerHeight + 1', message: '1304×800에서 화면이 스크롤하지 않는다' }
+    ]
+  },
+  {
+    // 전술 편집: 자리를 골라 빈 칸으로 옮기고, 역할과 이름을 바꾸고, 되돌리고, 저장하면 전술판에 그대로 보인다
+    name: 'fm26-editor-save',
+    viewport: '1304x800',
+    steps: [
+      ...FRESH(url('tactics', FM26)),
+      BOARD_READY,
+      { click: { selector: '.ts-acts .btn', text: '전술 편집' } },
+      EDITOR_READY,
+      { assert: "document.querySelector('.te-head .sp-label').textContent.trim() === '전술 편집' && document.querySelector('.te-state .sp-label').textContent.trim() === '고친 것 없음'", message: '편집 화면이 열리고 아직 고친 것이 없다' },
+      { assert: `${SAVE_BUTTON}.disabled === true && document.querySelectorAll('.te-slot').length === 11`, message: '고친 것이 없으면 저장 단추가 꺼져 있고 자리는 열하나다' },
+      { assert: "document.querySelector('.te-free') === null", message: '자리를 고르기 전에는 옮길 칸이 켜지지 않는다' },
+      { click: '.te-slot[data-label="중앙 수비 1"]' },
+      { wait: { until: "document.querySelector('.te-slot[data-label=\"중앙 수비 1\"]').getAttribute('aria-pressed') === 'true' && document.querySelectorAll('.te-free').length > 5" } },
+      { assert: "[...document.querySelectorAll('.te-free')].every((el) => !el.getAttribute('aria-label').includes('골키퍼'))", message: '골키퍼 칸으로는 옮길 수 없다' },
+      { eval: "window.__left = document.querySelector('.te-slot[data-label=\"중앙 수비 1\"]').getBoundingClientRect().left; true" },
+      { click: '.te-free[aria-label*="중앙 수비 칸으로"]' },
+      { wait: { until: "document.querySelector('.te-slot[data-label=\"중앙 수비 1\"]').getBoundingClientRect().left > window.__left + 20" } },
+      { assert: `document.querySelector('.te-state .sp-label').textContent.trim() === '저장 전' && ${SAVE_BUTTON}.disabled === false`, message: '자리를 옮기면 저장 전이 되고 저장 단추가 켜진다' },
+      { assert: "document.querySelectorAll('.te-slot').length === 11", message: '자리를 옮겨도 자리는 열하나다' },
+      // 되돌리면 제자리로 가고 다시 '고친 것 없음'
+      { click: { selector: '.te-state .btn', text: '되돌리기' } },
+      { wait: { until: "Math.abs(document.querySelector('.te-slot[data-label=\"중앙 수비 1\"]').getBoundingClientRect().left - window.__left) < 2" } },
+      { assert: "document.querySelector('.te-state .sp-label').textContent.trim() === '고친 것 없음'", message: '되돌리면 고친 것이 없어진다' },
+      // 역할을 바꾸고 이름을 고친다(되돌린 뒤에도 그 자리가 골라져 있다)
+      { assert: "document.querySelector('.te-slot[data-label=\"중앙 수비 1\"]').getAttribute('aria-pressed') === 'true'", message: '되돌려도 고른 자리는 그대로다' },
+      { wait: { until: `${PICKED_ROLE} !== null` } },
+      { eval: `window.__role = [...${PICKED_ROLE}.options].find((option) => option.value !== ${PICKED_ROLE}.value); window.__roleName = window.__role.textContent.trim(); true` },
+      { eval: SET_SELECT(PICKED_ROLE, 'window.__role.value') },
+      { wait: { until: "document.querySelector('.te-slot[data-label=\"중앙 수비 1\"] .te-role').textContent.trim() === window.__roleName" } },
+      {
+        eval: `(() => {
+          const field = document.querySelector('.te-name-field')
+          field.focus()
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, '내 전술')
+          field.dispatchEvent(new Event('input', { bubbles: true }))
+          field.blur()
+        })()`
+      },
+      { wait: { until: "document.querySelector('.te-name-field').value === '내 전술'" } },
+      { wait: { until: "document.querySelector('.te-preview') !== null && /주전 적합도 평균이 [\\d.]+점/.test(document.querySelector('.te-preview').textContent)", timeout: 6000 } },
+      { assert: "document.querySelector('.te-slot .te-fit-num') !== null", message: '미리 보기를 받으면 자리마다 주전과 적합도가 보인다' },
+      { click: `${'.te .sp-foot .btn.primary'}` },
+      { wait: { until: "document.querySelector('.te-grid') === null && document.querySelector('.tb-slot') !== null", timeout: 6000 } },
+      { assert: "document.querySelector('.ts-chip .ts-name').textContent.trim() === '내 전술'", message: '저장하면 전술 묶음 줄에 고친 이름이 보인다' },
+      { assert: "[...document.querySelectorAll('.tb-slot')].some((el) => el.querySelector('.tb-pos').textContent.trim() === window.__roleName)", message: '저장한 역할이 전술판에 보인다' },
+      { assert: "document.querySelectorAll('.tb-slot').length === 11 && document.querySelectorAll('.tb-slot[aria-pressed=\"true\"]').length === 1", message: '전술판에 자리가 열하나이고 자리 하나가 골라져 있다' }
+    ]
+  },
+  {
+    // 초안은 저장하거나 버릴 때까지 남는다: 다른 화면에 갔다 와도 그대로이고, 고친 것을 버릴 때는 먼저 묻는다
+    name: 'fm26-editor-draft',
+    viewport: '1304x800',
+    steps: [
+      ...FRESH(url('tactics', FM26)),
+      BOARD_READY,
+      { eval: "window.__before = [...document.querySelectorAll('.tb-slot')].map((el) => el.querySelector('.tb-pos').textContent.trim()).join(); true" },
+      { click: { selector: '.ts-acts .btn', text: '전술 편집' } },
+      EDITOR_READY,
+      { click: { selector: '.te-card .segmented button', text: '공 미소유 시' } },
+      { click: '.te-slot[data-label="왼쪽 공격"]' },
+      { wait: { until: `${PICKED_ROLE} !== null` } },
+      { eval: `window.__role = [...${PICKED_ROLE}.options].find((option) => option.value !== ${PICKED_ROLE}.value); true` },
+      { eval: SET_SELECT(PICKED_ROLE, 'window.__role.value') },
+      { wait: { until: "document.querySelector('.te-state .sp-label').textContent.trim() === '저장 전'" } },
+      { click: '.nav-item[data-route="dashboard"]' },
+      { wait: { until: "document.querySelector('.dash-top') !== null", timeout: 8000 } },
+      { click: '.nav-item[data-route="tactics"]' },
+      EDITOR_READY,
+      { assert: "document.querySelector('.te-state .sp-label').textContent.trim() === '저장 전' && document.querySelector('.te-card .segmented button[aria-pressed=\"true\"]').textContent.trim() === '공 미소유 시'", message: '다른 화면에 갔다 와도 초안과 고치던 국면이 그대로다' },
+      { assert: "document.querySelector('.te-slot[aria-pressed=\"true\"]')?.dataset.label === '왼쪽 공격'", message: '고른 자리도 그대로다' },
+      // 버리기: 먼저 묻고, 취소하면 그대로, 버리면 전술은 고치기 전 그대로다
+      { click: { selector: '.te .sp-foot .btn', text: '버리기' } },
+      { wait: { until: "document.querySelector('dialog[open]') !== null" } },
+      { click: { selector: 'dialog[open] .btn', text: '취소' } },
+      { wait: { until: "document.querySelector('dialog[open]') === null" } },
+      { assert: "document.querySelector('.te-grid') !== null", message: '취소하면 편집 화면이 그대로다' },
+      { click: { selector: '.te .sp-foot .btn', text: '버리기' } },
+      { wait: { until: "document.querySelector('dialog[open]') !== null" } },
+      { click: { selector: 'dialog[open] .btn', text: '버리기' } },
+      { wait: { until: "document.querySelector('.te-grid') === null && document.querySelector('.tb-slot') !== null", timeout: 6000 } },
+      { assert: "[...document.querySelectorAll('.tb-slot')].map((el) => el.querySelector('.tb-pos').textContent.trim()).join() === window.__before", message: '버리면 전술은 고치기 전 그대로다' }
+    ]
+  },
+  {
+    // 새 전술: 지금 전술을 복사해 시작하고, 포메이션에서 다시 놓고, 저장하면 주 전술이 된다. 다른 전술을 누르면 그것이 주 전술이 되고, 주 전술이 아닌 전술은 지울 수 있다
+    name: 'fm26-new-tactic',
+    viewport: '1304x800',
+    steps: [
+      ...FRESH(url('tactics', FM26)),
+      BOARD_READY,
+      { click: { selector: '.ts-acts .btn', text: '새 전술' } },
+      EDITOR_READY,
+      { assert: `document.querySelector('.te-head .sp-label').textContent.trim() === '새 전술 만들기' && ${SAVE_BUTTON}.textContent.trim() === '저장하고 주 전술로 쓰기' && ${SAVE_BUTTON}.disabled === false`, message: '새 전술은 바로 저장할 수 있고 저장하면 주 전술이 된다고 적혀 있다' },
+      { eval: SET_SELECT("document.querySelector('.te-card[aria-label=\"다시 시작하기\"] select')", "'4-4-2'") },
+      { wait: { until: "[...document.querySelectorAll('.te-slot')].filter((el) => el.dataset.label.startsWith('최전방')).length === 2" } },
+      { assert: "document.querySelector('.te-notice') !== null && document.querySelector('.te-notice').textContent.includes('4-4-2')", message: '포메이션에서 다시 놓았다고 알린다' },
+      { click: '.te .sp-foot .btn.primary' },
+      { wait: { until: "document.querySelector('.te-grid') === null && document.querySelectorAll('.ts-chip').length === 2", timeout: 6000 } },
+      { assert: "document.querySelectorAll('.ts-chip')[1].getAttribute('aria-pressed') === 'true' && document.querySelectorAll('.ts-chip')[0].getAttribute('aria-pressed') === 'false'", message: '새 전술이 주 전술이 됐다' },
+      { wait: { until: "document.querySelector('select[aria-label=\"포메이션\"]').value === '4-4-2' && document.querySelectorAll('.tb-slot').length === 11", timeout: 6000 } },
+      // 다른 전술을 누르면 그 전술이 주 전술이 된다
+      { click: { selector: '.ts-chip', nth: 0 } },
+      { wait: { until: "document.querySelectorAll('.ts-chip')[0].getAttribute('aria-pressed') === 'true' && document.querySelector('select[aria-label=\"포메이션\"]').value === '4-2-3-1'", timeout: 6000 } },
+      // 주 전술이 아닌 전술은 묻고 지운다
+      { assert: "document.querySelectorAll('.ts-remove').length === 1", message: '주 전술이 아닌 전술에만 지우기 단추가 있다' },
+      { click: '.ts-remove' },
+      { wait: { until: "document.querySelector('dialog[open]') !== null" } },
+      { click: { selector: 'dialog[open] .btn', text: '전술 지우기' } },
+      { wait: { until: "document.querySelectorAll('.ts-chip').length === 1", timeout: 6000 } },
+      { assert: "document.querySelector('.ts-chip').getAttribute('aria-pressed') === 'true'", message: '남은 전술이 주 전술이다' }
+    ]
+  },
+  {
+    // 전술은 세 개까지: 꽉 찬 뒤 새 전술을 만들면 저장할 때 지울 전술을 고른다
+    name: 'fm26-three-tactics',
+    viewport: '1304x800',
+    steps: [
+      ...FRESH(url('tactics', FM26)),
+      BOARD_READY,
+      ...[2, 3].flatMap((count) => [
+        { click: { selector: '.ts-acts .btn', text: '새 전술' } },
+        EDITOR_READY,
+        { click: '.te .sp-foot .btn.primary' },
+        { wait: { until: `document.querySelector('.te-grid') === null && document.querySelectorAll('.ts-chip').length === ${count}`, timeout: 6000 } }
+      ]),
+      { click: { selector: '.ts-acts .btn', text: '새 전술' } },
+      EDITOR_READY,
+      { assert: "[...document.querySelectorAll('.te-field-name')].some((el) => el.textContent.includes('저장하면 지울 전술'))", message: '전술이 세 개면 저장할 때 지울 전술을 고르게 한다' },
+      { click: '.te .sp-foot .btn.primary' },
+      { wait: { until: "document.querySelector('.te-grid') === null && document.querySelectorAll('.ts-chip').length === 3", timeout: 6000 } },
+      { assert: "document.querySelectorAll('.ts-chip[aria-pressed=\"true\"]').length === 1", message: '저장한 뒤에도 전술은 세 개이고 주 전술은 하나다' }
+    ]
+  },
+  {
+    // 전술 추천: 늘 같은 말을 위에 적고, 한 자리 제안을 넣어 보면 그 제안이 든 초안으로 편집 화면이 열린다
+    name: 'fm26-recommend',
+    viewport: '1304x800',
+    steps: [
+      ...FRESH(url('tactics', FM26)),
+      BOARD_READY,
+      { click: { selector: '.ts-acts .btn', text: '전술 추천' } },
+      { wait: { until: "document.querySelector('dialog[open] .tr-row') !== null", timeout: 12000 } },
+      { assert: "document.querySelector('dialog[open]').textContent.includes('선수에게 맞는 전술이라는 뜻이지, 강한 전술이라는 뜻은 아닙니다.')", message: '추천의 뜻을 적은 말이 위에 있다' },
+      { assert: "[...document.querySelectorAll('dialog[open] .tr-title')].map((el) => el.textContent.trim()).join() === '이 전술에서 한 자리의 역할만 바꿔 보기,포메이션을 바꿔 견주기'", message: '한 자리 제안과 포메이션 순위가 있다' },
+      { assert: "[...document.querySelectorAll('dialog[open] .tr-row')].some((row) => row.textContent.includes('지금 전술')) && [...document.querySelectorAll('dialog[open] .tr-gain')].every((el) => el.textContent.includes('주전 전력 합'))", message: '순위에 지금 전술이 있고 줄마다 주전 전력 합이 적혀 있다' },
+      { assert: "!document.querySelector('dialog[open]').textContent.includes('표준편차') && !document.querySelector('dialog[open]').textContent.includes('σ')", message: '추천 창에 표준편차와 σ가 없다' },
+      { eval: "window.__slot = document.querySelector('dialog[open] .tr-row .tr-name').textContent.trim(); true" },
+      { click: { selector: 'dialog[open] .tr-row .btn', text: '넣어 보기' } },
+      EDITOR_READY,
+      { assert: "document.querySelector('dialog[open]') === null && document.querySelector('.te-state .sp-label').textContent.trim() === '저장 전'", message: '제안을 넣어 보면 창이 닫히고 그 제안이 든 초안으로 편집 화면이 열린다' },
+      { assert: "document.querySelector('.te-slot[aria-pressed=\"true\"]')?.dataset.label === window.__slot", message: '제안한 자리가 골라져 있다' },
+      { click: { selector: '.te .sp-foot .btn', text: '버리기' } },
+      { wait: { until: "document.querySelector('dialog[open]') !== null" } },
+      { click: { selector: 'dialog[open] .btn', text: '버리기' } },
+      { wait: { until: "document.querySelector('.te-grid') === null", timeout: 6000 } },
+      // 다른 포메이션의 추천을 새 전술의 초안으로 연다
+      { click: { selector: '.ts-acts .btn', text: '전술 추천' } },
+      { wait: { until: "[...document.querySelectorAll('dialog[open] .tr-row .btn')].some((el) => el.textContent.trim() === '이 전술로 편집')", timeout: 12000 } },
+      { click: { selector: 'dialog[open] .tr-row .btn', text: '이 전술로 편집' } },
+      EDITOR_READY,
+      { assert: "document.querySelector('.te-head .sp-label').textContent.trim() === '새 전술 만들기'", message: '추천한 전술은 새 전술의 초안으로 열린다(바로 저장하지 않는다)' }
+    ]
+  },
+  {
+    // 게임에서 가져오기: 플러그인이 낮으면 단추가 꺼지고 까닭이 적혀 있다(미리보기의 게임은 옛 플러그인이다)
+    name: 'fm26-import-gate',
+    viewport: '1304x800',
+    steps: [
+      ...FRESH(url('tactics', FM26)),
+      BOARD_READY,
+      { click: { selector: '.ts-acts .btn', text: '전술 편집' } },
+      EDITOR_READY,
+      { assert: "[...document.querySelectorAll('.te .btn')].find((el) => el.textContent.trim() === '게임에서 가져오기').disabled === true", message: '게임 전술을 읽을 수 없으면 가져오기 단추가 꺼져 있다' },
+      { assert: "[...document.querySelectorAll('.te-hint')].some((el) => el.textContent.includes('0.14.0'))", message: '꺼진 까닭(필요한 플러그인 버전)이 그 옆에 적혀 있다' }
+    ]
+  },
+  {
+    // 가중치를 파일로 남기고 불러오기: 가져오기는 먼저 무엇이 바뀌는지 보이고, 합칠지 모두 바꿀지 고른 뒤에만 설정을 바꾼다
+    name: 'fm26-weights-bundle',
+    viewport: '1304x800',
+    steps: [
+      ...FRESH(url('settings', FM26)),
+      { wait: { until: "document.querySelector('.role-tools') !== null", timeout: 6000 } },
+      { eval: "document.querySelector('.role-tools').scrollIntoView(); true" },
+      { click: { selector: '.role-tools-acts .btn', text: '파일에서 가져오기' } },
+      { wait: { until: "document.querySelector('dialog[open] .role-tools-list') !== null", timeout: 6000 } },
+      { assert: "document.querySelectorAll('dialog[open] .role-tools-sub').length === 2 && document.querySelectorAll('dialog[open] .role-tools-list li').length >= 2", message: '바뀌는 역할과 알아 둘 것이 목록으로 보인다' },
+      { assert: "[...document.querySelectorAll('dialog[open] .float-dialog-actions .btn')].map((el) => el.textContent.trim()).join() === '취소,모두 바꾸기,합쳐서 가져오기'", message: '취소, 모두 바꾸기, 합쳐서 가져오기 가운데 고른다' },
+      { assert: "![...document.querySelectorAll('#set-weights select[aria-label=\"역할\"] option')].some((el) => el.textContent.includes('(고침)'))", message: '고르기 전에는 설정이 바뀌지 않았다' },
+      { click: { selector: 'dialog[open] .btn', text: '합쳐서 가져오기' } },
+      { wait: { until: "document.querySelector('dialog[open]') === null && document.querySelector('.role-tools .backup-notice') !== null", timeout: 6000 } },
+      { assert: "[...document.querySelectorAll('#set-weights select[aria-label=\"역할\"] option')].some((el) => el.textContent.includes('(고침)'))", message: '가져온 뒤에는 고친 역할이 표시된다' },
+      { click: { selector: '.role-tools-acts .btn', text: '파일로 내보내기' } },
+      { wait: { until: "document.querySelector('.role-tools .backup-notice') !== null && document.querySelector('.role-tools .backup-notice').textContent.includes('가중치')", timeout: 6000 } }
+    ]
+  },
+  {
+    // 재기: 전술 편집 화면과 전술 추천 창에서 대비 미달 0, 가장 작은 글자 12.5px 이상, 가로 넘침 0
+    name: 'fm26-tools-audit',
+    viewport: '1304x800',
+    steps: THEMES.flatMap((theme) => [
+      ...FRESH(url('tactics', FM26, themeQuery(theme))),
+      BOARD_READY,
+      { click: { selector: '.ts-acts .btn', text: '전술 편집' } },
+      EDITOR_READY,
+      { click: '.te-slot[data-label="중앙 수비 1"]' },
+      { wait: { until: "document.querySelectorAll('.te-free').length > 5" } },
+      { wait: { until: "document.querySelector('.te-slot .te-fit-num') !== null", timeout: 6000 } },
+      { assert: RUN_AUDIT, message: `${theme}: 편집 화면에서 재는 식을 돌렸다` },
+      { measure: { name: `editor-audit-${theme}`, eval: '({ contrastFails: window.__audit.contrastFails, list: window.__audit.contrastFailList, minFontPx: window.__audit.minFontPx, overflowX: window.__audit.overflowX })' } },
+      { assert: 'window.__audit.contrastFails === 0', message: `${theme}: 편집 화면의 글자 대비 4.5 미만이 0이다` },
+      { assert: 'window.__audit.minFontPx >= 12.5 && window.__audit.overflowX === 0', message: `${theme}: 편집 화면의 가장 작은 글자가 12.5px 이상이고 가로 넘침이 없다` },
+      { assert: 'window.__audit.weights.offLadder.length === 0', message: `${theme}: 편집 화면에 굵기가 400·600·700·800 밖인 글자가 없다` },
+      { assert: "document.querySelectorAll('.te [title]').length === 0", message: `${theme}: 편집 화면에 기본 풍선(title)이 없다` },
+      { goto: url('tactics', FM26, themeQuery(theme)), fresh: true },
+      BOARD_READY,
+      { click: { selector: '.ts-acts .btn', text: '전술 추천' } },
+      { wait: { until: "document.querySelector('dialog[open] .tr-row') !== null", timeout: 12000 } },
+      { assert: RUN_AUDIT, message: `${theme}: 추천 창에서 재는 식을 돌렸다` },
+      { assert: 'window.__audit.contrastFails === 0 && window.__audit.minFontPx >= 12.5', message: `${theme}: 추천 창에서 대비 미달 0, 글자 12.5px 이상` }
+    ])
+  },
+  {
+    // 좁은 창: 380×700에서 편집 화면이 가로로 넘치지 않고 자리 열하나가 격자 안에 있다
+    name: 'fm26-editor-narrow',
+    viewport: '380x700',
+    steps: [
+      ...FRESH(url('tactics', FM26)),
+      BOARD_READY,
+      { click: { selector: '.ts-acts .btn', text: '전술 편집' } },
+      EDITOR_READY,
+      { assert: 'document.documentElement.scrollWidth <= window.innerWidth + 1', message: '380×700: 편집 화면이 가로로 넘치지 않는다' },
+      {
+        assert: "(() => { const grid = document.querySelector('.te-grid').getBoundingClientRect(); const slots = [...document.querySelectorAll('.te-slot')]; return slots.length === 11 && slots.every((el) => { const box = el.getBoundingClientRect(); return box.left >= grid.left - 0.5 && box.right <= grid.right + 0.5 }) })()",
+        message: '380×700: 자리 열하나가 격자 안에 있다'
+      }
+    ]
+  },
+  {
     // 옛 14역할로 되돌려 둔 설정(catalog: 'legacy14')에서는 옛 전술판 그대로다: 국면 단추가 없고 역할 고르기가 하나다
     name: 'fm26-legacy-switch',
     viewport: '1304x800',
@@ -345,6 +605,27 @@ const photos = [
     { goto: url('settings', FM26, themeQuery(theme)), fresh: true },
     { wait: { until: "document.querySelector('#set-weights .weights') !== null", timeout: 6000 } },
     { eval: "document.querySelector('#set-weights').scrollIntoView()" }
+  ]),
+  photo('fm26-editor', ['1304x800', '960x700'], (theme) => [
+    ...FRESH(url('tactics', FM26, themeQuery(theme))),
+    BOARD_READY,
+    { click: { selector: '.ts-acts .btn', text: '전술 편집' } },
+    EDITOR_READY,
+    { click: '.te-slot[data-label="중앙 수비 1"]' },
+    { wait: { until: "document.querySelector('.te-slot .te-fit-num') !== null", timeout: 6000 } }
+  ]),
+  photo('fm26-recommend', ['1304x800'], (theme) => [
+    ...FRESH(url('tactics', FM26, themeQuery(theme))),
+    BOARD_READY,
+    { click: { selector: '.ts-acts .btn', text: '전술 추천' } },
+    { wait: { until: "document.querySelector('dialog[open] .tr-row') !== null", timeout: 12000 } }
+  ]),
+  photo('fm26-weights-bundle', ['1304x800'], (theme) => [
+    { goto: url('settings', FM26, themeQuery(theme)), fresh: true },
+    { wait: { until: "document.querySelector('.role-tools') !== null", timeout: 6000 } },
+    { eval: "document.querySelector('.role-tools').scrollIntoView(); true" },
+    { click: { selector: '.role-tools-acts .btn', text: '파일에서 가져오기' } },
+    { wait: { until: "document.querySelector('dialog[open] .role-tools-list') !== null", timeout: 6000 } }
   ]),
   photo('fm26-migration', ['1304x800'], (theme) => [{ goto: url('dashboard', FM26, 'migrated', themeQuery(theme)), fresh: true }, { wait: { until: "document.querySelector('dialog[open]') !== null", timeout: 6000 } }]),
   photo('fm26-save-version', ['1304x800'], (theme) => [{ goto: url('home', FM26, 'oldsave', themeQuery(theme)), fresh: true }, { wait: { until: "document.querySelectorAll('.save-row').length === 3", timeout: 6000 } }])

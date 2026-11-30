@@ -1,0 +1,42 @@
+/* 역할 가중치 묶음의 내보내기와 가져오기(설정의 역할 가중치 구역 아래 카드와 가져오기 창) */
+
+.role-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.role-tools-title {
+  margin: 0;
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-title);
+}
+.role-tools .muted {
+  margin: 0;
+}
+.role-tools-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.role-tools > .backup-notice,
+.role-tools > .chat-caution {
+  margin: 0;
+}
+.role-tools-sub {
+  margin: 12px 0 6px;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-title);
+}
+/* 바뀌는 역할과 알아 둘 것: 길면 여기만 스크롤한다 */
+.role-tools-list {
+  max-height: 30vh;
+  margin: 0 0 12px;
+  padding: 0 0 0 20px;
+  overflow: auto;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-para);
+}
+.role-tools-list li + li {
+  margin-top: 4px;
+}

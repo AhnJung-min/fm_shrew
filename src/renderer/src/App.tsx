@@ -19,6 +19,7 @@ import { playerPanel } from './lib/playerPanel'
 import { isPreview } from './lib/preview'
 import { settingsBus, useSettings } from './lib/settingsBus'
 import { sceneSlot, slotStore } from './lib/slotStore'
+import { tacticDraftStore } from './lib/tacticDraftStore'
 import { tacticContextOf } from './lib/tacticView'
 import { Backups } from './screens/Backups'
 import { Compare } from './screens/Compare'
@@ -124,6 +125,7 @@ export function App() {
     editorStore.scope(savePath)
     compareStore.scope(savePath)
     slotStore.scope(savePath)
+    tacticDraftStore.scope(savePath)
     nav.scope(savePath)
     if (savePath === '') return
     if (lastSave.current !== '' && lastSave.current !== savePath) playerPanel.reset()

@@ -11,6 +11,9 @@ import { ClubLogo } from '@/components/ClubLogo'
 import { MetaLine } from '@/components/MetaLine'
 import { PageHead } from '@/components/shell/PageHead'
 import { SlotPanel } from '@/components/SlotPanel'
+import { TacticEditor } from '@/components/TacticEditor'
+import { TacticRecommend } from '@/components/TacticRecommend'
+import { TacticSetBar } from '@/components/TacticSetBar'
 import { TacticPanel } from '@/components/TacticPanel'
 import { FormationSelect, NeedLegend, TacticsBoard } from '@/components/TacticsBoard'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -24,6 +27,7 @@ import { playerPanel, usePanel, type DrawerBasis } from '@/lib/playerPanel'
 import { targetBasis } from '@/lib/playerSummary'
 import { slotStore, useSlotChoice } from '@/lib/slotStore'
 import { useTacticActions } from '@/lib/tacticActions'
+import { useEditorSession } from '@/lib/tacticDraftStore'
 import { BOARD_CANDIDATES, shownSlot, slotCandidateQuery } from '@/lib/tacticsBoard'
 import { BOARD_VIEW_OPTIONS, boardViewOf, roleOptions, shareText, splitKeys, tacticContextOf, type BoardView } from '@/lib/tacticView'
 import '@/styles/tactics.css'
@@ -73,6 +77,10 @@ export function Tactics(props: {
   const ctx = useMemo(() => tacticContextOf(settings, savePath), [settings, savePath])
   const actions = useTacticActions(settings, ctx, onSettings)
   const [view, setView] = useState<BoardView>(() => readPref(VIEW_PREF, boardViewOf, 'ip'))
+  /** 전술 편집 화면의 초안(편집 중이 아니면 null). 화면 밖 저장소가 쥐어서 다른 화면에 갔다 와도 남는다 */
+  const session = useEditorSession()
+  const editing = session !== null && !ctx.legacy
+  const [recommendOpen, setRecommendOpen] = useState(false)
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [fetched, setFetched] = useState<Fetched | null>(null)
   const [loading, setLoading] = useState(false)
@@ -231,10 +239,10 @@ export function Tactics(props: {
         {data.save && <ClubLogo uid={snapshot?.ok ? snapshot.clubUid : undefined} size={18} />}
         {data.save && <MetaLine items={[data.club || data.save.name, data.source === 'game' ? '게임의 지금 값' : '세이브에 저장된 값']} />}
       </span>
-      {analysis && <FormationSelect value={ctx.tactic.preset} onChange={actions.setPreset} disabled={actions.saving} />}
-      {analysis && !ctx.legacy && <Segmented label="경기장에 보일 국면" options={BOARD_VIEW_OPTIONS} value={view} onChange={changeView} />}
+      {analysis && !editing && <FormationSelect value={ctx.tactic.preset} onChange={actions.setPreset} disabled={actions.saving} />}
+      {analysis && !editing && !ctx.legacy && <Segmented label="경기장에 보일 국면" options={BOARD_VIEW_OPTIONS} value={view} onChange={changeView} />}
       <div className="spacer" />
-      {analysis && <NeedLegend />}
+      {analysis && !editing && <NeedLegend />}
     </PageHead>
   )
 
@@ -249,9 +257,21 @@ export function Tactics(props: {
     )
   }
 
+  // 전술 편집 중이면 전술판 자리에 편집 화면을 그린다(초안은 저장하거나 버릴 때까지 남는다)
+  if (editing && session && snapshot?.ok) {
+    return (
+      <>
+        {head}
+        <TacticEditor session={session} settings={settings} ctx={ctx} snapshot={snapshot} link={link} actions={actions} />
+      </>
+    )
+  }
+
   return (
     <>
       {head}
+      {/* 추천 창은 열 때만 그린다(열면 그때 본체에 추천을 청한다) */}
+      {!ctx.legacy && recommendOpen && <TacticRecommend open ctx={ctx} savePath={savePath ?? ''} onClose={() => setRecommendOpen(false)} />}
       <div className="tactics-screen">
         {!snapshot && (
           <div className="table-empty">
@@ -271,6 +291,7 @@ export function Tactics(props: {
         {analysis && (
           <>
             <div className="tb" aria-busy={pending || actions.saving}>
+              {!ctx.legacy && <TacticSetBar ctx={ctx} savePath={savePath ?? ''} actions={actions} onRecommend={() => setRecommendOpen(true)} />}
               {!ctx.legacy && (
                 <p className="tb-caption">
                   <span data-tip="적합도를 낼 때 자리마다 두 국면의 역할을 이 비중으로 섞습니다.">{share.text}</span>
