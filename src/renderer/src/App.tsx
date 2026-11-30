@@ -1,20 +1,25 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { extrasOf } from '@shared/connect'
 import { NO_DATA, NO_GAME, type LinkStatus } from '@shared/game'
 import type { AppStatus, Settings as SettingsData } from '@shared/types'
 import { api } from './api'
+import { compareActions } from './components/CompareActions'
 import { PlayerPanelHost } from './components/drawer/PlayerPanelHost'
 import { SearchDialog } from './components/search/SearchDialog'
 import { SaveProblem } from './components/SaveProblem'
 import { Sidebar } from './components/Sidebar'
 import { onAction } from './lib/actions'
+import { compareStore, useCompare } from './lib/compareStore'
 import { editorStore } from './lib/editorStore'
 import { nextScale, useGlobalKeys } from './lib/keymap'
 import { initialRoute, nav, useNav, type Route } from './lib/nav'
+import { connectPanelHistory } from './lib/panelHistory'
+import { playerPanel } from './lib/playerPanel'
 import { isPreview } from './lib/preview'
 import { settingsBus, useSettings } from './lib/settingsBus'
+import { sceneSlot, slotStore } from './lib/slotStore'
 import { Backups } from './screens/Backups'
-import { Compare, MAX_COMPARE } from './screens/Compare'
+import { Compare } from './screens/Compare'
 import { Dashboard } from './screens/Dashboard'
 import { Editor } from './screens/Editor'
 import { Home } from './screens/Home'
@@ -42,12 +47,11 @@ export function App() {
   const [link, setLink] = useState<LinkStatus>({ game: NO_GAME, data: NO_DATA, busy: false })
   /** 연결 상태를 처음 받았는가. 받기 전에는 '적용한 세이브 없음'으로 잘못 그리지 않게(처음 실행 안내가 잠깐 보이지 않게) 화면을 비워 둔다 */
   const [linked, setLinked] = useState(false)
-  /** 선수 비교에 담은 선수들(고유 번호) */
-  const [compare, setCompare] = useState<number[]>([])
-  /** 영입 후보에서 고른 선수를 에디터로 넘길 때 */
+  /** 선수 비교에 담은 선수들(고유 번호). 화면 밖 저장소(compareStore)가 쥐어서 선수 정보 창의 '비교에 담기'가 어느 화면에서나 같은 목록에 담는다 */
+  const compare = useCompare()
+  /** 선수 정보 창의 '에디터에서 열기'로 에디터가 열 선수 */
   const [editorUid, setEditorUid] = useState<number | null>(null)
-  /** 스쿼드 전술판에서 "이 자리 영입 후보 보기"를 눌렀을 때 영입 후보가 열 자리 */
-  const [targetSlot, setTargetSlot] = useState<{ formation: string; index: number; at: number } | null>(null)
+  const mainRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     const stopSettings = settingsBus.start()
@@ -85,29 +89,68 @@ export function App() {
   }, [settings])
 
   // 화면 차례: 뒤로(Alt+←, 마우스 옆 단추, 머리의 뒤로 단추)와 앞으로, 그리고 연결 화면 열기(연결 단추, 꺼진 기능 태그의 '바꾸는 법')를 듣는다.
-  // 주소의 #화면이름이 바뀌면(미리보기에서 주소를 직접 바꿀 때) 그 화면으로 간다
+  // 주소의 #화면이름이 바뀌면(미리보기에서 주소를 직접 바꿀 때) 그 화면으로 간다.
+  // 선수 정보 창의 '에디터에서 열기'(editor.open)는 그 선수를 에디터로 넘기고 에디터 화면으로 간다
   useEffect(() => {
     const onHash = (): void => nav.go(initialRoute(location.hash))
     window.addEventListener('hashchange', onHash)
-    const stops = [onAction('nav.back', nav.back), onAction('nav.forward', nav.forward), onAction('connect.open', () => nav.go('home'))]
+    const stops = [
+      onAction('nav.back', nav.back),
+      onAction('nav.forward', nav.forward),
+      onAction('connect.open', () => nav.go('home')),
+      onAction('editor.open', (uid) => {
+        setEditorUid(uid)
+        nav.go('editor')
+      })
+    ]
     return () => {
       window.removeEventListener('hashchange', onHash)
       stops.forEach((stop) => stop())
     }
   }, [])
 
-  // 다른 세이브를 적용하면 담아 둔 비교 선수는 비운다
-  const savePath = link.data.save?.path ?? ''
-  useEffect(() => setCompare([]), [savePath])
-  // 에디터에서 고쳐 둔 값은 다른 세이브를 적용하면 비운다(선수 번호가 다른 사람을 가리킬 수 있다)
-  useEffect(() => editorStore.scope(savePath), [savePath])
+  // 선수 차례와 선수 정보 창을 잇는다: 찾기·목록으로 넘어간 선수는 차례에 쌓이고, 뒤로 가면 그 칸의 선수 창이 다시 열린다
+  useEffect(() => connectPanelHistory(), [])
 
-  const toggleCompare = (uid: number): void => {
-    setCompare((current) => {
-      if (current.includes(uid)) return current.filter((each) => each !== uid)
-      return current.length >= MAX_COMPARE ? current : [...current, uid]
+  // 다른 세이브를 적용하면 지난 세이브의 선수 번호와 자리 번호가 다른 사람·다른 자리를 가리킬 수 있어서, 여러 화면이 함께 읽는 저장소를
+  // 모두 여기서 한꺼번에 비운다(화면이 들어올 때 늦게 비우면 그 화면에 들어가기 전까지 다른 화면이 지난 세이브의 값을 본다).
+  // 비교 목록, 자리 고름, 화면의 차례(칸마다 열린 선수), 열린 선수 정보 창, 에디터에서 고쳐 둔 값. 처음 받는 경로는 기억만 한다(scope)
+  const savePath = link.data.save?.path ?? ''
+  const lastSave = useRef('')
+  useEffect(() => {
+    editorStore.scope(savePath)
+    compareStore.scope(savePath)
+    slotStore.scope(savePath)
+    nav.scope(savePath)
+    if (savePath === '') return
+    if (lastSave.current !== '' && lastSave.current !== savePath) playerPanel.reset()
+    lastSave.current = savePath
+  }, [savePath])
+
+  // 미리보기 장면 ?slot=번호: 그 자리를 고른 채로 시작한다(설정을 받은 뒤 한 번. 앱에서는 늘 아무 일도 없다)
+  const sceneSlotDone = useRef(false)
+  const settingsReady = settings !== null
+  useEffect(() => {
+    if (sceneSlotDone.current || !settingsReady) return
+    sceneSlotDone.current = true
+    const index = sceneSlot()
+    const formation = settingsBus.get()?.formation
+    if (index !== null && formation) slotStore.set({ kind: 'slot', ref: { formation, index } })
+  }, [settingsReady])
+
+  // 키보드로 화면을 옮긴 뒤 초점이 문서 몸통으로 떨어져 있으면(옮기기 전의 단추나 표가 사라졌다) 화면 본문으로 돌려놓는다:
+  // 그래야 다음 Tab이 새 화면에서 시작하고 화면 낭독도 화면이 바뀐 것을 안다. 새 화면이 스스로 초점을 가져갔으면(표 틀 등) 건드리지 않는다
+  // (개발 판의 StrictMode는 효과를 두 번 돌리므로, 처음 화면인가가 아니라 지난번과 화면이 달라졌는가로 가른다)
+  const shownRoute = useRef(route)
+  useEffect(() => {
+    if (shownRoute.current === route) return
+    shownRoute.current = route
+    const frame = requestAnimationFrame(() => {
+      const active = document.activeElement
+      if (!active || active === document.body) mainRef.current?.focus({ preventScroll: true })
     })
-  }
+    return () => cancelAnimationFrame(frame)
+  }, [route])
 
   const changeSettings = useCallback(async (patch: Partial<SettingsData>): Promise<void> => {
     await settingsBus.update(patch)
@@ -120,56 +163,27 @@ export function App() {
   const { check } = extrasOf(link)
   const blockedTitle = check.ok ? null : ({ dashboard: '대시보드', squad: '스쿼드', targets: '영입 후보', compare: '선수 비교' } as Partial<Record<Route, string>>)[route]
 
+  /** 전술판의 '이 자리 영입 후보 보기'와 대시보드의 '목록 열기': 그 자리를 자리 저장소에 두고 영입 후보로 간다(스쿼드와 영입 후보가 같은 자리를 본다) */
+  const findTargets = (slot: { formation: string; index: number }): void => {
+    slotStore.set({ kind: 'slot', ref: slot })
+    navigate('targets')
+  }
+
   return (
     <div className="app">
       <Sidebar route={route} onNavigate={navigate} link={link} />
-      <main className="main">
+      <main className="main" ref={mainRef} tabIndex={-1} style={{ outline: 'none' }}>
         {blockedTitle && <SaveProblem title={blockedTitle} check={check} onConnect={() => navigate('home')} />}
         {!blockedTitle && route === 'dashboard' && (
-          <Dashboard
-            dataKey={dataKey}
-            link={link}
-            settings={settings}
-            onConnect={() => navigate('home')}
-            onGoSquad={() => navigate('squad')}
-            onFindTargets={(slot) => {
-              setTargetSlot({ ...slot, at: Date.now() })
-              navigate('targets')
-            }}
-          />
+          <Dashboard dataKey={dataKey} link={link} settings={settings} onConnect={() => navigate('home')} onGoSquad={() => navigate('squad')} onFindTargets={findTargets} />
         )}
         {route === 'home' && <Home status={status} link={link} onNavigate={navigate} />}
         {!blockedTitle && route === 'squad' && (
-          <Squad
-            dataKey={dataKey}
-            link={link}
-            settings={settings}
-            onSettings={(patch) => void changeSettings(patch)}
-            onGoHome={() => navigate('home')}
-            compare={compare}
-            onToggleCompare={toggleCompare}
-            onOpenCompare={() => navigate('compare')}
-            onFindTargets={(slot) => {
-              setTargetSlot({ ...slot, at: Date.now() })
-              navigate('targets')
-            }}
-          />
+          <Squad dataKey={dataKey} link={link} settings={settings} onSettings={(patch) => void changeSettings(patch)} onConnect={() => navigate('home')} onFindTargets={findTargets} />
         )}
-        {!blockedTitle && route === 'targets' && (
-          <Targets
-            dataKey={dataKey}
-            link={link}
-            settings={settings}
-            slotRequest={targetSlot}
-            onGoHome={() => navigate('home')}
-            onEdit={(uid) => {
-              setEditorUid(uid)
-              navigate('editor')
-            }}
-          />
-        )}
+        {!blockedTitle && route === 'targets' && <Targets dataKey={dataKey} link={link} settings={settings} onConnect={() => navigate('home')} />}
         {!blockedTitle && route === 'compare' && (
-          <Compare dataKey={dataKey} idxs={compare} onIdxs={setCompare} settings={settings} onGoSquad={() => navigate('squad')} />
+          <Compare dataKey={dataKey} idxs={compare} onIdxs={compareStore.set} settings={settings} onGoSquad={() => navigate('squad')} link={link} />
         )}
         {route === 'editor' && (
           <Editor dataKey={dataKey} link={link} openUid={editorUid} onOpened={() => setEditorUid(null)} onGoHome={() => navigate('home')} />
@@ -177,8 +191,8 @@ export function App() {
         {route === 'backups' && <Backups settings={settings} onChange={changeSettings} />}
         {route === 'settings' && <Settings status={status} settings={settings} onChange={changeSettings} />}
       </main>
-      {/* 붙는 자리가 없는 화면에서 오른쪽에 얹는 선수 정보 창, 그리고 Ctrl+K·사이드바 찾기 칸으로 열리는 선수 찾기 창(둘 다 틀이고 몸은 뒤 단위가 채운다) */}
-      <PlayerPanelHost route={route} dataKey={dataKey} />
+      {/* 붙는 자리가 없는 화면에서 오른쪽에 얹는 선수 정보 창, 그리고 Ctrl+K·사이드바 찾기 칸으로 열리는 선수 찾기 창 */}
+      <PlayerPanelHost route={route} dataKey={dataKey} actions={compareActions} />
       <SearchDialog route={route} />
     </div>
   )

@@ -101,6 +101,12 @@ export function sortRows(rows: PlayerRow[], sort: SortState | null): PlayerRow[]
 let sceneScrollDone = false
 
 /**
+ * 화면을 떠날 때 초점이 표 틀에 있었던 표. 뒤로·앞으로(Alt+←, Alt+→)로 화면을 옮기면 표 틀이 사라져 초점이 문서 몸통으로 떨어지는데,
+ * 돌아오면 표 틀에 초점을 돌려준다(보던 줄이 되살아나고 ↓와 Enter가 바로 듣는다. 사이드바에서 누르며 옮긴 경우는 초점이 이미 사이드바에 있어 건드리지 않는다).
+ */
+const refocusOnReturn = new Set<TableId>()
+
+/**
  * 선수 표(스쿼드, 영입 후보 공용). 이름과 대표 점수 두 칸을 앞에 고정하고(표 폭의 45%까지, 넘으면 이름 200 → 150 → 이름만),
  * 줄은 선수 고유 번호로 가리킨다. 보던 자리(맨 위 줄의 선수, 가로 위치, 지금 줄)는 표 밖 작은 저장소가 기억해
  * 게임에서 값을 다시 받아도, 화면을 옮겼다 와도 그대로다.
@@ -123,6 +129,16 @@ export function PlayerTable(props: PlayerTableProps) {
   const [keys, setKeys] = useState(false)
   const [focused, setFocused] = useState(false)
   const [announce, setAnnounce] = useState('')
+
+  // 화면을 떠날 때 초점이 표 틀 안에 있었는지 적어 둔다(떠나면 표 틀이 사라진다)
+  useLayoutEffect(
+    () => () => {
+      const el = scroller.current
+      if (el && el.contains(document.activeElement)) refocusOnReturn.add(id)
+      else refocusOnReturn.delete(id)
+    },
+    [id]
+  )
 
   // 이름 열을 맨 앞에, 그 다음에 대표 점수 열을 고정한다
   const { ordered, scoreCol } = useMemo(() => {
@@ -186,6 +202,11 @@ export function PlayerTable(props: PlayerTableProps) {
       el.scrollTo({ top: 0, left: 0 })
     } else {
       el.scrollTo({ top: restoreTop(memory, resetKey, rowHeight, uids, 0), left: memory.left })
+    }
+    // 초점이 표 틀에 있다가 화면을 떠났으면 돌아와서 표 틀에 초점을 돌려준다(초점이 아직 아무 곳에도 없을 때만: 다른 곳에 이미 초점이 있으면 건드리지 않는다)
+    if (refocusOnReturn.delete(id)) {
+      const active = document.activeElement
+      if (!active || active === document.body || active.classList.contains('main')) el.focus({ preventScroll: true })
     }
     // 미리보기 장면: 처음 그린 표 하나를 오른쪽으로 밀어 둔다(사진용). 개발 판은 이 효과를 두 번 돌리므로 기억에도 적어 둔다
     if (!sceneScrollDone && sceneParam('scene') === 'scroll-right') {
@@ -259,6 +280,8 @@ export function PlayerTable(props: PlayerTableProps) {
     const highest = index * rowHeight
     const next = Math.max(0, Math.min(highest, Math.max(lowest, el.scrollTop)))
     if (next !== el.scrollTop) el.scrollTop = next
+    // 표 틀이 바깥 스크롤(영입 후보의 .targets-scroll) 안에서 창 아래로 넘쳐 있으면 바깥도 밀어 표 틀 전체가 보이게 한다(지금 줄이 화면 밖 띠에 머물지 않게)
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
 
   const moveCursor = (index: number, notify: boolean): void => {
@@ -407,7 +430,7 @@ export function PlayerTable(props: PlayerTableProps) {
                   <th
                     key={col.header}
                     className={classes.filter(Boolean).join(' ')}
-                    data-tip={col.hint ?? (col.label === col.header ? col.label : `${col.label} (파일의 열 이름: ${col.header})`)}
+                    data-tip={col.hint ?? col.label}
                     aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
                     onClick={() => toggleSort(col)}
                   >

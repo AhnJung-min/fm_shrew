@@ -1,0 +1,138 @@
+/*
+  맥락 줄, 자리 고르기, 범위 본보기(디자인 적용 1차, 단위 C). ContextLine.tsx와 SlotPicker.tsx가 import한다(app.css 목록에는 더하지 않는다).
+  접두어 `.ctx-` 클래스 하나로 고르고, 색, 굵기, 간격은 tokens.css의 이름만 쓰며 글자는 12.5px(--fs-micro) 아래로 내리지 않는다.
+*/
+
+/* ---------- 맥락 줄: 높이 44px 한 줄. 넘치면 뒤쪽 사실부터 말줄임표다 ---------- */
+
+.ctx {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--sp-3);
+  height: 44px;
+  padding: 0 28px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+}
+
+.ctx-label {
+  flex: none;
+  font-size: var(--fs-small);
+  font-weight: var(--fw-strong);
+  white-space: nowrap;
+}
+
+.ctx-control {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+/* 사실들: 앞의 것은 줄지 않고 뒤의 것일수록 먼저 줄어든다(각 사실의 flex-shrink는 차례 번호다) */
+.ctx-facts {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--sp-4);
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+
+.ctx-fact {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 필요도: 숫자는 본문색으로 또렷하게, 수준 낱말은 태그가 말한다 */
+.ctx-need {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.ctx-need-num {
+  color: var(--text);
+}
+
+/* 낡은 자리를 가장 급한 자리로 바꿔 열었다는 한 줄 알림(중립색) */
+.ctx-note {
+  color: var(--text-2);
+}
+
+/* ---------- 자리 고르기 단추: 테두리와 아래 화살표가 있는 고르기 단추 ---------- */
+
+.ctx-slot {
+  display: inline-flex;
+  min-width: 0;
+}
+
+.ctx-slot-button {
+  gap: var(--sp-2);
+  max-width: 100%;
+}
+
+.ctx-slot-content {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.ctx-slot-name {
+  overflow: hidden;
+  font-weight: var(--fw-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 가장 급한 자리를 따라가는 중일 때 단추에 덧붙이는 말 */
+.ctx-slot-auto {
+  flex: none;
+  color: var(--text-2);
+  font-size: var(--fs-micro);
+}
+
+/* ---------- 스쿼드 머리: 오른쪽 자리 고르기(맥락 줄을 따로 넣지 않는다) ---------- */
+
+.ctx-head-slot {
+  display: inline-flex;
+  min-width: 0;
+}
+
+/* ---------- 점선 밑줄 본보기: 범위로만 아는 값 ---------- */
+
+.ctx-sample {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--text-2);
+  font-size: var(--fs-micro);
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .ctx {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
+
+/* 아주 좁은 창: 한 줄에 다 들어가지 않으니 사실들이 아랫줄로 내려간다 */
+@media (max-width: 640px) {
+  .ctx {
+    flex-wrap: wrap;
+    height: auto;
+    padding-top: var(--sp-2);
+    padding-bottom: var(--sp-2);
+  }
+  .ctx-facts {
+    flex-basis: 100%;
+  }
+}

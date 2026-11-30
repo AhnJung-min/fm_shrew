@@ -35,6 +35,8 @@ export type NavAction =
   | { type: 'player'; uid: number | null; jump: boolean }
   | { type: 'back' }
   | { type: 'forward' }
+  /** 다른 세이브를 적용했다: 칸마다 열려 있던 선수를 비운다(같은 번호가 다른 사람을 가리킬 수 있다). 화면의 차례는 그대로다 */
+  | { type: 'forget' }
 
 /** 기억하는 칸의 수. 넘으면 가장 오래된 칸부터 버린다 */
 const MAX_ENTRIES = 50
@@ -67,6 +69,10 @@ export function navStep(state: NavState, action: NavAction): NavState {
       return state.at > 0 ? { entries: state.entries, at: state.at - 1 } : state
     case 'forward':
       return state.at < state.entries.length - 1 ? { entries: state.entries, at: state.at + 1 } : state
+    case 'forget': {
+      if (state.entries.every((entry) => entry.player === null)) return state
+      return { entries: state.entries.map((entry) => (entry.player === null ? entry : { route: entry.route, player: null })), at: state.at }
+    }
   }
 }
 
@@ -81,41 +87,67 @@ export function initialRoute(hash: string): Route {
   return routeOfHash(hash) ?? 'dashboard'
 }
 
-let state: NavState = { entries: [{ route: initialRoute(typeof location === 'undefined' ? '' : location.hash), player: null }], at: 0 }
-const listeners = new Set<() => void>()
+/**
+ * 화면 밖의 작은 저장소. 화면 이동은 모두 여기로 한다.
+ * createNav는 저장소 하나를 만든다(앱은 아래의 nav 하나를 쓰고, 시험은 따로 만들어 쓴다).
+ */
+export function createNav(initial: NavState) {
+  let state = initial
+  /** 지금 적용한 세이브의 경로(scope가 기억한다) */
+  let savePath = ''
+  const listeners = new Set<NavListener>()
 
-function apply(action: NavAction): void {
-  const next = navStep(state, action)
-  if (next === state) return
-  state = next
-  for (const listener of [...listeners]) listener()
-}
+  function apply(action: NavAction): void {
+    const before = state
+    const next = navStep(before, action)
+    if (next === before) return
+    state = next
+    for (const listener of [...listeners]) listener(action, before)
+  }
 
-/** 화면 밖의 작은 저장소. 화면 이동은 모두 여기로 한다 */
-export const nav = {
-  get(): NavState {
-    return state
-  },
-  go(route: Route): void {
-    apply({ type: 'go', route })
-  },
-  back(): void {
-    apply({ type: 'back' })
-  },
-  forward(): void {
-    apply({ type: 'forward' })
-  },
-  /** 선수를 열었다(jump: 찾기 창이나 목록 링크로 다른 선수에게 넘어감). uid가 null이면 창을 닫은 것이다 */
-  player(uid: number | null, jump: boolean): void {
-    apply({ type: 'player', uid, jump })
-  },
-  subscribe(listener: () => void): () => void {
-    listeners.add(listener)
-    return () => {
-      listeners.delete(listener)
+  return {
+    get(): NavState {
+      return state
+    },
+    go(route: Route): void {
+      apply({ type: 'go', route })
+    },
+    back(): void {
+      apply({ type: 'back' })
+    },
+    forward(): void {
+      apply({ type: 'forward' })
+    },
+    /** 선수를 열었다(jump: 찾기 창이나 목록 링크로 다른 선수에게 넘어감). uid가 null이면 창을 닫은 것이다 */
+    player(uid: number | null, jump: boolean): void {
+      apply({ type: 'player', uid, jump })
+    },
+    /**
+     * 적용한 세이브가 바뀌었을 때(App이 editorStore.scope 옆에서 부른다). 다른 세이브면 칸마다 열려 있던 선수를 비운다:
+     * 뒤로 가기가 지난 세이브의 선수 번호로 창을 열면 다른 사람이 뜰 수 있다. 경로가 비어 있으면(아직 읽는 중) 아무것도 하지 않고, 처음 받는 경로는 기억만 한다.
+     */
+    scope(path: string): void {
+      if (path === '' || path === savePath) return
+      const first = savePath === ''
+      savePath = path
+      if (!first) apply({ type: 'forget' })
+    },
+    /** 차례가 바뀔 때마다 부른다. 무엇이 일어났는지(action)와 바뀌기 전의 차례(before)도 받는다(받지 않아도 된다) */
+    subscribe(listener: NavListener): () => void {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
     }
   }
 }
+
+/** 차례를 듣는 함수: 일어난 일과 바뀌기 전의 차례를 받는다(선수 차례와 선수 정보 창을 잇는 쪽이 쓴다) */
+export type NavListener = (action: NavAction, before: NavState) => void
+
+export type Nav = ReturnType<typeof createNav>
+
+export const nav: Nav = createNav({ entries: [{ route: initialRoute(typeof location === 'undefined' ? '' : location.hash), player: null }], at: 0 })
 
 export interface NavView {
   route: Route
@@ -128,6 +160,7 @@ export interface NavView {
 let view: { source: NavState; value: NavView } | null = null
 
 function snapshot(): NavView {
+  const state = nav.get()
   if (view === null || view.source !== state) {
     const entry = state.entries[state.at]
     view = { source: state, value: { route: entry.route, player: entry.player, canBack: state.at > 0, canForward: state.at < state.entries.length - 1 } }

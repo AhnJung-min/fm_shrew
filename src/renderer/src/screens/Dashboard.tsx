@@ -11,6 +11,8 @@ import {
   type Tone
 } from '@shared/dashboard'
 import type { LinkStatus } from '@shared/game'
+import { bestRoleOf } from '@shared/depth'
+import { keyAttributesOf } from '@shared/keyAttributes'
 import { josa } from '@shared/korean'
 import { formatPounds } from '@shared/playerView'
 import { RECOMMEND_TIER_LABEL, REALISM_LABEL, TIER_MEANING } from '@shared/recommend'
@@ -22,7 +24,6 @@ import { ClubLogo } from '@/components/ClubLogo'
 import { FirstRunGuide } from '@/components/FirstRunGuide'
 import { GameCards } from '@/components/GameCards'
 import { MetaLine } from '@/components/MetaLine'
-import { PlayerDrawer } from '@/components/PlayerDrawer'
 import { PlayerFace } from '@/components/PlayerFace'
 import { MenuNotice } from '@/components/shell/MenuNotice'
 import { PageHead } from '@/components/shell/PageHead'
@@ -32,6 +33,8 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { Loading } from '@/components/ui/Loading'
 import { Tag, TIER_TONE, UnknownTag } from '@/components/ui/Tag'
 import { formatTime } from '@/lib/format'
+import { playerPanel, seedFromRow } from '@/lib/playerPanel'
+import { bestRoleBasis } from '@/lib/playerSummary'
 import '@/styles/season.css'
 import '@/styles/dashboard.css'
 import { K } from '@shared/ledger'
@@ -95,11 +98,11 @@ function Money(props: { value: number | null; prefix?: string }) {
   return text === NO_INFO ? <span className="muted">{`${prefix}${NO_INFO}`}</span> : <span className="money">{`${prefix}${text}`}</span>
 }
 
-/** 선수 이름 단추: 누르면 선수 정보를 연다 */
-function Who(props: { player: Pick<DashPlayer, 'uid' | 'name'>; onOpen: (uid: number) => void }) {
+/** 선수 이름 단추: 누르면 선수 정보 창을 연다(붙는 자리가 없는 화면이라 오른쪽에 얹힌다) */
+function Who(props: { player: Pick<DashPlayer, 'uid' | 'name'>; onOpen: (player: Pick<DashPlayer, 'uid' | 'name'>) => void }) {
   const { player, onOpen } = props
   return (
-    <button className="dash-name" onClick={() => onOpen(player.uid)} data-tip="선수 정보 보기">
+    <button className="dash-name" onClick={() => onOpen(player)} data-tip="선수 정보 보기">
       {player.name}
     </button>
   )
@@ -135,7 +138,6 @@ export function Dashboard(props: {
   const [season, setSeason] = useState<SeasonResult | null>(null)
   const [loading, setLoading] = useState(true)
   const [squad, setSquad] = useState<SquadResult | null>(null)
-  const [opened, setOpened] = useState<number | null>(null)
   /** '다시 읽기'를 누를 때마다 하나 올라 자료를 다시 청하게 한다 */
   const [reloadKey, setReloadKey] = useState(0)
   /**
@@ -197,7 +199,31 @@ export function Dashboard(props: {
   const info = data?.meta
   const saveSource = info?.gameDate ? `세이브 기준 ${isoDate(info.gameDate)}` : '세이브 기준'
   const abilitySource = info?.abilitySource === 'game' && info.liveAt ? `게임 지금 값(${formatTime(info.liveAt)}에 받음)` : saveSource
-  const selected = opened !== null && squad?.ok ? squad.rows.find((row) => row.idx === opened) : undefined
+
+  /**
+   * 이름이나 영입 추천 줄을 누르면 선수 정보 창을 오른쪽에 얹어 연다(대시보드에는 붙는 자리가 없다). 내 팀 선수면 먼저 그릴 값(표 줄의 칸)과
+   * 기준 한 줄(가장 맞는 역할)을 함께 넘기고 비교에 담을 수 있다. 내 팀이 아닌 선수(임대, 영입 추천)는 이름만 먼저 그리고 나머지는 게임에 묻는다.
+   */
+  const openPlayer = (player: { uid: number; name: string }): void => {
+    const row = squad?.ok ? squad.rows.find((each) => each.idx === player.uid) : undefined
+    if (!squad?.ok || !row) {
+      playerPanel.open('dashboard', { uid: player.uid, seed: { name: player.name }, from: 'list' })
+      return
+    }
+    const best = bestRoleOf(row, squad.columns, settings.roleWeights)
+    let basis
+    if (best) {
+      const keys = keyAttributesOf(best.roleId, settings.roleWeights)
+      basis = bestRoleBasis({
+        roleLabel: best.label,
+        score: best.score,
+        estimate: best.uncertain,
+        core: keys.filter((key) => key.core).map((key) => key.id),
+        support: keys.filter((key) => !key.core).map((key) => key.id)
+      })
+    }
+    playerPanel.open('dashboard', { uid: player.uid, seed: seedFromRow(row, squad.columns), basis, from: 'list', canCompare: true })
+  }
 
   let body: ReactNode
   if (!data) {
@@ -222,7 +248,7 @@ export function Dashboard(props: {
         saveSource={saveSource}
         abilitySource={abilitySource}
         loading={loading}
-        onOpen={setOpened}
+        onOpen={openPlayer}
         onGoSquad={onGoSquad}
         onFindTargets={onFindTargets}
         onRetrySeason={reload}
@@ -247,11 +273,6 @@ export function Dashboard(props: {
         <MenuNotice />
         {body}
       </div>
-      {selected && squad?.ok && (
-        <div className="dash-drawer">
-          <PlayerDrawer columns={squad.columns} row={selected} onClose={() => setOpened(null)} />
-        </div>
-      )}
     </>
   )
 }
@@ -263,7 +284,7 @@ function Cards(props: {
   saveSource: string
   abilitySource: string
   loading: boolean
-  onOpen: (uid: number) => void
+  onOpen: (player: Pick<DashPlayer, 'uid' | 'name'>) => void
   onGoSquad: () => void
   onFindTargets: (slot: { formation: string; index: number }) => void
   /** 경기 기록을 읽지 못했을 때 '다시 읽기' */
@@ -425,7 +446,9 @@ function Cards(props: {
                   <div className="rec-top">
                     <PlayerFace uid={row.uid} name={row.name} size={44} />
                     <div className="rec-who">
-                      <strong>{row.name}</strong>
+                      <strong>
+                        <Who player={row} onOpen={onOpen} />
+                      </strong>
                       <span className="faint">
                         <MetaLine items={[row.age !== null ? `${row.age}세` : '', row.position]} />
                       </span>

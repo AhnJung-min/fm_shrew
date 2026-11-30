@@ -1,15 +1,20 @@
 /**
  * 화면 밖 작은 저장소(앱을 켜 둔 동안만 산다. editorStore와 같은 방식). 스쿼드와 영입 후보가 고른 보기·조건·정렬·열린 선수를
  * 화면(React 부품) 밖에 두어서, 다른 화면에 갔다 와도, 게임이 3분마다 값을 다시 보내도 그대로다.
- * 다른 세이브를 적용하면 선수 번호가 다른 사람을 가리킬 수 있어 각 화면이 scope(세이브 경로)로 비운다(App은 고치지 않는다).
+ * 다른 세이브를 적용하면 선수 번호가 다른 사람을 가리킬 수 있어 각 화면이 scope(세이브 경로)로 비운다.
+ * 이 저장소들은 그 화면 하나만 읽으므로 화면이 들어올 때 늦게 비워도 된다. 여러 화면이 함께 읽는 저장소(자리 slotStore, 비교 compareStore, 화면의 차례 nav,
+ * 열린 선수 playerPanel)는 그러면 그 화면에 들어가기 전까지 다른 화면이 지난 세이브의 값을 보므로, App이 세이브가 바뀌는 자리에서 한꺼번에 비운다.
+ * 열린 선수는 이 저장소가 아니라 playerPanel이 화면마다 쥐고, 보강할 자리는 slotStore가 스쿼드와 영입 후보에 걸쳐 쥔다.
  * 앱을 다시 켤 때도 남아야 하는 취향(포지션별 보기)만 이 PC에 기억한다(localPref, 지금 있는 열쇠 그대로 읽는다).
  */
 import { useSyncExternalStore } from 'react'
 import { POSITION_GROUPS } from '@shared/keyAttributes'
+import type { ColumnGroup } from '@shared/types'
 import type { CandidateCategory } from '@shared/world'
 import type { SortState } from '@/components/PlayerTable'
 import { readPref } from './localPref'
 import { sceneParam } from './preview'
+import { hiddenGroupsOf, readSquadView } from './viewPresets'
 
 export interface ScreenStore<T extends object> {
   get(): T
@@ -73,11 +78,9 @@ export interface SquadScreen {
   positionView: string
   query: string
   insightsOpen: boolean
-  /** 전술판에서 분석을 펼친 자리(포메이션과 함께 기억해, 포메이션을 바꾸면 닫힌다) */
-  focusedSlot: { formation: string; index: number } | null
+  /** 가린 열 묶음. 스쿼드의 열 보기(능력치, 계약, 모든 열)가 정하고 화면을 옮겨도 그대로다(고른 보기는 이 PC에도 기억한다: viewPresets) */
+  hiddenGroups: ColumnGroup[]
   sort: SortState | null
-  /** 선수 정보 창이 열려 있는 선수의 고유 번호 */
-  openUid: number | null
 }
 
 export interface TargetsScreen {
@@ -90,10 +93,7 @@ export interface TargetsScreen {
   search: string
   /** 보강할 자리가 없을 때 직접 고른 역할 */
   roleId: string
-  /** 보강할 자리: 번호, 직접 고르기(manual), 가장 급한 자리(auto). 물결 4에서 C가 slotStore로 옮긴다 */
-  slotChoice: number | 'manual' | 'auto'
   sort: SortState | null
-  openUid: number | null
 }
 
 /** "포지션별 보기"를 이 PC에 기억해 두는 이름(지금 있는 열쇠 그대로) */
@@ -101,10 +101,15 @@ export const POSITION_VIEW_KEY = 'fmb.squad.positionView'
 
 const readPositionView = (): string => readPref(POSITION_VIEW_KEY, (raw) => (POSITION_GROUPS.some((group) => group.id === raw) ? raw : undefined), 'all')
 
-/** 미리보기 장면 ?pick=번호: 그 선수의 창을 연 채로 시작한다(앱에서는 늘 null) */
-function pickedUid(): number | null {
+/** 미리보기 장면 ?pick=번호: 그 선수의 창을 연 채로 시작한다(앱에서는 늘 null). 화면이 자료를 받은 뒤 한 번 연다 */
+export function scenePickedUid(): number | null {
   const uid = Number(sceneParam('pick'))
   return Number.isInteger(uid) && uid > 0 ? uid : null
+}
+
+/** 미리보기 장면 ?scene=conditions: 영입 후보의 조건 몇 개를 켠 채로 시작한다(앱에서는 늘 아무것도 없다) */
+function sceneConditions(): Partial<TargetsScreen> {
+  return sceneParam('scene') === 'conditions' ? { maxAge: '28', includeUnknownClub: true, expiringSoon: true } : {}
 }
 
 /** 미리보기 장면 ?view=table·tactics·depth: 스쿼드의 보기 방식 */
@@ -113,7 +118,7 @@ function pickedView(): SquadScreen['view'] {
   return view === 'tactics' || view === 'depth' ? view : 'table'
 }
 
-const squadFresh = (): SquadScreen => ({ view: 'table', positionView: readPositionView(), query: '', insightsOpen: false, focusedSlot: null, sort: null, openUid: null })
+const squadFresh = (): SquadScreen => ({ view: 'table', positionView: readPositionView(), query: '', insightsOpen: false, hiddenGroups: hiddenGroupsOf(readSquadView()), sort: null })
 const targetsFresh = (): TargetsScreen => ({
   category: 'starter',
   maxAge: '',
@@ -122,10 +127,8 @@ const targetsFresh = (): TargetsScreen => ({
   expiringSoon: false,
   search: '',
   roleId: 'cb',
-  slotChoice: 'auto',
-  sort: null,
-  openUid: null
+  sort: null
 })
 
-export const squadScreen: ScreenStore<SquadScreen> = createScreenStore({ ...squadFresh(), view: pickedView(), openUid: pickedUid() }, squadFresh)
-export const targetsScreen: ScreenStore<TargetsScreen> = createScreenStore({ ...targetsFresh(), openUid: pickedUid() }, targetsFresh)
+export const squadScreen: ScreenStore<SquadScreen> = createScreenStore({ ...squadFresh(), view: pickedView() }, squadFresh)
+export const targetsScreen: ScreenStore<TargetsScreen> = createScreenStore({ ...targetsFresh(), ...sceneConditions() }, targetsFresh)

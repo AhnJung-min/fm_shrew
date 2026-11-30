@@ -464,20 +464,6 @@
   font-size: 14px;
 }
 
-/* 선수 정보 서랍: 대시보드 위에 겹쳐 연다(화면 위에 뜨는 것이라 그림자를 쓴다) */
-.dash-drawer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: var(--z-overlay-top);
-  display: flex;
-  box-shadow: var(--shadow-float);
-}
-.dash-drawer .drawer {
-  height: 100%;
-}
-
 @media (max-width: 1100px) {
   .dash-stats {
     grid-template-columns: 1fr;

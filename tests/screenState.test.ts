@@ -102,9 +102,9 @@ describe('screenState: 화면 밖 작은 저장소', () => {
 })
 
 describe('스쿼드와 영입 후보의 저장소', () => {
-  it('처음 값: 스쿼드는 표 보기·전체 포지션·열린 선수 없음, 영입 후보는 즉시 전력·조건 하나만 켬', () => {
+  it('처음 값: 스쿼드는 표 보기·전체 포지션·골키퍼와 계약 열 접음, 영입 후보는 즉시 전력·조건 하나만 켬(열린 선수와 보강할 자리는 여기 없다: playerPanel, slotStore)', () => {
     // 미리보기 장면 열쇠가 없는 시험 환경(주소가 없다)의 처음 값이다
-    expect(squadScreen.get()).toEqual({ view: 'table', positionView: 'all', query: '', insightsOpen: false, focusedSlot: null, sort: null, openUid: null })
+    expect(squadScreen.get()).toEqual({ view: 'table', positionView: 'all', query: '', insightsOpen: false, hiddenGroups: ['goalkeeping', 'contract'], sort: null })
     expect(targetsScreen.get()).toEqual({
       category: 'starter',
       maxAge: '',
@@ -113,25 +113,25 @@ describe('스쿼드와 영입 후보의 저장소', () => {
       expiringSoon: false,
       search: '',
       roleId: 'cb',
-      slotChoice: 'auto',
-      sort: null,
-      openUid: null
+      sort: null
     })
   })
 
-  it('화면을 옮겼다 와도 유형·조건·정렬·열린 선수가 남고, 세이브가 바뀌면 비워진다', () => {
+  it('화면을 옮겼다 와도 유형·조건·정렬·가린 열 묶음이 남고, 세이브가 바뀌면 비워진다', () => {
     targetsScreen.scope('C:/saves/a.fm')
-    targetsScreen.set({ category: 'prospect', expiringSoon: true, sort: { header: '나이', dir: 'asc' }, openUid: 1052 })
+    targetsScreen.set({ category: 'prospect', expiringSoon: true, sort: { header: '나이', dir: 'asc' }, roleId: 'st' })
     squadScreen.scope('C:/saves/a.fm')
-    squadScreen.set({ view: 'depth', query: '한' })
+    squadScreen.set({ view: 'depth', query: '한', hiddenGroups: ['technical', 'mental', 'physical', 'goalkeeping', 'key', 'support'] })
     // 다른 화면(스쿼드)에 갔다 오는 사이에도 영입 후보의 값은 그대로다
-    expect(targetsScreen.get()).toMatchObject({ category: 'prospect', expiringSoon: true, sort: { header: '나이', dir: 'asc' }, openUid: 1052 })
-    expect(squadScreen.get()).toMatchObject({ view: 'depth', query: '한' })
+    expect(targetsScreen.get()).toMatchObject({ category: 'prospect', expiringSoon: true, sort: { header: '나이', dir: 'asc' }, roleId: 'st' })
+    expect(squadScreen.get()).toMatchObject({ view: 'depth', query: '한', hiddenGroups: ['technical', 'mental', 'physical', 'goalkeeping', 'key', 'support'] })
     targetsScreen.scope('C:/saves/b.fm')
     squadScreen.scope('C:/saves/b.fm')
     expect(targetsScreen.get().category).toBe('starter')
-    expect(targetsScreen.get().openUid).toBeNull()
+    expect(targetsScreen.get().roleId).toBe('cb')
     expect(squadScreen.get().view).toBe('table')
     expect(squadScreen.get().query).toBe('')
+    // 열 보기(가린 열 묶음)는 처음 모양으로 돌아온다(이 PC에 기억한 보기가 있으면 그것으로)
+    expect(squadScreen.get().hiddenGroups).toEqual(['goalkeeping', 'contract'])
   })
 })

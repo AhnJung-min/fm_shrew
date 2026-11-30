@@ -117,6 +117,14 @@ const REDRAW_APP = (seconds, holds, what) => [
   { assert: holds, message: `글자 크기를 되돌려 App이 다시 그려져도 ${what}` }
 ]
 
+/** 문서 차례에서 표 틀 바로 앞에 있는 초점 닿는 요소에 초점을 둔다(그 다음 Tab이 표 틀로 간다) */
+const FOCUS_BEFORE_FRAME = `(() => {
+  const frame = document.querySelector('.table-scroll')
+  const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden' }
+  const list = [...document.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')].filter((el) => !el.disabled && el.tabIndex >= 0 && visible(el))
+  list[list.indexOf(frame) - 1].focus()
+})()`
+
 /** 입력 칸의 글을 모두 지우고 text를 친다(선택해서 바꿔 넣는다) */
 const RETYPE = (text) => [{ eval: "document.querySelector('.srch-input').select()" }, { type: text }, { wait: 400 }]
 
@@ -650,48 +658,103 @@ const keys = [
     ]
   },
   {
-    name: 'keys-old-targets',
+    name: 'keys-table-targets',
     viewport: '1304x800',
     steps: [
       { goto: url('targets'), fresh: true },
       { wait: { until: "document.querySelectorAll('.ptable tbody tr.row').length > 3" } },
       { click: '.table-scroll tbody tr.row td.sticky-col' },
       { wait: { until: "document.querySelector('.table-wrap > .player-drawer') !== null" } },
-      { assert: BIG_NUMBER, message: '영입 후보의 옛 꼴로 연 창도 큰 숫자가 바로 보인다(줄의 값으로 먼저 그림)' },
+      { assert: BIG_NUMBER, message: '영입 후보의 표에서 연 창도 큰 숫자가 바로 보인다(줄의 값으로 먼저 그림)' },
       { wait: { until: "document.querySelector('.player-drawer .pl-cols') !== null" } },
       { assert: "document.querySelector('.table-wrap > .player-drawer') !== null", message: '창이 표 옆(.table-wrap의 바로 아래)에 붙어 있다' },
-      { assert: "document.querySelector('.pl-foot') !== null && document.querySelector('.pl-foot').textContent.includes('에디터에서 열기')", message: '옛 꼴의 단추(에디터에서 열기)가 아래 단추 줄에 있다' },
-      { assert: "document.querySelector('.pl-host') === null", message: '표 화면의 옛 창과 오른쪽에 얹는 창이 겹쳐 하나 더 뜨지 않는다' },
-      { assert: "document.querySelectorAll('.player-drawer [title]').length === 0", message: '옛 꼴의 창에도 기본 풍선(title)이 없다' },
-      { measure: { name: 'old-targets-attr-top', eval: ATTR_TOP } },
-      { assert: `${ATTR_TOP} > 0 && ${ATTR_TOP} <= 620`, message: '옛 꼴의 창도 능력치 제목이 620px 안이다' },
+      { assert: "document.querySelector('.pl-foot') !== null && document.querySelector('.pl-foot').textContent.includes('에디터에서 열기')", message: '에디터에서 열기 단추가 아래 단추 줄에 있다' },
+      { assert: "document.querySelector('.pl-host') === null && document.querySelectorAll('.player-drawer').length === 1", message: '표 화면의 붙은 창과 오른쪽에 얹는 창이 겹쳐 하나 더 뜨지 않는다' },
+      { assert: "document.querySelectorAll('.player-drawer [title]').length === 0", message: '표에서 연 창에도 기본 풍선(title)이 없다' },
+      { measure: { name: 'targets-attr-top', eval: ATTR_TOP } },
+      { assert: `${ATTR_TOP} > 0 && ${ATTR_TOP} <= 620`, message: '표에서 연 창도 능력치 제목이 620px 안이다' },
       { shot: 'end' }
     ]
   },
   {
-    name: 'keys-old-squad-compare',
+    // 같은 선수(이미 열려 있는 1005)를 찾기 창에서 다시 열면 uid는 그대로여도 새 열기 요청이라 초점을 가져간다
+    name: 'keys-reopen-same-takes-focus',
+    viewport: '1304x800',
+    steps: [
+      { goto: url('dashboard', 'open=1005', 'tick=1'), fresh: true },
+      { wait: { until: "document.querySelector('.player-drawer .pl-cols') !== null" } },
+      { assert: FOCUS_IN_PANEL, message: '번호로 연 창은 열릴 때 초점을 가져간다' },
+      { eval: COUNT_LINKS },
+      { eval: "window.__mine = document.querySelector('.nav-item'); window.__mine.focus(); undefined" },
+      { assert: `document.activeElement === window.__mine && !${FOCUS_IN_PANEL}`, message: '초점을 사이드바 단추로 옮겼다(창은 그대로 열려 있다)' },
+      { key: 'Control+K' },
+      { wait: { until: `${DIALOG} !== null` } },
+      { type: '1005' },
+      { wait: { until: `${OPTIONS}.length === 1 && ${OPTIONS}[0].dataset.uid === '1005'` } },
+      { key: 'Enter' },
+      { wait: { until: `${DIALOG} === null` } },
+      { wait: 300 },
+      { assert: `${PANEL} !== null && ${PANEL}.dataset.uid === '1005'`, message: '같은 선수(1005)의 창이 그대로 하나 열려 있다' },
+      { assert: FOCUS_IN_PANEL, message: '같은 선수를 찾기 창에서 다시 열어도 새 요청이라 창이 초점을 가져간다' },
+      { eval: "window.__mine.focus(); undefined" },
+      ...REDRAW_APP(1, `document.activeElement === window.__mine && ${PANEL} !== null && !${FOCUS_IN_PANEL}`, '그 요청은 이미 초점을 가져갔으므로 다시 그려져도 초점이 창으로 넘어오지 않는다')
+    ]
+  },
+  {
+    // 표에서 여는 길(DrawerDock, from 'table'): 표가 초점을 쥐고, Esc가 창을 닫아도 초점은 표에 있고, 게임 값이 다시 와도 초점도 창도 그대로다
+    name: 'keys-table-focus-path',
+    viewport: '1304x800',
+    steps: [
+      { goto: url('targets', 'tick=2'), fresh: true },
+      { wait: { until: "document.querySelectorAll('.ptable tbody tr.row').length > 3" } },
+      { eval: FOCUS_BEFORE_FRAME },
+      { key: 'Tab' },
+      { assert: "document.activeElement === document.querySelector('.table-scroll')", message: '표 틀에 초점이 있다' },
+      { key: 'Enter' },
+      { wait: { until: `${PANEL} !== null` } },
+      { assert: "document.querySelector('.table-wrap > .player-drawer') !== null", message: '창이 표 옆(.table-wrap 바로 아래)에 붙었다' },
+      { assert: "document.activeElement === document.querySelector('.table-scroll')", message: '표에서 연 창은 초점을 가져가지 않는다(표가 초점을 쥔다)' },
+      { eval: COUNT_LINKS },
+      ...REDRAW_APP(2, `document.activeElement === document.querySelector('.table-scroll') && ${PANEL} !== null`, '표의 초점이 그대로고 창이 닫히지 않는다'),
+      { key: 'Escape' },
+      { assert: `${PANEL} === null`, message: 'Esc로 창이 닫힌다' },
+      { assert: "document.activeElement === document.querySelector('.table-scroll') && document.querySelector('.ptable tbody tr.row.current') !== null", message: 'Esc 뒤 초점은 표에 있고 지금 줄이 그대로다' },
+      // Tab으로 창 안에 들어갔다가 Esc로 닫으면 들어온 곳(표)으로 돌아간다
+      { key: 'Enter' },
+      { wait: { until: `${PANEL} !== null` } },
+      { key: 'Tab' },
+      { assert: FOCUS_IN_PANEL, message: '표에서 Tab을 누르면 초점이 창 안으로 들어간다' },
+      // 닫기 단추에 키보드 초점이 닿으면 풍선이 바로 뜬다: 첫 Esc는 풍선을, 다음 Esc가 창을 닫는다
+      { key: 'Escape' },
+      { key: 'Escape' },
+      { assert: `${PANEL} === null && document.activeElement === document.querySelector('.table-scroll')`, message: '창 안에서 Esc로 닫으면 초점이 표로 돌아간다' }
+    ]
+  },
+  {
+    name: 'keys-table-squad-compare',
     viewport: '1304x800',
     steps: [
       { goto: url('squad'), fresh: true },
       { wait: { until: "document.querySelectorAll('.ptable tbody tr.row').length > 3" } },
       { click: '.table-scroll tbody tr.row td.sticky-col' },
       { wait: { until: "document.querySelector('.player-drawer .pl-cols') !== null" } },
-      { assert: "[...document.querySelectorAll('.pl-foot .btn')].some((b) => b.textContent.includes('비교에 담기'))", message: '스쿼드의 옛 꼴: 비교에 담기 단추가 아래 단추 줄에 있다' },
+      { assert: "[...document.querySelectorAll('.pl-foot .btn')].some((b) => b.textContent.includes('비교에 담기'))", message: '스쿼드: 비교에 담기 단추가 아래 단추 줄에 있다' },
       { click: { selector: '.pl-foot .btn', text: '비교에 담기' } },
       { wait: { until: "[...document.querySelectorAll('.pl-foot .btn')].some((b) => b.textContent.includes('비교에서 빼기'))" } },
       { assert: "[...document.querySelectorAll('.pl-foot .btn')].some((b) => b.textContent.includes('비교 보기 (1명)'))", message: '담으면 비교 보기 (1명)이 나온다' }
     ]
   },
   {
-    name: 'keys-old-dashboard',
+    name: 'keys-dashboard-name',
     viewport: '1304x800',
     steps: [
       { goto: url('dashboard'), fresh: true },
       { wait: { until: "document.querySelector('.dash-name') !== null" } },
+      { assert: "document.querySelector('.dash-drawer') === null", message: '대시보드의 옛 서랍(.dash-drawer)이 없다' },
       { click: '.dash-name' },
-      { wait: { until: "document.querySelector('.dash-drawer .player-drawer .pl-cols') !== null" } },
-      { assert: BIG_NUMBER, message: '대시보드의 옛 꼴 창도 큰 숫자가 그려진다' },
-      { click: { selector: '.dash-drawer .btn.icon' } },
+      { wait: { until: "document.querySelector('.pl-host .player-drawer .pl-cols') !== null" } },
+      { assert: BIG_NUMBER, message: '대시보드에서 이름을 눌러 연 창도 큰 숫자가 그려진다' },
+      { click: { selector: '.pl-host .btn.icon' } },
       { assert: "document.querySelector('.player-drawer') === null", message: '닫기 단추로 닫힌다' }
     ]
   }
@@ -732,7 +795,7 @@ const photos = [
     { goto: url('dashboard', `find=${encodeURIComponent('한')}`, themeQuery(theme)), fresh: true },
     { wait: { until: `${OPTIONS}.length > 0` } }
   ]),
-  photo('old-targets', [both('1304x800')], (theme) => [
+  photo('table-targets', [both('1304x800')], (theme) => [
     { goto: url('targets', themeQuery(theme)), fresh: true },
     { wait: { until: "document.querySelectorAll('.ptable tbody tr.row').length > 3" } },
     { click: '.table-scroll tbody tr.row td.sticky-col' },
