@@ -1,7 +1,6 @@
-import { ArrowLeft, Pin } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { nav, useNav } from '@/lib/nav'
-import { settingsBus, useSettings } from '@/lib/settingsBus'
 
 /**
  * 화면 머리의 뒤로 단추(C-65). 화면 제목 왼쪽에 놓인다. 갈 곳이 없으면 꺼진 모양이다.
@@ -28,34 +27,15 @@ function BackButton() {
   )
 }
 
-/** 항상 위가 켜져 있는 동안만 머리 오른쪽에 보이는 작은 단추. 눌린 모양이고, 누르면 항상 위를 끈다 */
-function PinButton() {
-  return (
-    <button
-      type="button"
-      className="page-pin"
-      aria-pressed="true"
-      data-tip="항상 위에 두는 중입니다. 누르면 끕니다."
-      data-tip-side="bottom"
-      onClick={() => void settingsBus.update({ alwaysOnTop: false })}
-    >
-      <Pin size={15} aria-hidden="true" />
-      항상 위
-    </button>
-  )
-}
-
 /**
- * 화면 머리: 맨 앞에 뒤로 단추, 제목(h1)과 한 줄 설명, 조작과 주 단추, 맨 끝에 항상 위 단추(켜져 있는 동안만).
+ * 화면 머리: 맨 앞에 뒤로 단추, 제목(h1)과 한 줄 설명, 조작과 주 단추.
  * 모든 화면이 자기 머리를 이 틀로 그린다(머리마다 단추 자리를 따로 맞추지 않게).
  */
 export function PageHead(props: { children: ReactNode; className?: string }) {
-  const pinned = useSettings()?.alwaysOnTop === true
   return (
     <header className={['page-head', props.className].filter(Boolean).join(' ')}>
       <BackButton />
       {props.children}
-      {pinned && <PinButton />}
     </header>
   )
 }

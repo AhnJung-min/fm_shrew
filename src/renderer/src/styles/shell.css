@@ -439,27 +439,6 @@
   cursor: default;
 }
 
-/* 항상 위가 켜져 있는 동안만 머리 오른쪽 끝에 보이는 작은 단추. 눌린 모양(고른 것과 같은 표시) */
-.page-pin {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  margin-left: auto;
-  padding: 0 10px;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-s);
-  background: var(--accent-soft);
-  color: var(--text);
-  font-size: var(--fs-small);
-  font-weight: var(--fw-title);
-  cursor: pointer;
-}
-.page-pin:hover {
-  background: var(--hover);
-}
-
 .page-body {
   flex: 1;
   min-height: 0;

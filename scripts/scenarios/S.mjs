@@ -7,7 +7,7 @@
 
   주의: 하네스는 한 번 켠 브라우저의 같은 프로필로 시나리오를 잇따라 돌리고 localStorage를 비우지 않는다.
   사이드바 접힘과 한 번 알림은 localStorage에 기억되므로, 시나리오마다 처음에 FRESH로 비우고 시작한다.
-  미리보기에는 본체가 없다: 항상 위에는 설정의 켬/끔이 목업 설정만 바꾼다(머리의 '항상 위' 단추가 따라 나타나고 사라지는지만 본다).
+  '항상 위에 두기'는 사용자 결정으로 뺀 기능이다(2026-11-30). 설정의 켬/끔과 머리의 단추가 없는지만 본다(shell-no-pin).
 */
 
 const SIZES = ['1304x800', '960x700']
@@ -54,7 +54,7 @@ const SIDEBAR_FREE = `(() => {
   return { free: Math.round((side.offsetHeight - natural) * 10) / 10, height: side.offsetHeight, content: Math.round(natural * 10) / 10, scrolls: side.scrollHeight > side.clientHeight + 1 }
 })()`
 
-/** 머리(.page-head) 안의 상자들이 서로 겹치지 않는가(뒤로 단추, 제목, 설명, 단추, 항상 위 단추) */
+/** 머리(.page-head) 안의 상자들이 서로 겹치지 않는가(뒤로 단추, 제목, 설명, 단추) */
 const HEAD_NO_OVERLAP = `(() => {
   const head = document.querySelector('.page-head')
   if (!head) return false
@@ -285,23 +285,15 @@ const shell = [
     ])
   },
   {
-    name: 'shell-pin',
+    // '항상 위에 두기'는 사용자 결정으로 뺀 기능이다(2026-11-30): 설정의 켬/끔도, 화면 머리의 단추도 없다
+    name: 'shell-no-pin',
     viewport: '1304x800',
     steps: [
       ...FRESH(url('settings')),
       { wait: { until: "document.querySelector('.app-set') !== null" } },
-      { assert: "document.querySelector('.page-pin') === null", message: '항상 위가 꺼져 있으면 머리에 항상 위 단추가 없다' },
-      { click: { selector: '[role="switch"]', text: '항상 위에 두기' } },
-      { wait: { until: "document.querySelector('.page-pin') !== null" } },
-      { assert: "document.querySelector('.page-pin').getAttribute('aria-pressed') === 'true' && document.querySelector('.page-pin').textContent.includes('항상 위')", message: '켜면 머리에 눌린 모양의 항상 위 단추가 나타난다' },
-      { assert: "document.querySelector('.page-head').lastElementChild === document.querySelector('.page-pin')", message: '항상 위 단추는 머리의 맨 끝이다' },
-      { assert: HEAD_NO_OVERLAP, message: '항상 위 단추가 머리의 다른 상자와 겹치지 않는다' },
-      { goto: url('dashboard') },
-      { wait: { until: "document.querySelector('.page-pin') !== null" } },
-      { assert: "document.querySelector('.page-pin') !== null", message: '다른 화면의 머리에도 보인다' },
-      { click: '.page-pin' },
-      { wait: { until: "document.querySelector('.page-pin') === null" } },
-      { assert: "document.querySelector('.page-pin') === null", message: '단추를 누르면 항상 위가 꺼지고 단추가 사라진다' }
+      { assert: "![...document.querySelectorAll('[role=\"switch\"]')].some((el) => el.textContent.includes('항상 위'))", message: "설정에 '항상 위에 두기' 켬/끔이 없다" },
+      { assert: "document.querySelector('.page-pin') === null", message: '화면 머리에 항상 위 단추가 없다' },
+      { assert: "[...document.querySelectorAll('[role=\"switch\"]')].some((el) => el.textContent.includes('알림 영역에 남기기'))", message: "(견줌) 다른 켬/끔 '창을 닫아도 알림 영역에 남기기'는 그대로 있다" }
     ]
   },
   {

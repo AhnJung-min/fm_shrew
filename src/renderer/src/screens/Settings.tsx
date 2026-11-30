@@ -72,14 +72,6 @@ export function Settings(props: {
               </div>
               <div className="app-set-row app-set-row-toggle">
                 <Toggle
-                  label="항상 위에 두기"
-                  checked={settings.alwaysOnTop === true}
-                  onChange={(alwaysOnTop) => void onChange({ alwaysOnTop })}
-                  hint="창 모드와 테두리 없는 창 모드에서는 게임 위에 보이고, 전용 전체 화면에서는 가려집니다."
-                />
-              </div>
-              <div className="app-set-row app-set-row-toggle">
-                <Toggle
                   label="창을 닫아도 알림 영역에 남기기"
                   checked={settings.keepRunning}
                   onChange={(keepRunning) => void onChange({ keepRunning })}

@@ -3,7 +3,7 @@
     node scripts/ui-shots.mjs run scripts/scenarios/A.mjs --url http://localhost:<포트> --out <폴더> [--only 이름,이름]
   이름이 keys-로 시작하는 것은 단언(글쇠, 초점, 풍선의 때)이고, photo-로 시작하는 것은 증거 사진이다(1304×800과 960×700, 블루와 블랙).
   단언이 하나라도 틀리면 이 명령은 0이 아닌 값으로 끝난다. 사진마다 브라우저 문제(콘솔 오류 등)가 json의 problems에 적힌다.
-  미리보기에는 본체가 없다: 글자 크기는 html의 CSS zoom으로 비슷하게만 보이고(설정 값이 style.zoom에 나온다), 창 자리·항상 위에는 확인하지 않는다.
+  미리보기에는 본체가 없다: 글자 크기는 html의 CSS zoom으로 비슷하게만 보이고(설정 값이 style.zoom에 나온다), 창 자리는 확인하지 않는다.
 */
 
 const SIZES = ['1304x800', '960x700']

@@ -34,23 +34,12 @@ export function editMenuFallback(): MenuItemConstructorOptions[] {
 }
 
 export interface TrayMenuOptions {
-  /** 지금 '항상 위에 두기'가 켜져 있는가(메뉴의 체크가 이 값을 따른다) */
-  alwaysOnTop: boolean
   onOpen(): void
-  /** 누르면 뒤집은 값으로 부른다. 설정에 쓰고 창에 적용하고 메뉴를 다시 만드는 일은 부르는 쪽이 한다 */
-  onAlwaysOnTop(next: boolean): void
   onQuit(): void
 }
 
-/** 알림 영역 아이콘의 메뉴: 'FM 보좌관 열기', 구분선, '항상 위에 두기' 체크, 구분선, '종료' */
+/** 알림 영역 아이콘의 메뉴: 'FM 보좌관 열기', 구분선, '종료' */
 export function trayMenuTemplate(options: TrayMenuOptions): MenuItemConstructorOptions[] {
-  const { alwaysOnTop, onOpen, onAlwaysOnTop, onQuit } = options
-  return [
-    { label: 'FM 보좌관 열기', click: () => onOpen() },
-    { type: 'separator' },
-    // 체크 상태는 설정이 정한다. 눌렀을 때의 값은 메뉴 항목이 아니라 만들 때의 값을 뒤집어 알린다
-    { label: '항상 위에 두기', type: 'checkbox', checked: alwaysOnTop, click: () => onAlwaysOnTop(!alwaysOnTop) },
-    { type: 'separator' },
-    { label: '종료', click: () => onQuit() }
-  ]
+  const { onOpen, onQuit } = options
+  return [{ label: 'FM 보좌관 열기', click: () => onOpen() }, { type: 'separator' }, { label: '종료', click: () => onQuit() }]
 }

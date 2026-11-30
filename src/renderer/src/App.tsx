@@ -42,7 +42,7 @@ export function App() {
   const { route } = useNav()
   const navigate = useCallback((next: Route): void => nav.go(next), [])
   const [status, setStatus] = useState<AppStatus | null>(null)
-  /** 설정은 화면 전체가 하나로 본다(settingsBus). 본체가 바꾼 설정(알림 영역 메뉴의 '항상 위에 두기')도 여기로 들어온다 */
+  /** 설정은 화면 전체가 하나로 본다(settingsBus). 본체가 바꾼 설정도 여기로 들어온다 */
   const settings = useSettings()
   const [link, setLink] = useState<LinkStatus>({ game: NO_GAME, data: NO_DATA, busy: false })
   /** 연결 상태를 처음 받았는가. 받기 전에는 '적용한 세이브 없음'으로 잘못 그리지 않게(처음 실행 안내가 잠깐 보이지 않게) 화면을 비워 둔다 */

@@ -107,7 +107,7 @@ function createWindow(): void {
     }
   })
   mainWindow.once('ready-to-show', () => mainWindow?.show())
-  // 설정(글자 크기, 항상 위에)을 걸고, 최대화와 창 자리를 되살리고, 옮기거나 크기를 바꾸면 기억한다
+  // 설정(글자 크기)을 걸고, 최대화와 창 자리를 되살리고, 옮기거나 크기를 바꾸면 기억한다
   attachWindow(mainWindow, { userData: app.getPath('userData'), smoke: Boolean(SMOKE_OUT), settings: () => settings.get() })
   mainWindow.on('closed', () => (mainWindow = null))
   // 창을 닫아도 앱은 알림 영역에 남는다. 게임 안 "직접 답변"과 자동 백업이 앱이 켜져 있어야 돌기 때문이다
@@ -147,18 +147,10 @@ function showWindow(): void {
 function createTray(): void {
   tray = new Tray(nativeImage.createFromDataURL(trayIconFor(settings.get().theme)))
   tray.setToolTip('FM 보좌관')
-  refreshTray()
-  tray.on('click', showWindow)
-}
-
-/** 알림 영역 메뉴를 지금 설정으로 다시 만든다('항상 위에 두기' 체크가 설정을 따르게) */
-function refreshTray(): void {
-  tray?.setContextMenu(
+  tray.setContextMenu(
     Menu.buildFromTemplate(
       trayMenuTemplate({
-        alwaysOnTop: settings.get().alwaysOnTop === true,
         onOpen: showWindow,
-        onAlwaysOnTop: setAlwaysOnTop,
         onQuit: () => {
           quitting = true
           app.quit()
@@ -166,22 +158,7 @@ function refreshTray(): void {
       })
     )
   )
-}
-
-/** 알림 영역 메뉴에서 '항상 위에 두기'를 바꿀 때: 설정에 쓰고, 창에 걸고, 화면(설정의 켬/끔)에 알리고, 메뉴를 다시 만든다 */
-function setAlwaysOnTop(next: boolean): void {
-  const before = settings.get()
-  try {
-    const written = settings.set({ alwaysOnTop: next })
-    if (mainWindow) {
-      applyWindowSettings(mainWindow, written, before)
-      mainWindow.webContents.send('settings:changed', written)
-    }
-  } catch (error) {
-    // 설정 파일에 쓰지 못했으면 바꾸지 않는다(아래에서 메뉴의 체크를 설정대로 되돌린다)
-    console.error('[settings] 항상 위에를 바꾸지 못했습니다', error)
-  }
-  refreshTray()
+  tray.on('click', showWindow)
 }
 
 /** 화면이 기준 분포(worldNorms)를 한 번에 물을 수 있는 프로파일 수(세이브마다 둘 수 있는 전술 수 × 전술의 자리 수) */
@@ -212,9 +189,8 @@ function registerIpc(): void {
     // 전술 묶음, 사용자 역할, 이전 기록처럼 본체만 쓰는 칸은 화면이 보낸 patch에서 버린다(오래된 설정 객체를 통째로 보내도 전술이 사라지지 않게).
     // 화면은 그 칸을 전용 창구(tacticsSave, customRolesSave, migrationAck)로만 쓴다
     const next = settings.set(dropMainOwned(patch))
-    // 글자 크기(배율)와 항상 위에는 바뀐 것만 창에 걸고, 항상 위에가 바뀌면 알림 영역 메뉴의 체크도 맞춘다
+    // 글자 크기(배율)는 바뀌었을 때만 창에 건다
     if (mainWindow) applyWindowSettings(mainWindow, next, before)
-    if ((next.alwaysOnTop === true) !== (before.alwaysOnTop === true)) refreshTray()
     if (next.saveDir !== before.saveDir) await saveWatcher.start(next.saveDir)
     // 화면 색을 바꾸면 알림 영역 아이콘도 그 색으로 바꾼다
     if (next.theme !== before.theme) tray?.setImage(nativeImage.createFromDataURL(trayIconFor(next.theme)))

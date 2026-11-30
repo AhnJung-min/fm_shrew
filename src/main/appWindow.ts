@@ -6,7 +6,7 @@ import { writeFileAtomic } from './settings'
 import { parseSavedWindow, restoreBounds, WINDOW_STATE_VERSION, type RestoredWindow, type SavedWindow, type WorkArea } from './windowState'
 
 /**
- * 메인 창의 자리·크기 기억과, 글자 크기(배율)·항상 위에 설정을 창에 거는 일(Electron을 쓰는 쪽).
+ * 메인 창의 자리·크기 기억과, 글자 크기(배율) 설정을 창에 거는 일(Electron을 쓰는 쪽).
  * 자리를 정하는 규칙은 windowState.ts(순수 함수, 시험 있음)에 있다.
  */
 
@@ -59,11 +59,10 @@ export function zoomFactorOf(settings: Pick<Settings, 'uiScale'>): number {
 export function applyWindowSettings(win: BrowserWindow, next: Settings, before?: Settings): void {
   if (win.isDestroyed()) return
   if (!before || zoomFactorOf(before) !== zoomFactorOf(next)) win.webContents.setZoomFactor(zoomFactorOf(next))
-  if (!before || (before.alwaysOnTop === true) !== (next.alwaysOnTop === true)) win.setAlwaysOnTop(next.alwaysOnTop === true)
 }
 
 /**
- * 창을 만든 직후에 한 번 부른다: 설정(배율, 항상 위에)을 걸고, 최대화를 되살리고, 창 자리가 바뀌면 기억한다.
+ * 창을 만든 직후에 한 번 부른다: 설정(배율)을 걸고, 최대화를 되살리고, 창 자리가 바뀌면 기억한다.
  * settings는 지금 설정을 주는 함수다(페이지를 다시 불러올 때 그때의 배율을 다시 걸려고).
  * smoke(검사용 찍기)면 되살리지도 쓰지도 않는다.
  */
