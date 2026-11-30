@@ -245,7 +245,7 @@ const keys = [
       { assert: `document.activeElement.getAttribute('aria-describedby') === ${BUBBLE_OPEN}.id`, message: '메뉴 항목의 aria-describedby가 풍선을 가리킨다' },
       { assert: `${BUBBLE_OPEN}.textContent.startsWith('대시보드: ')`, message: "풍선 글이 '이름: 한 줄 설명' 꼴이다" },
       { key: 'Tab' },
-      { assert: `${BUBBLE_OPEN} !== null && ${BUBBLE_OPEN}.textContent.startsWith('스쿼드: ')`, message: '다음 메뉴 항목으로 옮기면 바로 그 풍선으로 바뀐다' },
+      { assert: `${BUBBLE_OPEN} !== null && ${BUBBLE_OPEN}.textContent.startsWith('전술판: ')`, message: '다음 메뉴 항목(전술판)으로 옮기면 바로 그 풍선으로 바뀐다' },
       { key: 'Escape' },
       { assert: `${BUBBLE_OPEN} === null`, message: 'Esc로 닫힌다' },
       { assert: "document.activeElement.classList.contains('nav-item')", message: '풍선을 닫아도 초점은 그대로다' },

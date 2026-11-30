@@ -21,8 +21,6 @@ import { PageHead } from '@/components/shell/PageHead'
 import { SlotPicker, AUTO_SLOT, MANUAL_SLOT } from '@/components/SlotPicker'
 import { SquadInsights } from '@/components/SquadInsights'
 import { ScoreCell } from '@/components/table/ScoreCell'
-import { TacticPanel } from '@/components/TacticPanel'
-import { TacticsPitch } from '@/components/TacticsPitch'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Loading } from '@/components/ui/Loading'
 import { Segmented } from '@/components/ui/Segmented'
@@ -107,10 +105,9 @@ function positionView(
   return { columns: [...fitted.columns.filter((col) => !col.isAttr), ...keys], rows }
 }
 
-/** 보기 방식(표, 전술판, 뎁스 차트) 단추 */
+/** 보기 방식(표, 뎁스 차트) 단추. 전술판은 위쪽 메뉴의 제 화면으로 나갔다 */
 const VIEW_OPTIONS = [
   { value: 'table', label: '표' },
-  { value: 'tactics', label: '전술판' },
   { value: 'depth', label: '뎁스 차트' }
 ] as const
 
@@ -134,10 +131,8 @@ export function Squad(props: {
   onSettings: (patch: Partial<Settings>) => void
   /** 연결 화면을 연다(빈 화면의 단추) */
   onConnect: () => void
-  /** 전술판에서 고른 자리의 영입 후보 보기(영입 후보 화면으로 간다) */
-  onFindTargets?: (slot: { formation: string; index: number }) => void
 }) {
-  const { dataKey, link, settings, onSettings, onConnect, onFindTargets } = props
+  const { dataKey, link, settings, onSettings, onConnect } = props
   const [snapshot, setSnapshot] = useState<SquadResult | null>(null)
   const linkView = useLinkView(link)
   /** 내 팀을 아직 모를 때 빈 화면의 단추는 연결 단추와 같은 말('내 팀 확인')이다. 누르면 그대로 연결 화면이 열린다 */
@@ -216,7 +211,7 @@ export function Squad(props: {
     return sortRows(filtered, sort)
   }, [shown, query, sort])
 
-  // 전술판·진단이 같은 전술 분석(주전·후보·보강 필요도)을 쓰도록 한 번만 계산한다. 영입 후보 화면도 같은 계산을 쓴다
+  // 진단과 보강할 자리 고르기가 쓰는 전술 분석(주전·후보·보강 필요도). 전술판과 영입 후보 화면도 같은 계산을 쓴다
   const formation = FORMATION_BY_ID[settings.formation] ?? FORMATIONS[0]
   const analysis = useMemo(
     () =>
@@ -238,11 +233,8 @@ export function Squad(props: {
     [snapshot, analysis, formation.label]
   )
 
-  // 보강할 자리: 영입 후보와 함께 쓰는 자리 저장소에서 읽는다. 전술판이 펼쳐 보이는 자리도 이것이다(포메이션이 다르면 낡은 참조라 가장 급한 자리를 보이고,
-  // 영입 후보가 한 줄로 알린다. 전술판은 예전처럼 포메이션을 바꾸면 펼친 자리가 닫힌다)
+  // 보강할 자리: 전술판, 영입 후보와 함께 쓰는 자리 저장소에서 읽는다(포메이션이 다르면 낡은 참조라 가장 급한 자리를 보이고, 영입 후보가 한 줄로 알린다)
   const slot = useMemo(() => (analysis ? resolveSlot(choice, analysis.groups, analysis.groupsByNeed, formation.id) : null), [analysis, choice, formation.id])
-  const focusedSlot = choice.kind === 'slot' && choice.ref.formation === formation.id ? choice.ref.index : null
-  const focusSlot = (index: number | null): void => slotStore.set(index === null ? { kind: 'auto' } : { kind: 'slot', ref: { formation: formation.id, index } })
 
   /** 줄의 선수를 열 요청으로: 먼저 그릴 값(표 줄의 칸)과 기준 한 줄(가장 맞는 역할)을 함께 넘기고, 내 팀 선수라 비교에 담을 수 있다 */
   const openPlayer = (uid: number, from: OpenedFrom): void => {
@@ -288,7 +280,7 @@ export function Squad(props: {
     )
   }
 
-  // 목록(전술판, 뎁스 차트, 진단)의 선수 누르기: 열려 있는 선수를 다시 누르면 닫고, 다른 선수면 그 선수로 바꾼다
+  // 목록(뎁스 차트, 진단)의 선수 누르기: 열려 있는 선수를 다시 누르면 닫고, 다른 선수면 그 선수로 바꾼다
   const pick = (idx: number): void => {
     if (openUid === idx) playerPanel.close('squad')
     else openPlayer(idx, 'list')
@@ -421,14 +413,14 @@ export function Squad(props: {
 
       {view === 'table' && showInsights && insights.length > 0 && (
         <div id="squad-insights" className="insights-strip">
-          <SquadInsights cards={insights} layout="strip" onPick={pick} />
+          <SquadInsights cards={insights} onPick={pick} />
         </div>
       )}
 
       <div className="table-wrap">
         {!snapshot && (
           <div className="table-empty">
-            <Loading busy what={view === 'tactics' ? '전술판' : view === 'depth' ? '뎁스 차트' : '선수 목록'} />
+            <Loading busy what={view === 'depth' ? '뎁스 차트' : '선수 목록'} />
           </div>
         )}
         {view === 'table' && fitted && rows.length > 0 && (
@@ -469,46 +461,6 @@ export function Squad(props: {
                 action={{ label: '전체 선수 보기', onClick: () => setPosView('all') }}
               />
             )}
-          </div>
-        )}
-        {view === 'tactics' && snapshot?.ok && (
-          <div className="tactics">
-            {analysis ? (
-              <TacticsPitch
-                columns={snapshot.columns}
-                rows={snapshot.rows}
-                analysis={analysis}
-                settings={settings}
-                onChange={onSettings}
-                selectedIdx={openUid}
-                onPick={pick}
-                focusedSlot={focusedSlot}
-                onFocusSlot={(index) => focusSlot(focusedSlot === index ? null : index)}
-              />
-            ) : (
-              <div className="tactics-main">
-                <EmptyState
-                  reason="problem"
-                  title="이 기록으로는 전술판을 만들 수 없습니다"
-                  body="포지션과 능력치 열이 있어야 합니다. 세이브에서 읽은 기록을 골라 보세요."
-                  action={{ label: connectLabel, onClick: onConnect }}
-                />
-              </div>
-            )}
-            <aside className="tactics-side" id="squad-insights">
-              {analysis && (
-                <TacticPanel
-                  analysis={analysis}
-                  focusedSlot={focusedSlot}
-                  onFocusSlot={focusSlot}
-                  onPick={pick}
-                  onFindTargets={onFindTargets ? (index) => onFindTargets({ formation: formation.id, index }) : undefined}
-                />
-              )}
-              <h2 className="tactics-side-title">선수단 진단</h2>
-              {/* 포지션 뎁스는 위의 전술 분석이 대신한다(같은 계산이라 두 곳이 어긋나지 않는다) */}
-              <SquadInsights cards={insights.filter((card) => card.id !== 'depth')} layout="side" onPick={pick} />
-            </aside>
           </div>
         )}
         {view === 'depth' && snapshot?.ok && (

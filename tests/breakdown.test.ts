@@ -593,7 +593,7 @@ describe('화면에 보이는 글에는 어려운 통계 말이 없다', () => {
 
   it('점수 풀이 부품, 전술판, 설정, 낱말 사전의 코드에는 그 말이 없다(계산 방법 창은 RecommendPanel과 TacticPanel에 있다)', () => {
     const base = join(__dirname, '..', 'src', 'renderer', 'src')
-    for (const file of ['components/ScoreBreakdown.tsx', 'components/TacticsPitch.tsx', 'screens/Settings.tsx', 'lib/breakdown.ts', 'lib/glossary.ts']) {
+    for (const file of ['components/ScoreBreakdown.tsx', 'components/TacticsBoard.tsx', 'components/SlotPanel.tsx', 'screens/Tactics.tsx', 'screens/Settings.tsx', 'lib/breakdown.ts', 'lib/glossary.ts']) {
       const source = readFileSync(join(base, file), 'utf8')
       for (const banned of BANNED) expect(source, `${file}에 '${banned}'`).not.toContain(banned)
     }

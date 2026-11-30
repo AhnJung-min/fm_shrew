@@ -1,5 +1,5 @@
 /*
-  단위 X(설명: 점수 풀이, 계산 방법 창, 전술판 말, 설정의 용어 풀이)의 시나리오. scripts/ui-shots.mjs의 run이 읽는다.
+  단위 X(설명: 점수 풀이, 계산 방법 창, 전술판 화면의 말, 설정의 용어 풀이)의 시나리오. scripts/ui-shots.mjs의 run이 읽는다.
     node scripts/ui-shots.mjs run scripts/scenarios/X.mjs --url http://127.0.0.1:<포트> --out <폴더> [--only 이름,이름]
   이름이 keys-로 시작하는 것은 단언(펼치기 한 번, 총점과 합계식, 접힌 줄 높이, 대비, 창 닫기, 표준편차가 창 안에만 있음)이고,
   photo-로 시작하는 것은 증거 사진이다. 단언이 하나라도 틀리면 이 명령은 0이 아닌 값으로 끝난다. 사진마다 브라우저 문제(콘솔 오류 등)가 json의 problems에 적힌다.
@@ -69,14 +69,13 @@ const photo = (name, sizes, make) => ({
   steps: sizes.flatMap((size) => THEMES.flatMap((theme) => [{ viewport: size }, ...make(theme), MOVE_MOUSE_AWAY, { wait: 150 }, { shot: `${size}-${theme}` }]))
 })
 
-/** 스쿼드를 전술판 보기로 바꾼다 */
+/** 전술판 화면을 연다(자리와 옆 패널이 그려질 때까지) */
 const OPEN_TACTICS = [
-  { goto: '/#squad', fresh: true },
-  { wait: { until: "document.querySelectorAll('.ptable tbody tr.row').length > 3" } },
-  { click: { selector: '[aria-label="보기 방식"] button', text: '전술판' } },
-  { wait: { until: "document.querySelector('.tp-slot') !== null" } },
+  { goto: '/#tactics', fresh: true },
+  { wait: { until: "document.querySelector('.tb-slot') !== null && document.querySelector('.sp') !== null", timeout: 8000 } },
   { wait: 200 }
 ]
+const WAIT_BOARD = { wait: { until: "document.querySelector('.tb-slot') !== null && document.querySelector('.sp') !== null", timeout: 8000 } }
 
 const photos = [
   // 영입 후보: 한 줄만 접힌 점수 풀이
@@ -109,42 +108,31 @@ const photos = [
     { eval: ADD_UNKNOWN_ROW },
     { wait: 150 }
   ]),
-  // 스쿼드 전술판: 자리 하나를 골라 연 풀이
-  photo('squad-slot', ['1304x800'], (theme) => [
-    { goto: url('squad', themeQuery(theme)), fresh: true },
-    { wait: { until: "document.querySelectorAll('.ptable tbody tr.row').length > 3" } },
-    { click: { selector: '[aria-label="보기 방식"] button', text: '전술판' } },
-    { wait: { until: "document.querySelector('.tp-slot') !== null" } },
-    { click: '.tp-need' },
-    { wait: { until: "document.querySelector('.slot-detail') !== null" } },
-    { eval: "document.querySelector('.slot-detail')?.scrollIntoView({ block: 'start' })" },
+  // 전술판: 고른 자리의 보강 필요도 풀이를 편 모습
+  photo('tactics-slot', ['1304x800'], (theme) => [
+    { goto: url('tactics', themeQuery(theme)), fresh: true },
+    WAIT_BOARD,
+    { click: '.sp-reason .sp-link' },
+    { wait: { until: "document.querySelector('.sp .bd-body') !== null" } },
     { wait: 200 }
   ]),
-  // 스쿼드 전술판 전체(자리 상자의 적합도와 보강 필요도 낱말)
-  photo('squad-pitch', ['1304x800'], (theme) => [
-    { goto: url('squad', themeQuery(theme)), fresh: true },
-    { wait: { until: "document.querySelectorAll('.ptable tbody tr.row').length > 3" } },
-    { click: { selector: '[aria-label="보기 방식"] button', text: '전술판' } },
-    { wait: { until: "document.querySelector('.tp-slot') !== null" } },
-    { wait: 200 }
-  ]),
-  // 범위로 나온 능력치가 섞인 적합도의 표본(점선 밑줄): 미리보기 자료에는 그런 선수가 없어 몇 숫자에 같은 CSS 클래스를 더해 본다. 새 화면에서만 의미가 있어 앞 사진은 없다
-  photo('squad-estimate', ['1304x800'], (theme) => [
-    { goto: url('squad', themeQuery(theme)), fresh: true },
-    { wait: { until: "document.querySelectorAll('.ptable tbody tr.row').length > 3" } },
-    { click: { selector: '[aria-label="보기 방식"] button', text: '전술판' } },
-    { wait: { until: "document.querySelector('.tp-slot') !== null" } },
+  // 전술판 전체(자리의 적합도와 보강 필요도 띠, 고른 자리의 내 선수와 영입 후보)
+  photo('tactics-pitch', ['1304x800'], (theme) => [{ goto: url('tactics', themeQuery(theme)), fresh: true }, WAIT_BOARD, { wait: { until: "document.querySelector('.sp-cand') !== null", timeout: 8000 } }, { wait: 200 }]),
+  // 범위로 나온 능력치가 섞인 적합도의 표본(점선 밑줄): 미리보기 자료에는 그런 선수가 없어 몇 숫자에 같은 CSS 클래스를 더해 본다
+  photo('tactics-estimate', ['1304x800'], (theme) => [
+    { goto: url('tactics', themeQuery(theme)), fresh: true },
+    WAIT_BOARD,
     {
-      eval: "(() => { for (const el of [...document.querySelectorAll('.tp-fit b')].slice(0, 3)) el.classList.add('tp-est'); for (const el of [...document.querySelectorAll('.tp-bscore')].slice(0, 3)) el.classList.add('tp-est') })()"
+      eval: "(() => { for (const el of [...document.querySelectorAll('.tb-fit-num')].slice(0, 3)) el.classList.add('tp-est'); for (const el of [...document.querySelectorAll('.sp-score > span')].slice(0, 2)) el.classList.add('tp-est') })()"
     },
     { wait: 200 }
   ]),
-  // 전술 분석의 계산 방법 창(새 화면에서만: 앞 화면에는 같은 글이 접이식이었다)
-  photo('squad-method', ['1304x800'], (theme) => [
-    { goto: url('squad', themeQuery(theme)), fresh: true },
-    { wait: { until: "document.querySelectorAll('.ptable tbody tr.row').length > 3" } },
-    { click: { selector: '[aria-label="보기 방식"] button', text: '전술판' } },
-    { wait: { until: "document.querySelector('.tp-slot') !== null" } },
+  // 전술 분석의 계산 방법 창
+  photo('tactics-method', ['1304x800'], (theme) => [
+    { goto: url('tactics', themeQuery(theme)), fresh: true },
+    WAIT_BOARD,
+    { click: { selector: '.sp-foot .btn', text: '전술 분석' } },
+    { wait: { until: "document.querySelector('.tactic-head .btn') !== null" } },
     { eval: "document.querySelector('.tactic-head .btn')?.click()" },
     { wait: { until: "document.querySelector('dialog[open]') !== null" } },
     { wait: 200 }
@@ -288,38 +276,47 @@ const keys = [
     viewport: '1304x800',
     steps: [
       ...OPEN_TACTICS,
-      { assert: NO_STATS_WORDS, message: '전술판과 전술 분석에 표준편차와 σ가 보이지 않는다' },
-      { assert: "document.querySelectorAll('.tp-fit').length > 8 && [...document.querySelectorAll('.tp-fit')].every((el) => getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)')", message: '적합도 숫자에는 단계 색 바탕이 없다' },
-      { assert: "[...document.querySelectorAll('.tp-fit b')].every((el) => getComputedStyle(el).color === getComputedStyle(document.querySelector('.tp-name')).color)", message: '적합도 숫자의 글자색은 이름과 같은 본문색이다' },
-      { assert: "[...document.querySelectorAll('.tp-fit, .tp-bscore, .option-score')].every((el) => !el.textContent.includes('~'))", message: '적합도 숫자 앞에 물결표가 없다(어림은 점선 밑줄)' },
-      { assert: "document.querySelectorAll('.tp-need .ui-tag').length === document.querySelectorAll('.tp-need').length && document.querySelectorAll('.tp-need').length > 8", message: '자리마다 보강 필요도 낱말이 태그다' },
-      { assert: "document.querySelectorAll('.tp-slot [title], .tactic-panel [title]').length === 0", message: '전술판과 전술 분석에 기본 풍선(title)이 남아 있지 않다' },
-      { assert: "document.querySelectorAll('.need-row .need-badge .ui-tag').length === document.querySelectorAll('.need-row').length", message: '보강이 급한 자리 순서의 필요도도 숫자와 태그다' },
-      { assert: "document.querySelector('.tactic-summary details, .need-list details, .tactic-panel details') === null", message: '전술 분석에는 접이식이 없다(계산 방법은 창이다)' },
-      { click: '.tp-need' },
-      { wait: { until: "document.querySelector('.slot-detail') !== null" } },
-      { assert: "document.querySelector('.slot-detail .bd-body') !== null && document.querySelectorAll('.slot-detail .bd-row').length === 4", message: '자리를 누르면 보강 필요도 풀이가 펼쳐진 채로 항목 넷이 나온다' },
-      { assert: "document.querySelector('.slot-detail .bd-cols').textContent.includes('더한 점수 / 최대')", message: '목록 머리가 더한 점수 / 최대다' },
-      { assert: "document.querySelector('.slot-detail .bd-total').textContent.trim() === String(Math.round(Number(document.querySelector('.slot-detail .bd-total').textContent)))", message: '필요도 총점은 정수로 보인다(다른 곳과 같은 값)' },
-      { assert: "document.querySelector('.slot-detail .bd-flag') !== null", message: '풀이 머리에 수준 태그가 있다' },
+      { assert: NO_STATS_WORDS, message: '전술판에 표준편차와 σ가 보이지 않는다' },
+      { assert: "document.querySelectorAll('.tb-slot').length === 11", message: '경기장에 자리가 열하나다' },
+      { assert: "[...document.querySelectorAll('.tb-fit-num, .sp-score, .option-score')].every((el) => !el.textContent.includes('~'))", message: '적합도 숫자 앞에 물결표가 없다(어림은 점선 밑줄)' },
       {
-        assert: "/\\(포지션 숙련 \\d+에 따라 [\\d.]+점 빼면 [\\d.]+점\\)/.test(document.querySelector('.slot-facts').textContent)",
-        message: "주전 숙련 감점 설명이 '(포지션 숙련 15에 따라 1.6점 빼면 71.8점)' 꼴이다(숫자 뒤 조사를 붙이지 않는다)"
+        assert: "[...document.querySelectorAll('.tb-slot')].every((el) => /보강 필요도 \\d+점 (시급|보강 권장|보통|충분)/.test(el.getAttribute('aria-label')) && /(시급|보강 권장|보통|충분)$/.test(el.getAttribute('data-tip')))",
+        message: '자리 왼쪽 띠의 색(보강 필요도 단계)은 색만으로 알리지 않는다: 낭독 이름과 풍선에 단계 낱말이 있다'
       },
+      { assert: "document.querySelector('.sp-need .ui-tag') !== null && /^\\d+$/.test(document.querySelector('.sp-need-num').textContent.trim())", message: '고른 자리의 보강 필요도는 정수와 수준 태그다' },
+      { assert: "document.querySelectorAll('.tb-slot [title], .sp [title]').length === 0", message: '전술판에 기본 풍선(title)이 남아 있지 않다' },
+      { assert: "document.querySelector('.sp .bd-body') === null && document.querySelector('.sp-reason .sp-link') !== null", message: '점수 풀이는 접혀 있고 까닭 문장 끝에 여는 단추가 있다' },
+      { click: '.sp-reason .sp-link' },
+      { wait: { until: "document.querySelector('.sp .bd-body') !== null" } },
+      { assert: "document.querySelectorAll('.sp .bd-row').length === 4", message: '점수 풀이를 열면 보강 필요도의 항목 넷이 나온다' },
+      { assert: "document.querySelector('.sp .bd-cols').textContent.includes('더한 점수 / 최대')", message: '목록 머리가 더한 점수 / 최대다' },
+      { assert: "document.querySelector('.sp .bd-total').textContent.trim() === document.querySelector('.sp-need-num').textContent.trim()", message: '풀이의 총점이 머리 띠의 보강 필요도와 같은 정수다' },
+      { assert: "document.querySelector('.sp .bd-flag') !== null", message: '풀이 머리에 수준 태그가 있다' },
+      { assert: "/주전 적합도 [\\d.]+점/.test(document.querySelector('.sp-facts').textContent)", message: '풀이 위에 주전 적합도와 기준 평균의 사실 줄이 있다' },
       { assert: NO_STATS_WORDS, message: '자리 풀이를 펴도 표준편차와 σ가 보이지 않는다' },
-      // 자리마다 풀이가 새로 시작한다: 한 자리의 풀이를 접은 뒤 다른 자리를 누르면 그 자리의 풀이는 접히지 않고 펼쳐진 채 열린다
-      { eval: "window.__firstSlot = document.querySelector('.slot-detail').getAttribute('aria-label')" },
-      { click: '.slot-detail .bd-toggle' },
-      { assert: "document.querySelector('.slot-detail .bd-body') === null && document.querySelector('.slot-detail .bd-toggle').getAttribute('aria-expanded') === 'false'", message: '풀이 머리를 누르면 그 자리의 풀이가 접힌다' },
-      { click: { selector: '.tp-need', nth: 3 } },
-      { wait: { until: "document.querySelector('.slot-detail') !== null && document.querySelector('.slot-detail').getAttribute('aria-label') !== window.__firstSlot" } },
-      { assert: "document.querySelector('.slot-detail .bd-body') !== null && document.querySelectorAll('.slot-detail .bd-row').length === 4", message: '다른 자리를 누르면 그 자리의 풀이는 접힌 채가 아니라 펼쳐진 채로 열린다' },
+      // 자리마다 풀이가 새로 시작한다: 한 자리의 풀이를 편 뒤 다른 자리를 누르면 그 자리의 풀이는 접힌 채로 열린다
+      { eval: "window.__firstSlot = document.querySelector('.sp').getAttribute('aria-label')" },
+      { click: { selector: '.tb-slot', nth: 3 } },
+      { wait: { until: "document.querySelector('.sp') !== null && document.querySelector('.sp').getAttribute('aria-label') !== window.__firstSlot" } },
+      { assert: "document.querySelector('.sp .bd-body') === null && document.querySelector('.sp-reason .sp-link') !== null", message: '다른 자리를 누르면 그 자리의 풀이는 접힌 채로 열린다' },
+      // 전술 분석(줄별 평균, 보강이 급한 자리 순서)과 계산 방법 창
+      { click: { selector: '.sp-foot .btn', text: '전술 분석' } },
+      { wait: { until: "document.querySelector('.tactic-panel') !== null" } },
+      { assert: "document.querySelectorAll('.need-row .need-badge .ui-tag').length === document.querySelectorAll('.need-row').length && document.querySelectorAll('.need-row').length === 11", message: '보강이 급한 자리 순서의 필요도도 숫자와 태그다' },
+      { assert: "document.querySelector('.tactic-summary details, .need-list details, .tactic-panel details') === null", message: '전술 분석에는 접이식이 없다(계산 방법은 창이다)' },
+      { assert: "document.querySelectorAll('.tactic-panel [title]').length === 0", message: '전술 분석에 기본 풍선(title)이 남아 있지 않다' },
+      { assert: NO_STATS_WORDS, message: '전술 분석에 표준편차와 σ가 보이지 않는다' },
       { click: '.tactic-head .btn' },
       { wait: { until: `${DIALOG} !== null` } },
       { assert: `${DIALOG}.textContent.includes('표준편차') && ${DIALOG}.textContent.includes('보강 필요도')`, message: '전술 분석의 계산 방법 창에 점수 차이를 재는 눈금(표준편차)과 보강 필요도의 짜임이 있다' },
       { key: 'Escape' },
       { assert: `${DIALOG} === null && document.activeElement === document.querySelector('.tactic-head .btn')`, message: 'Esc로 닫히고 초점이 계산 방법 단추로 돌아간다' },
       { assert: NO_STATS_WORDS, message: '창을 닫으면 표준편차와 σ가 다시 사라진다' },
+      // 급한 자리 순서에서 자리를 누르면 그 자리의 패널로 돌아간다
+      { eval: "window.__needName = document.querySelectorAll('.need-row .need-row-name')[2].textContent.trim()" },
+      { click: { selector: '.need-row', nth: 2 } },
+      { wait: { until: "document.querySelector('.sp') !== null" } },
+      { assert: "document.querySelector('.sp-big').textContent.trim() === window.__needName", message: '급한 자리 순서에서 자리를 누르면 그 자리의 패널이 열린다' },
       { shot: 'end' }
     ]
   },

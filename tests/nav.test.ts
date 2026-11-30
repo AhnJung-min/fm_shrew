@@ -172,8 +172,8 @@ describe('nav: 첫 화면', () => {
     expect(routeOfHash('')).toBeNull()
   })
 
-  it('화면 id 여덟 가지(보이는 이름만 바뀐 home 포함)', () => {
-    expect([...ROUTES]).toEqual(['dashboard', 'home', 'squad', 'targets', 'compare', 'editor', 'backups', 'settings'])
+  it('화면 id 아홉 가지(보이는 이름만 바뀐 home 포함)', () => {
+    expect([...ROUTES]).toEqual(['dashboard', 'home', 'tactics', 'squad', 'targets', 'compare', 'editor', 'backups', 'settings'])
   })
 })
 

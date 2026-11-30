@@ -253,7 +253,7 @@ export class DashboardService {
       loans = { in: incoming.sort(byCa), out: outgoing.sort(byCa) }
     }
 
-    // 전술 분석(스쿼드 전술판과 같은 계산). 기준 분포는 옛 14역할이면 스쿼드 결과의 역할 14개 그대로이고,
+    // 전술 분석(전술판과 같은 계산). 기준 분포는 옛 14역할이면 스쿼드 결과의 역할 14개 그대로이고,
     // FM26이면 이 전술의 프로파일마다에 자리 없는 선수의 "가장 맞는 역할"을 재는 참조 프로파일(점유 시 역할 40개)을 더한 것이다
     const { tactic, catalog, roleWeights } = settings
     const norms: RoleNorms | undefined =

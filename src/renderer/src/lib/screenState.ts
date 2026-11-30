@@ -73,7 +73,7 @@ export function useScreen<T extends object>(store: ScreenStore<T>): [T, (patch: 
 }
 
 export interface SquadScreen {
-  view: 'table' | 'tactics' | 'depth'
+  view: 'table' | 'depth'
   /** 포지션별 보기: 'all' 또는 POSITION_GROUPS의 id */
   positionView: string
   query: string
@@ -112,10 +112,10 @@ function sceneConditions(): Partial<TargetsScreen> {
   return sceneParam('scene') === 'conditions' ? { maxAge: '28', includeUnknownClub: true, expiringSoon: true } : {}
 }
 
-/** 미리보기 장면 ?view=table·tactics·depth: 스쿼드의 보기 방식 */
+/** 미리보기 장면 ?view=table·depth: 스쿼드의 보기 방식(전술판은 위쪽 메뉴의 제 화면이다) */
 function pickedView(): SquadScreen['view'] {
   const view = sceneParam('view')
-  return view === 'tactics' || view === 'depth' ? view : 'table'
+  return view === 'depth' ? view : 'table'
 }
 
 const squadFresh = (): SquadScreen => ({ view: 'table', positionView: readPositionView(), query: '', insightsOpen: false, hiddenGroups: hiddenGroupsOf(readSquadView()), sort: null })

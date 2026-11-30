@@ -22,7 +22,7 @@ const STATES = [
   { id: 'noteam', query: 'noteam', title: '내 팀 확인', tone: 'neutral' }
 ]
 
-const SCREENS = ['dashboard', 'home', 'squad', 'targets', 'compare', 'editor', 'backups', 'settings']
+const SCREENS = ['dashboard', 'home', 'tactics', 'squad', 'targets', 'compare', 'editor', 'backups', 'settings']
 
 const url = (screen, ...queries) => {
   const query = queries.filter(Boolean).join('&')
@@ -104,9 +104,9 @@ const shell = [
       ...FRESH(url('dashboard')),
       { assert: "document.querySelector('.sidebar') === null && document.querySelector('.app').firstElementChild === document.querySelector('.topbar')", message: '왼쪽 사이드바가 없고, 앱 틀의 맨 위가 메뉴 줄이다' },
       { assert: "document.querySelector('.topbar').getBoundingClientRect().bottom <= document.querySelector('.main').getBoundingClientRect().top + 0.5", message: '메뉴 줄은 화면 위에 있다' },
-      { assert: "document.querySelectorAll('.nav-item').length === 7", message: '메뉴는 일곱 항목(탭 여섯과 설정, 시작이 없다)이다' },
+      { assert: "document.querySelectorAll('.nav-item').length === 8", message: '메뉴는 여덟 항목(탭 일곱과 설정, 시작이 없다)이다' },
       { assert: "![...document.querySelectorAll('.nav-item')].some((el) => el.textContent.includes('시작'))", message: "메뉴에 '시작'이 없다" },
-      { assert: "[...document.querySelectorAll('.nav .nav-item')].map((el) => el.dataset.route).join(',') === 'dashboard,squad,targets,compare,editor,backups'", message: '탭은 대시보드, 스쿼드, 영입 후보, 선수 비교, 에디터, 백업 차례다' },
+      { assert: "[...document.querySelectorAll('.nav .nav-item')].map((el) => el.dataset.route).join(',') === 'dashboard,tactics,squad,targets,compare,editor,backups'", message: '탭은 대시보드, 전술판, 스쿼드, 영입 후보, 선수 비교, 에디터, 백업 차례다' },
       { assert: "document.querySelector('.topbar-end .nav-item').dataset.route === 'settings' && document.querySelector('.topbar-end .nav-item').getAttribute('aria-label') === '설정'", message: '설정은 줄 끝의 톱니 단추이고 낭독 이름이 있다' },
       { assert: "[...document.querySelectorAll('.nav-item')].every((el) => Math.round(el.getBoundingClientRect().height) === 36)", message: '탭과 설정 단추가 모두 36px이다' },
       { assert: "[...document.querySelectorAll('.nav .nav-label')].every((el) => el.getBoundingClientRect().width > 0) && [...document.querySelectorAll('.nav .nav-icon')].every((el) => el.getBoundingClientRect().width === 0)", message: '넓은 창에서는 탭 이름이 보이고 아이콘은 숨는다' },
@@ -152,6 +152,19 @@ const shell = [
       { assert: `${BUBBLE_OPEN} !== null && ${BUBBLE_OPEN}.textContent.startsWith('스쿼드: ')`, message: '아이콘만 보일 때도 풍선이 이름과 설명을 알린다' },
       { hover: { x: 440, y: 400 } },
       { shot: 'narrow' },
+      // 아주 좁은 창(380px): 탭 일곱이 한 줄에 다 들어가지 않으므로 메뉴 줄이 두 줄이 된다(윗줄: 상표·찾기·연결·설정, 아랫줄: 탭). 가려지는 탭이 없다
+      { viewport: '380x700' },
+      { wait: 300 },
+      {
+        assert: "(() => { const tabs = [...document.querySelectorAll('.nav .nav-item')]; return tabs.length === 7 && tabs.every((el) => { const b = el.getBoundingClientRect(); return b.width > 0 && b.left >= 0 && b.right <= innerWidth + 0.5 }) })()",
+        message: '380px: 탭 일곱이 모두 화면 안에 보인다(가로로 밀어야 보이는 탭이 없다)'
+      },
+      { assert: "document.querySelector('.nav').scrollWidth <= document.querySelector('.nav').clientWidth + 1", message: '380px: 탭 줄이 가로로 넘치지 않는다' },
+      {
+        assert: "(() => { const bar = document.querySelector('.topbar').getBoundingClientRect(); const main = document.querySelector('.main').getBoundingClientRect(); const end = [...document.querySelectorAll('.topbar-end > *')]; return Math.abs(main.top - bar.bottom) < 1 && end.every((el) => { const b = el.getBoundingClientRect(); return b.right <= innerWidth + 0.5 && b.bottom <= bar.bottom + 0.5 }) })()",
+        message: '380px: 찾기·연결·설정도 메뉴 줄 안에 있고, 화면은 메뉴 줄 바로 아래에서 시작한다'
+      },
+      { shot: 'narrow-380' },
       { viewport: '1304x800' },
       { wait: 300 },
       { assert: "document.querySelector('.brand-name').getBoundingClientRect().width > 0 && [...document.querySelectorAll('.nav .nav-label')].every((el) => el.getBoundingClientRect().width > 0)", message: '창을 넓히면 상표 이름과 탭 이름이 다시 보인다' }

@@ -12,10 +12,10 @@
  */
 import { useSyncExternalStore } from 'react'
 
-export type Route = 'dashboard' | 'home' | 'squad' | 'targets' | 'compare' | 'editor' | 'backups' | 'settings'
+export type Route = 'dashboard' | 'home' | 'tactics' | 'squad' | 'targets' | 'compare' | 'editor' | 'backups' | 'settings'
 
 /** 화면 id의 목록. 'home'은 보이는 이름만 '연결'이고 id는 그대로다(#home 주소와 FMB_SMOKE_ROUTE가 그대로 돈다) */
-export const ROUTES: readonly Route[] = ['dashboard', 'home', 'squad', 'targets', 'compare', 'editor', 'backups', 'settings']
+export const ROUTES: readonly Route[] = ['dashboard', 'home', 'tactics', 'squad', 'targets', 'compare', 'editor', 'backups', 'settings']
 
 export interface NavEntry {
   route: Route

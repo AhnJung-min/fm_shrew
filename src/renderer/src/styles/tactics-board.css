@@ -1,309 +1,606 @@
 /*
-  스쿼드 화면: 전술판과 선수단 진단.
-  색은 app.css의 토큰만 쓴다. 상태는 색만으로 알리지 않고 글자(약한 자리, 후보 없음 등)와 숫자를 함께 둔다.
+  전술판 화면: 경기장(왼쪽)과 고른 자리의 패널(오른쪽).
+  색은 tokens.css의 토큰만 쓴다. 보강 필요도의 단계는 자리 왼쪽 띠의 색으로 보이되, 색만으로 알리지 않고 풍선과 낭독 이름, 패널의 낱말 태그가 함께 말한다.
 */
 
-/* ---------- 전술판 ---------- */
+/* ---------- 화면 배치 ---------- */
 
-.tactics {
+/* 1180px 이상: 경기장과 패널이 나란히 서고 화면 높이를 꽉 채운다(패널 안쪽만 스크롤한다). 그보다 좁으면 한 단으로 쌓이고 화면이 스크롤한다 */
+.tactics-screen {
   flex: 1;
-  min-width: 0;
-  overflow: auto;
+  min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.26fr) minmax(380px, 1fr);
   gap: 20px;
-  align-content: start;
-  padding: 14px 24px 28px;
+  padding: 4px 24px 18px;
 }
-@media (min-width: 1180px) {
-  .tactics {
-    grid-template-columns: minmax(0, 1fr) 340px;
-    align-items: start;
-  }
+.tactics-screen > .table-empty {
+  grid-column: 1 / -1;
 }
-
-.tactics-main {
+.tactics-aside {
   min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* 전술 분석(줄별 평균과 보강이 급한 자리 순서)을 볼 때: 패널 자리에서 스크롤한다 */
+.tactics-analysis {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 4px;
+}
+.tactics-return {
+  align-self: flex-start;
+  flex: none;
 }
 
-.tp-bar {
+/* ---------- 경기장 ---------- */
+
+.tb {
+  /* 자리 하나의 폭. 좁은 창에서는 줄인다 */
+  --tb-chip: 124px;
+  min-width: 0;
+  min-height: 0;
   display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
+  flex-direction: column;
 }
-.tp-formation {
-  display: flex;
+/* 포메이션 고르기와 범례는 화면 머리에 놓인다 */
+.tb-formation {
+  display: inline-flex;
   align-items: center;
   gap: 8px;
 }
-.tp-summary {
-  margin: 0;
-  font-size: 14px;
+.tb-formation-label {
+  color: var(--text-2);
+  font-size: var(--fs-small);
 }
-.tp-help {
-  margin: 10px 2px 0;
-  font-size: 13px;
+.tb-formation .field {
+  font-weight: var(--fw-title);
+}
+/* 범례: 자리 왼쪽 띠의 색이 무슨 단계인지 */
+.tb-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+.tb-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tb-legend li::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--line-strong);
+}
+.tb-legend [data-need='urgent']::before {
+  background: var(--bad-fill);
+}
+.tb-legend [data-need='recommended']::before {
+  background: var(--warn);
+}
+.tb-legend [data-need='normal']::before {
+  background: var(--accent-bright);
 }
 
-/* 경기장: 위가 상대 골문. 줄무늬와 선은 방향을 알려 주는 배경이다. */
-.tp-pitch {
-  --pitch-a: var(--turf);
-  --pitch-b: var(--turf-stripe);
-  --pitch-line: color-mix(in srgb, var(--text) 30%, transparent);
+/* 위가 상대 골문. 선은 방향을 알려 주는 배경이다 */
+.tb-pitch {
+  --tb-line: color-mix(in srgb, var(--text) 12%, transparent);
   position: relative;
+  flex: 1;
+  min-height: 420px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 18px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-m);
-  background: repeating-linear-gradient(180deg, var(--pitch-a) 0 64px, var(--pitch-b) 64px 128px);
+  padding: 12px 0;
+  border-radius: 18px;
+  background: linear-gradient(180deg, var(--turf-stripe) 0%, var(--turf) 100%);
   overflow: hidden;
 }
-.tp-lines i {
+.tb-lines i {
   position: absolute;
   pointer-events: none;
-  border: 1.5px solid var(--pitch-line);
+  border: 1px solid var(--tb-line);
 }
-/* 선택자의 힘을 .tp-lines i보다 한 단계 올려 !important 없이 이기게 한다 */
-.tp-lines .tp-half {
+/* 선택자의 힘을 .tb-lines i보다 한 단계 올려 뒤에 적은 값이 이기게 한다 */
+.tb-lines .tb-half {
   left: 0;
   right: 0;
   top: 50%;
-  border-width: 1.5px 0 0;
+  border-width: 1px 0 0;
 }
-.tp-circle {
-  left: 50%;
-  top: 50%;
-  width: 120px;
-  height: 120px;
-  margin: -60px 0 0 -60px;
+.tb-lines .tb-circle {
+  left: calc(50% - 62px);
+  top: calc(50% - 62px);
+  width: 124px;
+  height: 124px;
   border-radius: 50%;
 }
-.tp-box {
-  left: 26%;
-  right: 26%;
-  height: 12%;
+.tb-lines .tb-box {
+  left: 24%;
+  width: 52%;
+  height: 96px;
 }
-.tp-box.top {
-  top: 0;
-  border-top: 0;
+.tb-lines .tb-six {
+  left: 38%;
+  width: 24%;
+  height: 38px;
 }
-.tp-box.bottom {
-  bottom: 0;
-  border-bottom: 0;
+.tb-lines .top {
+  top: -1px;
+  border-radius: 0 0 6px 6px;
+}
+.tb-lines .bottom {
+  bottom: -1px;
+  border-radius: 6px 6px 0 0;
 }
 
-.tp-row {
+/* 포메이션의 한 줄: 자리는 줄 안에서 가로 위치(--x, 자리 가운데)에 놓인다 */
+.tb-row {
   position: relative;
+  flex: 1;
+  min-height: 62px;
   z-index: var(--z-lift);
-  display: flex;
-  justify-content: center;
-  gap: 10px;
 }
-
-/* 자리 하나 = 상자 하나. 안은 글자 줄들이고, 선수 카드·보강 필요도 상자를 따로 두지 않는다 */
-.tp-slot {
-  flex: 1 1 0;
-  min-width: 0;
-  max-width: 200px;
+.tb-slot {
+  --stripe: var(--line-strong);
+  position: absolute;
+  /* 자리 가운데가 --x에 오게 놓되, 좁은 경기장에서 바깥 자리가 잘리지 않게 양 끝 4px 안에 가둔다 */
+  left: clamp(4px, calc(var(--x) - var(--tb-chip) / 2), calc(100% - var(--tb-chip) - 4px));
+  top: calc(50% - 28px);
+  width: var(--tb-chip);
+  height: 56px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 8px 10px;
-  border: 1px solid var(--line-strong);
+  justify-content: center;
+  gap: 1px;
+  padding: 0 10px 0 14px;
+  border: 0;
   border-radius: var(--radius-m);
   background: var(--bg);
+  box-shadow: var(--shadow-card);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease;
 }
-.tp-slot.weak {
-  border-color: var(--bad);
+.tb-slot::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 4px;
+  border-radius: 0 3px 3px 0;
+  background: var(--stripe);
 }
-.tp-slot.selected {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+.tb-slot[data-need='urgent'] {
+  --stripe: var(--bad-fill);
 }
-.tp-pos {
+.tb-slot[data-need='recommended'] {
+  --stripe: var(--warn);
+}
+.tb-slot[data-need='normal'] {
+  --stripe: var(--accent-bright);
+}
+.tb-slot:hover {
+  background: var(--surface);
+}
+/* 고른 자리: 한 단 밝은 면과 호박색 테두리(경기장 색 한 겹을 사이에 두어 띄운다). 초점 링은 그 바깥에 따로 그려진다 */
+.tb-slot[aria-pressed='true'] {
+  background: var(--raised);
+  box-shadow:
+    0 0 0 2px var(--turf),
+    0 0 0 4px var(--gold),
+    var(--shadow-card);
+}
+.tb-slot:focus-visible {
+  outline-offset: 5px;
+}
+.tb-pos {
+  overflow: hidden;
   color: var(--text-2);
   font-size: var(--fs-micro);
   line-height: 1.3;
   white-space: nowrap;
-  overflow: hidden;
   text-overflow: ellipsis;
 }
-
-.tp-card {
+.tb-who {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  width: calc(100% + 8px);
-  min-width: 0;
-  margin: 0 -4px;
-  padding: 2px 4px;
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
-}
-button.tp-card:hover {
-  background: var(--hover);
-}
-/* 뛸 선수가 없는 자리: 위험을 알리는 것은 옆의 낱말 태그('뛸 선수 없음')이고 이 글은 중립색이다 */
-.tp-card.empty {
-  color: var(--text-2);
-  font-size: 13px;
-  font-weight: var(--fw-strong);
-  cursor: default;
-}
-.tp-name {
-  display: block;
-  width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: 15px;
-  font-weight: var(--fw-strong);
-}
-.tp-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  max-width: 100%;
-}
-/* 적합도: 색 없는 글자 한 줄(낱말 + 굵은 숫자). 단계 색 알약을 쓰지 않는다 */
-.tp-fit {
-  display: inline-flex;
   align-items: baseline;
-  gap: 4px;
-  color: var(--text-2);
-  font-size: var(--fs-micro);
-  white-space: nowrap;
+  justify-content: space-between;
+  gap: 6px;
 }
-.tp-fit b {
-  color: var(--text);
-  font-size: 14px;
+.tb-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-body);
   font-weight: var(--fw-title);
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tb-fit-num {
+  flex: none;
+  font-size: 18px;
+  font-weight: var(--fw-heavy);
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+/* 약한 자리(주전이 다른 자리 주전들보다 뚜렷이 낮다)의 점수는 붉게 */
+.tb-slot[data-weak='true'] .tb-fit-num {
+  color: var(--bad);
 }
 /* 범위로 나온 값(추정)은 숫자에 점선 밑줄. 앞에 물결표를 붙이지 않는다 */
 .tp-est {
   text-decoration: underline dotted;
   text-underline-offset: 4px;
 }
-.tp-ca {
-  color: var(--text-2);
-  font-size: var(--fs-micro);
-  white-space: nowrap;
-}
-.tp-ca b {
-  color: var(--text);
-  font-size: 14px;
-}
 
-/* 역할 고르기: 상자 없이 밑줄만 있는 글자 칸 */
-.tp-role {
-  width: 100%;
-  height: 28px;
-  padding-left: 0;
-  border-width: 0 0 1px;
-  border-radius: 0;
-  background: transparent;
-  color: var(--text-2);
-  font-size: 13px;
-  text-overflow: ellipsis;
-}
-.tp-role-fixed {
-  height: 28px;
-  padding: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: 13px;
-  line-height: 28px;
-}
+/* ---------- 고른 자리의 패널 ---------- */
 
-/* 자리의 표지(낱말 태그): 뛸 선수 없음, 약한 자리, 후보 없음 */
-.tp-flags {
+.sp {
+  flex: 1;
+  min-height: 0;
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  flex-direction: column;
+  gap: 10px;
 }
-/* 좁은 자리 상자 안의 태그는 높이 20px, 안쪽 간격 6px로 줄여 한 줄에 더 들어가게 한다(글자는 12.5px 그대로) */
-.tp-slot .ui-tag {
-  height: 20px;
-  padding: 0 6px;
-}
-
-.tp-backups {
-  margin: 0;
-  padding: 4px 0 0;
-  border-top: 1px solid var(--line);
-  list-style: none;
-}
-.tp-backups button {
+/* 머리 띠: 화면에서 가장 먼저 읽는 덩어리(어느 자리이고 얼마나 급한가) */
+.sp-head {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 6px;
-  width: 100%;
-  height: 26px;
-  padding: 0 4px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-2);
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 92px;
+  padding: 10px 12px 10px 22px;
+  border-radius: var(--radius-l);
+  background: var(--grad-hero);
 }
-.tp-backups button:hover {
-  background: var(--hover);
-  color: var(--text);
+.sp-title {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
 }
-.tp-brank {
-  flex: none;
-  color: var(--text-2);
-  font-size: var(--fs-micro);
+.sp-label {
+  color: var(--hero-ink-2);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-strong);
 }
-.tactic-more summary {
-  cursor: pointer;
-  color: var(--text-2);
+.sp-big {
+  margin: 0;
+  font-size: var(--fs-h1);
+  font-weight: var(--fw-heavy);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+/* 자리 이름과 역할 고르기가 한 줄에 선다(좁으면 역할이 아래로 내려간다) */
+.sp-name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  max-width: 100%;
+}
+.sp-role {
+  max-width: 100%;
+  height: 32px;
+}
+.sp-role-fixed {
+  color: var(--hero-ink-2);
   font-size: var(--fs-small);
 }
-.tactic-more p {
-  margin: 6px 0 0;
-  font-size: 13px;
+/* 보강 필요도: 띠 안의 어두운 칸(전광판의 숫자 칸). 숫자 색이 단계를 알리고 낱말 태그가 함께 말한다 */
+.sp-need {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 6px 14px 8px;
+  border-radius: var(--radius-m);
+  background: var(--bg);
 }
-.tp-bname {
+.sp-need .sp-label {
+  color: var(--text-2);
+}
+.sp-need-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sp-need-num {
+  font-size: 40px;
+  font-weight: var(--fw-heavy);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.sp-need[data-level='urgent'] .sp-need-num {
+  color: var(--bad);
+}
+.sp-need[data-level='recommended'] .sp-need-num {
+  color: var(--warn);
+}
+
+/* 띠 아래: 까닭, 내 선수, 영입 후보. 넘치면 여기만 스크롤하고 아래 단추 줄은 늘 보인다 */
+.sp-body {
   flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  padding-right: 4px;
+}
+.sp-body > * {
+  flex: none;
+}
+.sp-reason {
+  margin: 0 2px 6px;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: var(--lh-para);
+}
+/* 점수 풀이를 폈을 때 그 위에 놓이는 사실 줄(주전 적합도와 기준 평균, 첫 후보) */
+.sp-facts {
+  margin: 0 2px 6px;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-short);
+}
+/* 글 속의 작은 단추(점수 풀이 보기, 더 보기): 파란 글자에 밑줄 없이, 마우스를 올리면 밑줄 */
+.sp-link {
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: var(--fw-strong);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sp-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sp-subline {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.sp-sub {
+  margin: 8px 2px 6px;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: var(--fw-title);
+}
+.sp-sub span {
+  margin-left: 8px;
+  color: var(--accent-text);
+  font-weight: var(--fw-strong);
+}
+.sp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* 줄 카드: 점수 색 칸, 이름과 한 줄, 오른쪽에 한마디나 숫자 */
+.sp-row {
+  display: grid;
+  align-items: center;
+  column-gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 4px 14px 4px 8px;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease;
+}
+.sp-row:hover {
+  background: var(--raised);
+}
+.sp-mine {
+  grid-template-columns: 44px minmax(96px, 150px) minmax(0, 1fr);
+}
+/* 이 자리의 주전 줄은 왼쪽에 파란 표시 줄 */
+.sp-mine[data-role='starter'] {
+  box-shadow: inset 4px 0 0 var(--accent-bright);
+}
+.sp-cand,
+.sp-cols {
+  grid-template-columns: 44px minmax(0, 1fr) 104px 72px 52px;
+}
+.sp-cols {
+  display: grid;
+  column-gap: 12px;
+  padding: 0 14px 4px 8px;
+  color: var(--text-2);
+  font-size: var(--fs-micro);
+  text-align: right;
+}
+.sp-score {
+  width: 44px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--hover);
+  color: var(--text-2);
+  font-size: 20px;
+  font-weight: var(--fw-heavy);
+  letter-spacing: -0.02em;
+}
+.sp-score[data-kind='top'] {
+  background: var(--gold);
+  color: var(--gold-ink);
+}
+.sp-score[data-kind='good'] {
+  background: var(--a3-bg);
+  color: var(--a3-ink);
+}
+.sp-score[data-kind='bad'] {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.sp-who {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+.sp-name {
   overflow: hidden;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-title);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.tp-bscore {
+.sp-meta {
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* 내 선수의 한마디: 두 줄까지 보이고 넘치면 줄인다(온 문장은 풍선과 낭독 이름에 있다) */
+.sp-note {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.sp-money {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: var(--fw-strong);
+  text-align: right;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sp-gap-num {
+  color: var(--accent-text);
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-heavy);
+  text-align: right;
+}
+.sp-gap-num[data-sign='minus'] {
+  color: var(--bad);
+}
+.sp-empty {
+  margin: 0;
+  padding: 14px;
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: var(--lh-para);
+}
+/* 다음에 할 일: 주 단추 하나와 보조 단추 */
+.sp-foot {
   flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.sp-foot .btn {
+  height: 42px;
+  padding: 0 18px;
+  font-size: var(--fs-body);
 }
 
-/* 폭이 좁으면 카드가 줄어들고 부가 글자를 줄인다 */
-@media (max-width: 860px) {
-  .tactics {
-    padding: 12px 12px 24px;
+/* ---------- 좁은 창 ---------- */
+
+/* 한 단으로 쌓는다: 경기장이 위, 패널이 아래. 화면이 스크롤하고 패널은 제 높이만큼 늘어난다 */
+@media (max-width: 1179px) {
+  /* 세로로 쌓는 동안은 격자가 아니라 세로 흐름이다(격자의 줄은 남는 높이를 반씩 나눠 가져 경기장이 줄 밖으로 넘친다) */
+  .tactics-screen {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
   }
-  .tp-pitch {
-    padding: 14px 6px;
+  .tb,
+  .tactics-aside {
+    flex: none;
   }
-  .tp-row {
-    gap: 6px;
+  .tb-pitch {
+    flex: none;
+    height: 560px;
   }
-  .tp-slot {
-    padding: 6px;
+  .sp,
+  .sp-body,
+  .tactics-analysis {
+    flex: none;
+    overflow: visible;
   }
-  .tp-brank {
+}
+@media (max-width: 900px) {
+  .tactics-screen {
+    padding: 4px 14px 18px;
+  }
+}
+/* 아주 좁은 창(게임 옆에 붙인 380px 안팎): 자리 폭과 글자를 줄여 네 자리가 한 줄에 들어가게 한다 */
+@media (max-width: 600px) {
+  .tb {
+    --tb-chip: 82px;
+  }
+  .tb-slot {
+    padding: 0 6px 0 10px;
+  }
+  .tb-name {
+    font-size: var(--fs-small);
+  }
+  .tb-fit-num {
+    font-size: var(--fs-body);
+  }
+  .sp-head {
+    flex-wrap: wrap;
+  }
+  .sp-cand,
+  .sp-cols {
+    grid-template-columns: 44px minmax(0, 1fr) 84px 52px;
+  }
+  /* 주급 칸은 숨긴다(이적료와 주전 대비가 남는다. 주급은 선수 창과 영입 후보 표에 있다) */
+  .sp-cand > :nth-child(4),
+  .sp-cols > :nth-child(4) {
     display: none;
   }
+  .sp-mine {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+  .sp-note {
+    grid-column: 1 / -1;
+  }
 }
-
+/* 420px 이하: 네 자리가 한 줄에 겹치지 않게 자리 폭을 한 번 더 줄인다(340px 경기장에서 틈 4px 이상) */
+@media (max-width: 420px) {
+  .tb {
+    --tb-chip: 78px;
+  }
+}

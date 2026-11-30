@@ -1,7 +1,7 @@
 import { ConnectionButton } from '@/components/shell/ConnectionButton'
 import { SearchField } from '@/components/shell/SearchField'
 import { Tag } from '@/components/ui/Tag'
-import { Archive, LayoutDashboard, PencilRuler, Scale, Settings as SettingsIcon, UserSearch, Users, type LucideIcon } from 'lucide-react'
+import { Archive, LandPlot, LayoutDashboard, PencilRuler, Scale, Settings as SettingsIcon, UserSearch, Users, type LucideIcon } from 'lucide-react'
 import { APP_NAME } from '@shared/appInfo'
 import type { LinkStatus } from '@shared/game'
 import { useEditorState } from '@/lib/editorStore'
@@ -16,11 +16,12 @@ interface MenuEntry {
 }
 
 /**
- * 위쪽 메뉴 줄의 탭. 판단(대시보드·스쿼드·영입 후보)과 도구(선수 비교·에디터·백업)를 한 줄에 둔다.
+ * 위쪽 메뉴 줄의 탭. 판단(대시보드·전술판·스쿼드·영입 후보)과 도구(선수 비교·에디터·백업)를 한 줄에 둔다.
  * 설정은 줄 끝의 톱니 단추이고, 연결 화면은 줄 끝의 연결 단추가 연다(id는 'home' 그대로).
  */
 const TABS: MenuEntry[] = [
   { id: 'dashboard', label: '대시보드', hint: '구단 현황과 할 일', icon: LayoutDashboard },
+  { id: 'tactics', label: '전술판', hint: '자리마다 내 선수와 영입 후보', icon: LandPlot },
   { id: 'squad', label: '스쿼드', hint: '내 팀 선수 능력치와 뎁스', icon: Users },
   { id: 'targets', label: '영입 후보', hint: '모든 구단에서 선수 찾기', icon: UserSearch },
   { id: 'compare', label: '선수 비교', hint: '최대 3명 나란히 보기', icon: Scale },

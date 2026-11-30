@@ -164,7 +164,7 @@ export function Targets(props: {
     scopeTable('targets', savePath)
   }, [savePath])
 
-  // 내 선수 표를 받아 전술 분석을 만든다(스쿼드 전술판과 같은 계산)
+  // 내 선수 표를 받아 전술 분석을 만든다(전술판과 같은 계산)
   useEffect(() => {
     let alive = true
     void api.worldSquad().then((loaded) => {

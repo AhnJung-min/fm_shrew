@@ -25,6 +25,7 @@ import { Editor } from './screens/Editor'
 import { Home } from './screens/Home'
 import { Settings } from './screens/Settings'
 import { Squad } from './screens/Squad'
+import { Tactics } from './screens/Tactics'
 import { Targets } from './screens/Targets'
 
 /**
@@ -161,9 +162,9 @@ export function App() {
   const dataKey = dataKeyOf(link)
   // 세이브 형식 점검에 걸리면 점수가 나오는 화면을 막는다(백업·설정·에디터·시작은 그대로)
   const { check } = extrasOf(link)
-  const blockedTitle = check.ok ? null : ({ dashboard: '대시보드', squad: '스쿼드', targets: '영입 후보', compare: '선수 비교' } as Partial<Record<Route, string>>)[route]
+  const blockedTitle = check.ok ? null : ({ dashboard: '대시보드', tactics: '전술판', squad: '스쿼드', targets: '영입 후보', compare: '선수 비교' } as Partial<Record<Route, string>>)[route]
 
-  /** 전술판의 '이 자리 영입 후보 보기'와 대시보드의 '목록 열기': 그 자리를 자리 저장소에 두고 영입 후보로 간다(스쿼드와 영입 후보가 같은 자리를 본다) */
+  /** 전술판의 '이 자리 후보 모두 보기'와 대시보드의 '목록 열기': 그 자리를 자리 저장소에 두고 영입 후보로 간다(전술판과 영입 후보가 같은 자리를 본다) */
   const findTargets = (slot: { formation: string; index: number }): void => {
     slotStore.set({ kind: 'slot', ref: slot })
     navigate('targets')
@@ -178,8 +179,11 @@ export function App() {
           <Dashboard dataKey={dataKey} link={link} settings={settings} onConnect={() => navigate('home')} onGoSquad={() => navigate('squad')} onFindTargets={findTargets} />
         )}
         {route === 'home' && <Home status={status} link={link} onNavigate={navigate} />}
+        {!blockedTitle && route === 'tactics' && (
+          <Tactics dataKey={dataKey} link={link} settings={settings} onSettings={(patch) => void changeSettings(patch)} onConnect={() => navigate('home')} onFindTargets={findTargets} />
+        )}
         {!blockedTitle && route === 'squad' && (
-          <Squad dataKey={dataKey} link={link} settings={settings} onSettings={(patch) => void changeSettings(patch)} onConnect={() => navigate('home')} onFindTargets={findTargets} />
+          <Squad dataKey={dataKey} link={link} settings={settings} onSettings={(patch) => void changeSettings(patch)} onConnect={() => navigate('home')} />
         )}
         {!blockedTitle && route === 'targets' && <Targets dataKey={dataKey} link={link} settings={settings} onConnect={() => navigate('home')} />}
         {!blockedTitle && route === 'compare' && (

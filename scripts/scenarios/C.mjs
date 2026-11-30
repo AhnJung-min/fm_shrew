@@ -7,7 +7,7 @@
 
   미리보기의 지어낸 자료를 쓴다: 영입 후보 번호는 1028(첫 줄, 긴 이름)과 1112(셋째 줄) 아래로, 내 팀(스쿼드)은 1000부터 1023까지 24명이다.
   장면 열쇠: ?slot=번호(고른 자리), ?scene=slot-open(자리 목록을 펼친 채), ?scene=conditions(조건 몇 개를 켠 채), ?pick=번호(그 줄의 창을 연 채),
-  ?open=번호(고유 번호로 연 창), ?view=tactics(스쿼드 전술판), ?tick=초(그 간격으로 게임 값이 다시 온 알림).
+  ?open=번호(고유 번호로 연 창), #tactics(전술판 화면), ?tick=초(그 간격으로 게임 값이 다시 온 알림).
   주의: 하네스는 한 번 켠 브라우저의 같은 프로필로 시나리오를 잇따라 돌리고 localStorage를 비우지 않는다. 고른 보기와 포지션은 이 PC에 기억되므로
   시나리오마다 처음에 FRESH로 비우고 시작한다. 미리보기(Edge, Chrome)는 글 칸에 초점이 있거나 모달이 열려 있으면 Alt+←/→를 앱이 듣지 않아
   브라우저의 뒤로 가기가 돌아 앱을 떠나므로, Alt+화살표 걸음 앞에서는 모달을 닫고 초점을 글 칸 밖에 둔다(앱에는 그 기본 동작이 없다).
@@ -279,27 +279,25 @@ const keys = [
     ]
   },
   {
-    // 낡은 참조(포메이션이 바뀜): 가장 급한 자리를 열고 한 줄로 알린다. 칩을 누른 길과 '이 자리 영입 후보 보기' 길 둘 다
+    // 낡은 참조(포메이션이 바뀜): 가장 급한 자리를 열고 한 줄로 알린다. 칩을 누른 길과 전술판의 '이 자리 후보 모두 보기' 길 둘 다
     name: 'keys-slot-stale',
     viewport: '1304x800',
     steps: [
-      ...FRESH(url('squad')),
-      waitRows(10),
-      { click: { selector: '[aria-label="보기 방식"] button', text: '전술판' } },
-      { wait: { until: "document.querySelector('.tp-slot') !== null" } },
-      // 길 하나: 전술판에서 자리를 열고 '이 자리 영입 후보 보기'
-      { click: { selector: '.tp-need', nth: 3 } },
-      { wait: { until: "document.querySelector('.slot-detail') !== null" } },
-      { eval: "window.__slotLabel = document.querySelector('.slot-detail .btn') ? document.querySelector('.slot-detail').getAttribute('aria-label') : null" },
-      { click: { selector: '.slot-detail .btn', text: '이 자리 영입 후보 보기' } },
+      ...FRESH(url('tactics')),
+      { wait: { until: "document.querySelector('.tb-slot') !== null && document.querySelector('.sp') !== null", timeout: 8000 } },
+      // 길 하나: 전술판에서 자리를 고르고 '이 자리 후보 모두 보기'
+      { click: { selector: '.tb-slot', nth: 3 } },
+      { wait: { until: "document.querySelectorAll('.tb-slot')[3].getAttribute('aria-pressed') === 'true'" } },
+      { eval: "window.__slotLabel = document.querySelector('.sp').getAttribute('aria-label')" },
+      { click: { selector: '.sp-foot .btn', text: '이 자리 후보 모두 보기' } },
       { wait: { until: `${NAV_CURRENT} === 'targets'` } },
       waitRows(1),
       { assert: "!document.querySelector('.ctx-note') && document.querySelector('.ctx-slot-auto') === null", message: '전술판에서 넘어온 자리는 낡지 않았고 그 자리를 본다(가장 급한 자리가 아니다)' },
       { eval: "window.__slotName = document.querySelector('.ctx-slot-name').textContent.trim()" },
       { key: 'Alt+ArrowLeft' },
-      { assert: `${NAV_CURRENT} === 'squad'`, message: '뒤로 가면 스쿼드다' },
-      { wait: { until: "document.querySelector('.slot-detail') !== null" } },
-      { assert: "document.querySelector('.slot-detail').getAttribute('aria-label') === window.__slotLabel", message: '전술판 → 영입 후보 → 뒤로는 전술판의 그 자리(분석이 펼쳐진 그 자리)다' },
+      { assert: `${NAV_CURRENT} === 'tactics'`, message: '뒤로 가면 전술판이다' },
+      { wait: { until: "document.querySelector('.sp') !== null" } },
+      { assert: "document.querySelector('.sp').getAttribute('aria-label') === window.__slotLabel", message: '전술판 → 영입 후보 → 뒤로는 전술판의 그 자리(패널이 보여 주는 그 자리)다' },
       // 포메이션을 바꾸고 영입 후보로: 낡은 참조
       {
         eval: `(() => {
@@ -319,7 +317,7 @@ const keys = [
       ...PICK_SLOT(1),
       { assert: "!document.querySelector('.ctx-note')", message: '자리를 새로 고르면 알림이 사라진다' },
       // 다른 길: 자리 고르기 단추로 고른 자리도 포메이션이 바뀌면 낡는다
-      { eval: "location.hash = '#squad'" },
+      { eval: "location.hash = '#tactics'" },
       { wait: { until: "document.querySelector('select[aria-label=\"포메이션\"]') !== null", timeout: 8000 } },
       {
         eval: `(() => {
@@ -437,7 +435,7 @@ const keys = [
     steps: [
       ...FRESH(url('squad')),
       waitRows(10),
-      { assert: "[...document.querySelectorAll('[aria-label=\"보기 방식\"] button')].map((b) => b.textContent.trim()).join() === '표,전술판,뎁스 차트'", message: '머리에 보기 방식(표, 전술판, 뎁스 차트)이 있다' },
+      { assert: "[...document.querySelectorAll('[aria-label=\"보기 방식\"] button')].map((b) => b.textContent.trim()).join() === '표,뎁스 차트'", message: '머리에 보기 방식(표, 뎁스 차트)이 있다(전술판은 위쪽 메뉴의 제 화면이다)' },
       { assert: "document.querySelector('.page-head .ctx-slot-button') !== null", message: '머리 오른쪽에 자리 고르기 단추가 있다' },
       { assert: "[...document.querySelectorAll('[aria-label=\"포지션별 주요 능력치\"] .chip')].map((b) => b.textContent.trim()).join() === '전체,골키퍼,수비,미드필더,공격'", message: '포지션은 칩이다(전체, 골키퍼, 수비, 미드필더, 공격)' },
       { assert: "document.querySelector('input[aria-label=\"선수 찾기\"]') !== null && document.querySelector('input[aria-label=\"선수 찾기\"]').placeholder === '이름, 포지션, 역할 찾기'", message: '표 위에 찾기 칸이 있다' },
@@ -896,23 +894,15 @@ const keys = [
     ]
   },
   {
-    // 전술판·뎁스 차트와 붙은 창(1304×800과 가장 좁게 붙는 1185×727@1.1): 창이 붙은 동안 전술판은 한 단이라 경기장이 읽을 수 있게 남고 선수 이름이 잘리지 않으며,
-    // 뎁스 차트는 가로로 밀리지 않고 자리 상자가 줄을 바꿔 차트 폭 안에 들어온다
-    name: 'keys-tactics-docked',
+    // 뎁스 차트와 붙은 창(1304×800과 가장 좁게 붙는 1185×727@1.1): 뎁스 차트는 가로로 밀리지 않고 자리 상자가 줄을 바꿔 차트 폭 안에 들어온다.
+    // 전술판은 위쪽 메뉴의 제 화면으로 나갔고 거기서는 선수 정보 창이 얹힌다(단위 K의 시나리오가 본다)
+    name: 'keys-depth-docked',
     viewport: '1304x800',
     steps: [
-      ...FRESH(url('squad', 'view=tactics', 'pick=1003')),
-      { wait: { until: "document.querySelector('.tp-slot') !== null", timeout: 8000 } },
+      ...FRESH(url('squad', 'view=depth', 'pick=1003')),
+      { wait: { until: "document.querySelector('.depth-player') !== null", timeout: 8000 } },
       waitPanel,
-      { assert: "document.querySelector('.table-wrap > .player-drawer') !== null", message: '전술판 보기에서도 창이 표 옆(.table-wrap)에 붙는다' },
-      { assert: "document.querySelector('.tp-pitch').getBoundingClientRect().width >= 400", message: '창이 붙어도 경기장 폭이 400px 이상이다(188px로 찌그러지던 것)' },
-      { measure: { name: 'tp-pitch-width', eval: "Math.round(document.querySelector('.tp-pitch').getBoundingClientRect().width)" } },
-      { assert: "[...document.querySelectorAll('.tp-name')].every((el) => el.scrollWidth <= el.clientWidth + 1)", message: '선수 이름이 하나도 잘리지 않는다' },
-      { assert: "document.querySelector('.tactics-side').getBoundingClientRect().top >= document.querySelector('.tp-pitch').getBoundingClientRect().bottom - 1", message: '옆 패널(전술 분석, 선수단 진단)은 경기장 아래로 내려간다' },
-      { assert: "document.querySelector('.depth') === null", message: '(전술판 보기다)' },
-      { click: { selector: '[aria-label="보기 방식"] button', text: '뎁스 차트' } },
-      { wait: { until: "document.querySelector('.depth-player') !== null" } },
-      { assert: "document.querySelector('.table-wrap > .player-drawer') !== null", message: '뎁스 차트 보기에서도 창이 붙어 있다' },
+      { assert: "document.querySelector('.table-wrap > .player-drawer') !== null", message: '뎁스 차트 보기에서도 창이 표 옆(.table-wrap)에 붙는다' },
       // 뎁스 차트: 창이 붙어도 차트가 가로로 밀리지 않고(172px 밀리던 것), 오른쪽 열의 자리 상자까지 차트 폭 안에 온전히 보인다
       { assert: DEPTH_FITS, message: '1304×800: 창이 붙은 뎁스 차트가 가로로 밀리지 않고 모든 자리 상자가 차트 폭 안에 있다' },
       { measure: { name: 'depth-docked-1304', eval: DEPTH_NUMBERS } },
@@ -923,16 +913,8 @@ const keys = [
       { assert: "document.querySelector('.table-wrap > .player-drawer') !== null && document.querySelector('.depth-player') !== null", message: '(준비) 1185×727@1.1: 창이 붙은 채 뎁스 차트다' },
       { assert: DEPTH_FITS, message: '1185×727@1.1: 창이 붙은 뎁스 차트가 가로로 밀리지 않고 모든 자리 상자가 차트 폭 안에 있다' },
       { measure: { name: 'depth-docked-1185', eval: DEPTH_NUMBERS } },
-      { click: { selector: '[aria-label="보기 방식"] button', text: '전술판' } },
-      { wait: { until: "document.querySelector('.tp-slot') !== null" } },
-      { assert: "document.querySelector('.tp-pitch').getBoundingClientRect().width >= 400 && [...document.querySelectorAll('.tp-name')].every((el) => el.scrollWidth <= el.clientWidth + 1)", message: '1185×727@1.1: 창이 붙은 전술판도 경기장 폭이 400px 이상이고 선수 이름이 잘리지 않는다' },
-      { measure: { name: 'tp-pitch-width-1185', eval: "Math.round(document.querySelector('.tp-pitch').getBoundingClientRect().width)" } },
       { viewport: '1304x800' },
-      { wait: 400 },
-      // 창을 닫으면 전술판이 두 단으로 돌아온다(1304×800)
-      { click: '.drawer-head .btn.icon' },
-      { wait: { until: `${PANEL} === null` } },
-      { assert: "getComputedStyle(document.querySelector('.tactics')).gridTemplateColumns.split(' ').length === 2", message: '창을 닫으면 전술판이 다시 두 단(경기장, 옆 패널)이다' }
+      { wait: 400 }
     ]
   },
   {
@@ -1022,8 +1004,8 @@ const photos = [
   photo('targets-breakdown', [both('1304x800'), both('960x700')], (theme) => [target(theme, 'scene=breakdown-open'), waitRows(2), { click: '.table-scroll tbody tr.row td.sticky-col' }, waitPanel, { wait: { until: "document.querySelector('.bd-body') !== null" } }]),
   photo('squad-table', [both('1304x800'), both('960x700')], (theme) => [{ goto: url('squad', themeQuery(theme)), fresh: true }, waitRows(10)]),
   photo('squad-slot-open', [blue('1304x800')], (theme) => [{ goto: url('squad', 'scene=slot-open', themeQuery(theme)), fresh: true }, waitRows(10), { wait: { until: `${LIST_OPEN} !== null`, timeout: 6000 } }]),
-  photo('squad-tactics-slot', [both('1304x800')], (theme) => [{ goto: url('squad', 'view=tactics', 'slot=3', themeQuery(theme)), fresh: true }, { wait: { until: "document.querySelector('.tp-slot') !== null", timeout: 8000 } }]),
-  photo('squad-tactics-open', [both('1304x800')], (theme) => [{ goto: url('squad', 'view=tactics', 'pick=1003', themeQuery(theme)), fresh: true }, { wait: { until: "document.querySelector('.tp-slot') !== null", timeout: 8000 } }, waitPanel])
+  photo('tactics-slot', [both('1304x800'), both('960x700')], (theme) => [{ goto: url('tactics', 'slot=3', themeQuery(theme)), fresh: true }, { wait: { until: "document.querySelector('.sp-cand') !== null", timeout: 8000 } }]),
+  photo('tactics-open', [both('1304x800')], (theme) => [{ goto: url('tactics', themeQuery(theme)), fresh: true }, { wait: { until: "document.querySelector('.sp-cand') !== null", timeout: 8000 } }, { click: '.sp-cand' }, waitPanel])
 ]
 
 export default {

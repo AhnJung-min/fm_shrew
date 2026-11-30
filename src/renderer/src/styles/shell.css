@@ -345,3 +345,24 @@
 .spacer {
   flex: 1;
 }
+
+/*
+  아주 좁은 창(게임 옆에 붙인 520px 이하): 탭 일곱이 한 줄에 다 들어가지 않으므로 메뉴 줄을 두 줄로 나눈다(윗줄: 상표와 찾기·연결·설정, 아랫줄: 탭).
+  가로로 밀어야 보이는 탭이 없게 한다. 메뉴 줄의 높이(--topbar-h)는 앱 틀에서 다시 정해, 그 아래에 얹히는 선수 정보 창이 같은 값을 읽는다.
+*/
+@media (max-width: 520px) {
+  .app {
+    --topbar-h: 96px;
+  }
+  .topbar {
+    flex-wrap: wrap;
+    align-content: center;
+    row-gap: var(--sp-1);
+  }
+  .nav {
+    order: 3;
+    flex: 1 0 100%;
+    justify-content: space-between;
+    overflow: visible;
+  }
+}
