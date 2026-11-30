@@ -34,6 +34,11 @@ export class GameLink {
   private roster: string[] = []
   private rosterUids: number[] = []
   private busy = false
+  /**
+   * 앱을 켤 때 지난 세이브를 다시 적용하는 차례(restore)가 끝날 때까지 참. 그동안 상태의 busy를 참으로 알린다.
+   * 그러지 않으면 화면이 처음 받는 상태가 '세이브 없음, 읽는 중 아님'이라, 지난 세이브가 있는 사용자에게도 첫 실행 길잡이가 잠깐 비친다
+   */
+  private restoring = false
   private stopped = false
   private lastLive = 0
   private learning = false
@@ -61,7 +66,7 @@ export class GameLink {
   status(): ExtendedLinkStatus {
     const data = this.world.status()
     // 적용한 세이브가 없는 동안에는 적용을 건너뛴 까닭(게임 판을 확인하지 못함)을 상태 글에 싣는다
-    return { game: this.game, data: this.skipped && !data.save ? { ...data, note: this.skipped } : data, busy: this.busy, ...this.world.extras() }
+    return { game: this.game, data: this.skipped && !data.save ? { ...data, note: this.skipped } : data, busy: this.busy || this.restoring, ...this.world.extras() }
   }
 
   private changed(): void {
@@ -204,6 +209,26 @@ export class GameLink {
         return { ok: false, message: error instanceof Error ? error.message : String(error) }
       }
     })
+  }
+
+  /**
+   * 앱을 켤 때 지난번에 적용했던 세이브를 다시 적용한다(앱을 켤 때마다 고르지 않아도 되게). 창이 먼저 뜨도록 delayMs 뒤에 읽기 시작하고,
+   * 기다리는 동안과 읽는 동안 상태의 busy를 참으로 알린다. 파일이 없으면 아무것도 하지 않는다. 앱이 확인하지 않은 게임 판이면
+   * apply가 선택값 없이 불려 적용을 건너뛰고(까닭은 상태의 note), busy도 풀린다.
+   */
+  async restore(path: string | null | undefined, delayMs: number): Promise<void> {
+    if (!path || !existsSync(path)) return
+    this.restoring = true
+    this.changed()
+    try {
+      await wait(delayMs)
+      await this.apply(path)
+    } catch (error) {
+      console.error('[game link] restore', error)
+    } finally {
+      this.restoring = false
+      this.changed()
+    }
   }
 
   /** 사용자가 고른 구단을 이 세이브의 내 구단으로 정한다. 게임이 켜져 있으면 지금 값도 다시 받는다 */

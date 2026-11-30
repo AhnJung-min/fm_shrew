@@ -49,7 +49,7 @@ export default {
       viewport: '1304x800',
       steps: [
         { goto: '/#dashboard' },
-        { assert: "document.querySelector('.sidebar') !== null", message: '대시보드 사이드바가 그려졌다' },
+        { assert: "document.querySelector('.topbar') !== null", message: '대시보드의 위쪽 메뉴 줄이 그려졌다' },
         { key: 'Tab' },
         { key: 'Tab' },
         { key: 'Tab' },
@@ -62,7 +62,7 @@ export default {
       name: 'squad-sticky-name',
       viewport: '1304x800',
       steps: [
-        { goto: '/#squad' },
+        { goto: '/?view=table#squad' },
         { assert: "document.querySelectorAll('.ptable tbody tr.row').length > 5", message: '스쿼드 표에 선수 줄이 그려졌다' },
         { measure: 'squad-before-scroll' },
         { wheel: { selector: '.table-scroll', deltaX: 600 } },
@@ -159,7 +159,7 @@ export default {
       name: 'targets-row-opens-panel',
       viewport: '1304x800',
       steps: [
-        { goto: '/#targets' },
+        { goto: '/?view=table#targets' },
         { assert: "document.querySelectorAll('.ptable tbody tr.row').length > 0", message: '영입 후보 표에 줄이 그려졌다' },
         { click: '.table-scroll tbody tr.row td.sticky-col' },
         { assert: "document.querySelector('.drawer') !== null", message: '줄을 누르면 선수 정보 창이 열린다' },

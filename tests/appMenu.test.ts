@@ -31,41 +31,27 @@ describe('appMenu: 응용 프로그램 메뉴', () => {
 })
 
 describe('appMenu: 알림 영역(트레이) 메뉴', () => {
-  const make = (alwaysOnTop: boolean) => {
-    const handlers = { onOpen: vi.fn(), onAlwaysOnTop: vi.fn(), onQuit: vi.fn() }
-    return { handlers, template: trayMenuTemplate({ alwaysOnTop, ...handlers }) }
+  const make = () => {
+    const handlers = { onOpen: vi.fn(), onQuit: vi.fn() }
+    return { handlers, template: trayMenuTemplate(handlers) }
   }
   const click = (item: MenuItemConstructorOptions): void => void item.click?.({} as never, undefined, {} as never)
 
-  it('열기, 구분선, 항상 위에 두기, 구분선, 종료 차례다', () => {
-    const { template } = make(false)
-    expect(template.map((item) => item.type ?? 'normal')).toEqual(['normal', 'separator', 'checkbox', 'separator', 'normal'])
+  it('열기, 구분선, 종료 차례다(항상 위에 두기는 없다: 사용자 결정으로 뺀 기능)', () => {
+    const { template } = make()
+    expect(template.map((item) => item.type ?? 'normal')).toEqual(['normal', 'separator', 'normal'])
     expect(template[0].label).toBe('FM 보좌관 열기')
-    expect(template[2].label).toBe('항상 위에 두기')
-    expect(template[4].label).toBe('종료')
-  })
-
-  it("'항상 위에 두기'의 체크가 값을 따른다", () => {
-    expect(make(true).template[2].checked).toBe(true)
-    expect(make(false).template[2].checked).toBe(false)
-  })
-
-  it('누르면 뒤집은 값으로 onAlwaysOnTop을 부른다(켜져 있으면 끔, 꺼져 있으면 켬)', () => {
-    const off = make(false)
-    click(off.template[2])
-    expect(off.handlers.onAlwaysOnTop).toHaveBeenCalledExactlyOnceWith(true)
-    const on = make(true)
-    click(on.template[2])
-    expect(on.handlers.onAlwaysOnTop).toHaveBeenCalledExactlyOnceWith(false)
+    expect(template[2].label).toBe('종료')
+    expect(template.some((item) => item.type === 'checkbox')).toBe(false)
   })
 
   it('열기와 종료는 각자의 처리기를 한 번씩만 부른다', () => {
-    const { template, handlers } = make(false)
+    const { template, handlers } = make()
     click(template[0])
     expect(handlers.onOpen).toHaveBeenCalledTimes(1)
     expect(handlers.onQuit).not.toHaveBeenCalled()
-    click(template[4])
+    click(template[2])
     expect(handlers.onQuit).toHaveBeenCalledTimes(1)
-    expect(handlers.onAlwaysOnTop).not.toHaveBeenCalled()
+    expect(handlers.onOpen).toHaveBeenCalledTimes(1)
   })
 })

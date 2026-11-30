@@ -220,7 +220,7 @@
 }
 .league-table tbody tr.mine .pos,
 .league-table tbody tr.mine .points {
-  color: var(--accent);
+  color: var(--text);
 }
 
 @media (max-width: 760px) {

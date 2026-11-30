@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { EditorApplyReport } from '../src/shared/connect'
 import type { EditorPlayer } from '../src/shared/world'
-import { createEditorStore, draftOf, editsOf, EMPTY_EDITOR, isChanged, toEdit } from '../src/renderer/src/lib/editorStore'
+import { createEditorStore, draftOf, editsOf, EMPTY_EDITOR, entryCells, isChanged, PENDING_NAMES, pendingCounts, pendingLines, toEdit } from '../src/renderer/src/lib/editorStore'
 
 const player = (uid: number, over: Partial<EditorPlayer> = {}): EditorPlayer => ({
   uid,
@@ -169,5 +169,66 @@ describe('저장소: 세이브가 바뀌면', () => {
   it('빈 상태 상수는 바뀌지 않는다', () => {
     createEditorStore().setDraft(player(1), { ...draftOf(player(1)), ca: 130 })
     expect(EMPTY_EDITOR.pending.size).toBe(0)
+  })
+})
+
+describe('아래 띠: 선수마다의 고친 칸 수와 두 줄', () => {
+  const edited = (uid: number, change: (draft: ReturnType<typeof draftOf>) => void) => {
+    const p = player(uid)
+    const draft = draftOf(p)
+    change(draft)
+    return { p, draft }
+  }
+
+  it('선수 한 명의 고친 칸: 현재·잠재 능력은 한 칸씩, 포지션과 능력치는 달라진 만큼', () => {
+    const { p, draft } = edited(1, (d) => {
+      d.ca = 130
+      d.attributes[3] = 80
+      d.attributes[4] = 85
+      d.positions[1] = 12
+    })
+    expect(entryCells({ player: p, draft })).toBe(4)
+    expect(entryCells({ player: p, draft: draftOf(p) })).toBe(0)
+  })
+
+  it('고친 값이 없으면 띠에 적을 줄이 없다', () => {
+    expect(pendingLines(EMPTY_EDITOR)).toBeNull()
+  })
+
+  it('한 명: 고친 칸 수와 그 선수의 이름', () => {
+    const store = createEditorStore()
+    const { p, draft } = edited(1, (d) => {
+      d.attributes[3] = 80
+      d.attributes[4] = 85
+      d.attributes[5] = 90
+    })
+    store.setDraft(p, draft)
+    expect(pendingLines(store.get())).toEqual({ title: '고친 값 3칸이 아직 게임에 반영되지 않았습니다', detail: '가상선수1 3칸' })
+  })
+
+  it('여러 명: 선수 수를 앞에 적고 고친 차례로 이름을 적는다. 칸 수의 합은 반영 단추가 세던 수(pendingCounts)와 같다', () => {
+    const store = createEditorStore()
+    for (const uid of [1, 2, 3]) {
+      const { p, draft } = edited(uid, (d) => {
+        d.ca = 120 + uid
+        if (uid > 1) d.attributes[uid] = 90
+      })
+      store.setDraft(p, draft)
+    }
+    const lines = pendingLines(store.get())!
+    expect(lines.title).toBe('선수 3명의 고친 값 5칸이 아직 게임에 반영되지 않았습니다')
+    expect(lines.detail).toBe('가상선수1 1칸, 가상선수2 2칸, 가상선수3 2칸')
+    expect(pendingCounts(store.get())).toEqual({ players: 3, cells: 5 })
+  })
+
+  it('이름은 PENDING_NAMES명까지 적고 나머지는 외 N명으로 줄인다', () => {
+    const store = createEditorStore()
+    for (let uid = 1; uid <= PENDING_NAMES + 2; uid++) {
+      const { p, draft } = edited(uid, (d) => {
+        d.pa = 150
+      })
+      store.setDraft(p, draft)
+    }
+    expect(pendingLines(store.get())!.detail).toBe('가상선수1 1칸, 가상선수2 1칸, 가상선수3 1칸 외 2명')
   })
 })

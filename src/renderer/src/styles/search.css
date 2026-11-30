@@ -1,0 +1,185 @@
+/*
+  선수 찾기 창의 안쪽 모양(디자인 적용 1차, 단위 P). SearchDialog가 import한다(app.css 목록에는 더하지 않는다). 접두어 `.srch-` 클래스 하나로만 고른다.
+  창 틀(뒤를 어둡게 하고 초점을 가두는 것)은 float.css의 .float-dialog이고 여기서는 자리와 안쪽만 정한다.
+  색, 굵기, 간격은 tokens.css의 이름만 쓰고, 글자는 12.5px(--fs-micro) 아래로 내리지 않는다. 움직임은 두지 않는다.
+*/
+
+/* 창을 화면 위쪽에 붙여, 결과가 늘고 줄어도 입력 칸이 움직이지 않게 한다 */
+.srch-dialog {
+  margin-top: 10vh;
+  max-height: calc(88vh - 16px);
+}
+.srch-dialog .float-dialog-panel {
+  gap: 0;
+  max-height: calc(88vh - 18px);
+  padding: 0;
+  overflow: hidden;
+}
+
+.srch {
+  container-type: inline-size;
+  display: grid;
+  min-width: 0;
+}
+
+/* ---------- 입력 칸 ---------- */
+
+.srch-field {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-4);
+  border-bottom: 1px solid var(--line);
+  color: var(--text-2);
+}
+.srch-field:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.srch-input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-h3);
+}
+.srch-input::placeholder {
+  color: var(--text-3);
+}
+.srch-input:focus-visible {
+  outline: none;
+}
+
+/* ---------- 목록 ---------- */
+
+.srch-head {
+  padding: var(--sp-3) var(--sp-4) var(--sp-1);
+  color: var(--text-2);
+  font-size: var(--fs-micro);
+  font-weight: var(--fw-strong);
+}
+
+/* 열 이름과 줄은 같은 칸 나누기를 쓴다 */
+.srch-cols,
+.srch-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) 52px minmax(0, 1.2fr) minmax(0, 1.3fr) 112px;
+  align-items: center;
+  column-gap: var(--sp-3);
+}
+.srch-cols {
+  margin: 0;
+  padding: 0 var(--sp-4) var(--sp-1);
+  color: var(--text-2);
+  font-size: var(--fs-micro);
+}
+.srch-cols > :nth-child(2),
+.srch-cols > :nth-child(5) {
+  text-align: right;
+}
+
+.srch-list {
+  max-height: min(46vh, 400px);
+  margin: 0;
+  padding: var(--sp-1) var(--sp-2) var(--sp-2);
+  overflow-y: auto;
+  list-style: none;
+}
+.srch-row {
+  min-height: 40px;
+  padding: 6px var(--sp-2);
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+}
+/* 고른 줄: 옅은 바탕과 왼쪽 막대(색만으로 알리지 않는다) */
+.srch-row[data-active='true'] {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.srch-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--fw-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.srch-age,
+.srch-ability {
+  text-align: right;
+  white-space: nowrap;
+}
+.srch-pos,
+.srch-club,
+.srch-meta {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.srch-ability {
+  color: var(--text-2);
+}
+.srch-ability b {
+  color: var(--text);
+  font-weight: var(--fw-title);
+}
+/* 최근에 본 선수: 이름 옆에 설명 한 줄 */
+.srch-meta {
+  grid-column: 2 / -1;
+}
+
+/* ---------- 안내 ---------- */
+
+.srch-note {
+  padding: var(--sp-4);
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-para);
+}
+.srch-hint {
+  padding: var(--sp-2) var(--sp-4);
+  border-top: 1px solid var(--line);
+  color: var(--text-2);
+  font-size: var(--fs-micro);
+}
+.srch .ui-empty {
+  padding-inline: var(--sp-4);
+}
+
+/* 창이 좁으면(게임 옆에 붙인 좁은 창) 한 줄을 두 줄로: 이름과 능력이 위, 나이·포지션·소속이 아래 */
+@container (max-width: 560px) {
+  .srch-cols {
+    display: none;
+  }
+  .srch-row {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      'name name ability'
+      'age pos club';
+    row-gap: 2px;
+  }
+  .srch-name {
+    grid-area: name;
+  }
+  .srch-ability {
+    grid-area: ability;
+  }
+  .srch-age {
+    grid-area: age;
+    text-align: left;
+  }
+  .srch-pos {
+    grid-area: pos;
+  }
+  .srch-club {
+    grid-area: club;
+  }
+  .srch-meta {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

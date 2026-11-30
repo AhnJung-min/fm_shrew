@@ -1,48 +1,44 @@
 /* ---------- 공통 부품 ---------- */
 
-/* 단추: 한 화면에 주 단추(분필)는 하나, 보조는 테두리, 약한 것은 ghost */
+/* 단추: 한 화면에 주 단추(파랑)는 하나, 보조는 올린 면, 약한 것은 ghost. 선 대신 면으로 구분한다 */
 .btn {
   display: inline-flex;
   align-items: center;
   gap: 7px;
   height: 36px;
   padding: 0 14px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid transparent;
   border-radius: var(--radius-s);
   background: var(--raised);
   color: var(--text);
-  font-weight: var(--fw-regular);
+  font-weight: var(--fw-strong);
   cursor: pointer;
   white-space: nowrap;
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 .btn:hover:not(:disabled) {
   background: var(--hover);
-  border-color: var(--line-hover);
 }
 .btn:disabled {
+  background: var(--surface);
   color: var(--text-3);
-  border-color: var(--line);
   cursor: not-allowed;
 }
 .btn.primary {
-  border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-ink);
   font-weight: var(--fw-title);
 }
 .btn.primary:hover:not(:disabled) {
   background: var(--accent-hover);
-  border-color: var(--accent-hover);
 }
 .btn.primary:disabled {
-  border-color: var(--line);
   background: var(--raised);
   color: var(--text-3);
 }
 /* 약한 단추: 배경은 비우지만 테두리는 남겨 단추로 보이게 한다 */
 .btn.ghost {
-  border-color: var(--line);
+  border-color: var(--line-inner);
   background: transparent;
   color: var(--text-2);
 }
@@ -53,20 +49,46 @@
 }
 .btn.ghost:disabled {
   border-color: var(--line);
+  background: transparent;
 }
 /* 누르는 순간: 한 칸 눌리고 바탕이 어두워진다 */
 .btn:active:not(:disabled) {
-  background: var(--bg);
+  background: var(--surface);
   transform: translateY(1px);
 }
 .btn.primary:active:not(:disabled) {
-  background: var(--text-2);
-  border-color: var(--text-2);
+  background: var(--accent-press);
 }
 .btn.icon {
   width: 36px;
   padding: 0;
   justify-content: center;
+}
+/*
+  그러데이션 띠 위의 단추 둘: 흰 단추(.hero)가 그 띠의 주 단추, 옅은 단추(.hero-soft)가 보조다.
+  띠는 파랑이라 파란 주 단추가 묻히므로 흰 면에 어두운 글자를 쓴다(영입 후보의 띠, 에디터의 머리 띠, 백업의 띠).
+*/
+.btn.hero {
+  background: var(--text);
+  color: var(--bg);
+  font-weight: var(--fw-title);
+}
+.btn.hero:hover:not(:disabled),
+.btn.hero:active:not(:disabled) {
+  background: var(--text-2);
+}
+.btn.hero-soft {
+  background: var(--hero-chip);
+  color: var(--text);
+}
+.btn.hero-soft:hover:not(:disabled),
+.btn.hero-soft:active:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 26%, transparent);
+}
+.btn.hero:disabled,
+.btn.hero-soft:disabled {
+  background: color-mix(in srgb, var(--bg) 30%, transparent);
+  color: var(--hero-ink-2);
 }
 /* 되돌릴 수 없는 단추(키 지우기, 사본 지우기): 평소에도 위험색 글자로 알린다 */
 .btn.danger {
@@ -77,12 +99,13 @@
   color: var(--bad);
 }
 
+/* 입력 칸: 올린 면에 가는 테두리. 마우스를 올리면 테두리가 또렷해진다 */
 .field {
   height: 36px;
   padding: 0 11px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line-inner);
   border-radius: var(--radius-s);
-  background: var(--bg);
+  background: var(--surface);
   color: var(--text);
   min-width: 0;
 }
@@ -102,7 +125,7 @@ input[type='radio'] {
   width: 18px;
   height: 18px;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--accent-bright);
   cursor: pointer;
 }
 
@@ -124,64 +147,70 @@ input[type='radio'] {
 
 .chips {
   display: flex;
-  gap: 4px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
+/* 칩: 채운 알약. 고른 칩은 파란 면과 흰 글자 */
 .chip {
   height: 34px;
   padding: 0 14px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid transparent;
   border-radius: 17px;
-  background: transparent;
+  background: var(--surface);
   color: var(--text-2);
   font-size: 14px;
+  font-weight: var(--fw-strong);
   cursor: pointer;
   transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 .chip[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--text);
+  background: var(--accent);
+  color: var(--accent-ink);
   font-weight: var(--fw-title);
 }
-.chip:hover {
+.chip:hover:not([aria-pressed='true']) {
+  background: var(--hover);
   color: var(--text);
-  border-color: var(--text-3);
 }
-.chip:active {
+.chip:active:not([aria-pressed='true']) {
   background: var(--raised);
 }
 .chip .faint {
   color: inherit;
-  opacity: 0.75;
+  opacity: 0.8;
+}
+/* 고른 칩은 강조색 면이라 숫자를 흐리면 대비가 모자란다(흰 글자 0.8은 3.7:1). 고른 칩의 숫자는 흐리지 않는다 */
+.chip[aria-pressed='true'] .faint {
+  opacity: 1;
 }
 
+/* 붙은 단추: 한 면 안에 나란히 놓고, 고른 것만 올린 면으로 띄운다. 초점 링이 잘리지 않게 overflow로 자르지 않는다 */
 .segmented {
   display: inline-flex;
-  border: 1px solid var(--line-strong);
+  gap: 2px;
+  padding: 3px;
   border-radius: var(--radius-s);
-  overflow: hidden;
+  background: var(--surface);
 }
 .segmented button {
-  height: 34px;
+  height: 30px;
   padding: 0 12px;
   border: 0;
+  border-radius: calc(var(--radius-s) - 2px);
   background: transparent;
   color: var(--text-2);
   font-size: 14px;
+  font-weight: var(--fw-strong);
   cursor: pointer;
 }
 .segmented button:hover {
   background: var(--hover);
   color: var(--text);
 }
-.segmented button + button {
-  border-left: 1px solid var(--line-strong);
-}
 .segmented button[aria-pressed='true'] {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--seg-on);
+  color: var(--text);
   font-weight: var(--fw-title);
 }
 
@@ -214,10 +243,10 @@ input[type='radio'] {
   font-weight: var(--fw-strong);
 }
 
-/* 패널: 구역 하나. 그림자 없이 테두리만 */
+/* 패널: 구역 하나. 선 없이 면으로 구분한다(테두리 자리는 비워 두어 안쪽 크기가 예전과 같다) */
 .panel {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
+  border: 1px solid transparent;
+  border-radius: var(--radius-l);
   background: var(--surface);
 }
 
@@ -286,8 +315,7 @@ kbd {
   display: inline-block;
   min-width: 22px;
   padding: 0 6px;
-  border: 1px solid var(--line-strong);
-  border-bottom-width: 2px;
+  border: 1px solid var(--line-inner);
   border-radius: var(--radius-xs);
   background: var(--raised);
   font: inherit;
@@ -379,3 +407,52 @@ kbd {
   margin-top: 8px;
 }
 
+
+/*
+  점수 색 칸: 줄 카드의 맨 앞에 놓는 44×38px 숫자 칸(전술판의 내 선수와 영입 후보, 대시보드의 영입 추천).
+  단계는 data-kind로 준다: top 호박색(강력 추천, 적합도 80 이상), good 파랑, bad 붉은색(약한 자리의 주전), 없으면 회색.
+  색만으로 알리지 않게 줄의 낭독 이름이나 풍선에 점수와 등급을 낱말로 적는다.
+*/
+.score-block {
+  width: 44px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 10px;
+  background: var(--hover);
+  color: var(--text-2);
+  font-size: 20px;
+  font-weight: var(--fw-heavy);
+  letter-spacing: -0.02em;
+}
+.score-block[data-kind='top'] {
+  background: var(--gold);
+  color: var(--gold-ink);
+}
+.score-block[data-kind='good'] {
+  background: var(--a3-bg);
+  color: var(--a3-ink);
+}
+.score-block[data-kind='bad'] {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+/* 글 속의 작은 단추(점수 풀이 보기, 더 보기, 접기): 파란 글자에 밑줄 없이, 마우스를 올리면 밑줄 */
+.text-btn {
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: var(--fw-strong);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.text-btn:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

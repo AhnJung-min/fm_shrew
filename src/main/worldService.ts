@@ -6,6 +6,7 @@ import { SAVE_CHECK_OK } from '@shared/connect'
 import { NO_DATA, type DataStatus, type SaveFileInfo } from '@shared/game'
 import { POSITION_KEYS, positionOrder, positionsLabel } from '@shared/positions'
 import { footValues, formatPounds, hiddenAttributes, isGoalkeeper, visibleAttributes } from '@shared/playerView'
+import { nameIndexFor, parseNameQuery, rankNames } from '@shared/nameSearch'
 import type { RoleNorm, RoleNorms } from '@shared/norms'
 import { effectiveRoleWeights, LEGACY_CATALOG, profileSpec, profileWeights, referenceSpec, type NormSpec, type ReferenceProfile, type RoleCatalog } from '@shared/roleCatalog'
 import { SHARE_SCALE } from '@shared/limits'
@@ -742,7 +743,7 @@ export class WorldService {
     const roleWeights = this.deps.roleWeights()
     const catalog = this.catalog()
     const female = this.femaleMask(world)
-    // 전술의 한 자리를 기준으로 찾으면 그 자리의 프로파일(두 국면의 역할과 비중)·주전·두 번째 선수·보강 필요도를 쓴다(스쿼드 전술판과 같은 계산)
+    // 전술의 한 자리를 기준으로 찾으면 그 자리의 프로파일(두 국면의 역할과 비중)·주전·두 번째 선수·보강 필요도를 쓴다(전술판과 같은 계산)
     const table = this.squadOf(world)
     // 화면이 보낸 요청이라 모양이 틀린 자리 요청(객체가 아님)은 자리를 고르지 않은 것으로 본다
     const slotQuery = query.slot && typeof query.slot === 'object' ? query.slot : null
@@ -1006,21 +1007,37 @@ export class WorldService {
     return { ok: true, players }
   }
 
-  /** 에디터의 선수 목록. 찾는 글자가 없으면 내 팀 선수들 */
+  /**
+   * 에디터의 선수 목록. 찾는 글이 없으면 내 팀 선수들.
+   * 찾는 글이 있으면 shared/nameSearch로 맞춘다(미리보기 목업과 같은 함수): 띄어쓰기·악센트·대소문자를 가리지 않고 한글은 초성으로도 찾는다.
+   * 숫자만 4자리 이상이면 그 고유 번호의 선수다. 이름의 앞부분이 맞는 선수가 먼저, 같은 무리는 현재 능력 순으로 MAX_FOUND명까지다.
+   * 이름 색인은 세이브(world)마다 한 번만 만든다.
+   */
   editorList(search: string): { ok: boolean; message?: string; saveName?: string; items: EditorListItem[] } {
     const loaded = this.loaded
     if (!loaded) return { ok: false, message: NO_SAVE, items: [] }
     const { world } = loaded
-    const wanted = search.trim().toLowerCase()
+    const query = parseNameQuery(search)
+    if (query !== null) {
+      // 이름이 없거나 번호가 0인 기록은 번호로도 이름으로도 찾지 않는다(예전과 같다). rankNames는 힘이 유한하지 않은 수인 선수를 뺀다
+      const usable = (k: number): boolean => Boolean(world.names[k]) && world.uids[k] !== 0
+      let found: number[]
+      if (query.kind === 'uid') {
+        const k = this.indexOf(query.uid)
+        found = k >= 0 && usable(k) ? [k] : []
+      } else {
+        found = rankNames(nameIndexFor(world, world.names), query, (k) => (usable(k) ? world.ca[k] : Number.NEGATIVE_INFINITY), MAX_FOUND)
+      }
+      return { ok: true, saveName: basename(loaded.path), items: found.map((k) => this.listItem(world, k)) }
+    }
     const found: number[] = []
-    for (let k = 0; k < world.count && found.length < (wanted ? MAX_FOUND : 200); k++) {
+    for (let k = 0; k < world.count && found.length < 200; k++) {
       const name = world.names[k]
       if (!name || world.uids[k] === 0) continue
-      if (wanted ? name.toLowerCase().includes(wanted) : world.teamId !== undefined && world.teamIds[k] === world.teamId) found.push(k)
+      if (world.teamId !== undefined && world.teamIds[k] === world.teamId) found.push(k)
     }
     const order = (k: number): number => positionOrder([...world.positions.subarray(k * POSITION_COUNT, (k + 1) * POSITION_COUNT)])
-    if (wanted) found.sort((a, b) => world.ca[b] - world.ca[a])
-    else found.sort((a, b) => order(a) - order(b) || world.names[a].localeCompare(world.names[b], 'ko'))
+    found.sort((a, b) => order(a) - order(b) || world.names[a].localeCompare(world.names[b], 'ko'))
     return { ok: true, saveName: basename(loaded.path), items: found.map((k) => this.listItem(world, k)) }
   }
 

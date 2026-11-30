@@ -147,8 +147,13 @@
 .depth-score {
   flex: none;
 }
+/* 범위로 나온 능력치가 섞여 어림한 적합도: 점선 밑줄 하나(앞에 물결표를 붙이지 않는다) */
+.depth-estimate {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
 .depth-player.starter .depth-score {
-  color: var(--accent);
+  color: var(--text);
 }
 .depth-empty {
   padding: 4px;

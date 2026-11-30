@@ -1,0 +1,327 @@
+/*
+  스쿼드의 선수 목록: 요약 네 칸과 줄 카드. 선수 한 명이 한 줄이고 줄 묶음(골키퍼, 수비, 미드필더, 공격)으로 나뉜다.
+  색은 tokens.css의 토큰만 쓴다. 색으로 알리는 것(약한 자리, 성장 여지, 곧 끝나는 계약)에는 늘 낱말이 함께 있다.
+*/
+
+/* ---------- 요약 네 칸 ---------- */
+
+.sl-sum {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+  padding: 0 24px 12px;
+}
+.sl-tile {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  min-height: 66px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+/* 뒤의 두 칸은 누르는 칸이다: 누르면 그 선수만 보인다 */
+button.sl-tile {
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease;
+}
+button.sl-tile:hover:not(:disabled) {
+  background: var(--raised);
+}
+button.sl-tile[aria-pressed='true'] {
+  background: var(--tab-on);
+  box-shadow: inset 0 0 0 2px var(--accent-bright);
+}
+button.sl-tile:disabled {
+  cursor: default;
+}
+.sl-tile-num {
+  flex: none;
+  font-size: 28px;
+  font-weight: var(--fw-heavy);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.sl-tile-num small {
+  margin-left: 1px;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-title);
+}
+.sl-tile[data-tone='warn'] .sl-tile-num {
+  color: var(--gold);
+}
+.sl-tile[data-tone='blue'] .sl-tile-num {
+  color: var(--accent-text);
+}
+.sl-tile-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: 1.38;
+}
+
+/* ---------- 목록 ---------- */
+
+.squad-list {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 0 24px 24px;
+  outline: none;
+}
+/* 줄과 머리가 같은 칸 나눔을 쓴다: 점수 칸, 선수, 역할, 강점, 현재 → 잠재, 계약 */
+.sl-cols,
+.sl-row {
+  display: grid;
+  grid-template-columns: 44px minmax(110px, 170px) minmax(110px, 150px) minmax(0, 1fr) 132px 96px;
+  align-items: center;
+  column-gap: 14px;
+  padding: 0 16px 0 8px;
+}
+.sl-cols {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky-head);
+  height: 28px;
+  background: var(--bg);
+  color: var(--text-2);
+  font-size: var(--fs-micro);
+  font-weight: var(--fw-strong);
+}
+.sl-group-title {
+  margin: 10px 2px 7px;
+  font-size: 14px;
+  font-weight: var(--fw-title);
+}
+.sl-group-title span {
+  margin-left: 7px;
+  color: var(--accent-text);
+  font-weight: var(--fw-strong);
+}
+.sl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sl-row {
+  width: 100%;
+  min-height: 56px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease;
+}
+.sl-row:hover {
+  background: var(--raised);
+}
+/* 선수 정보 창이 열려 있는 줄: 한 단 밝은 면과 왼쪽의 호박색 표시 줄 */
+.sl-row[aria-pressed='true'] {
+  background: var(--hover);
+  box-shadow: inset 4px 0 0 var(--gold);
+}
+.sl-who,
+.sl-role,
+.sl-until {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.32;
+}
+.sl-name {
+  overflow: hidden;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-title);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sl-meta {
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sl-role-name {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: var(--fw-strong);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sl-marks {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+/* 줄 안의 표지는 높이를 낮춘다(글자는 12.5px 그대로) */
+.sl-marks .ui-tag {
+  height: 19px;
+  padding: 0 7px;
+}
+/* 강점: 능력치 이름과 색 칸 숫자. 칸에 다 못 들어가는 칩은 다음 줄로 넘겨 가린다(칩이 중간에서 잘려 보이지 않게, 높이는 칩 한 줄) */
+.sl-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  height: 28px;
+  overflow: hidden;
+}
+/* 알약의 모양은 함께 쓰는 .attr-pill(table.css)이다. 줄이 밝아지면 알약은 한 단 어두운 면으로 */
+.sl-row:hover .attr-pill,
+.sl-row[aria-pressed='true'] .attr-pill {
+  background: var(--surface);
+}
+/* 현재 → 잠재 능력: 숫자 둘과 막대(흰 막대가 현재, 그 뒤의 옅은 호박색이 잠재) */
+.sl-grow {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.sl-grow-nums {
+  color: var(--text-2);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.sl-grow-nums b {
+  color: var(--text);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-title);
+}
+.sl-grow-nums .sl-up {
+  color: var(--gold);
+}
+.sl-bar {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--hover);
+}
+.sl-row:hover .sl-bar,
+.sl-row[aria-pressed='true'] .sl-bar {
+  background: var(--bg);
+}
+.sl-bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 3px;
+}
+.sl-bar-pot {
+  background: var(--gold-edge);
+}
+.sl-bar-now {
+  background: var(--text);
+}
+.sl-until-date {
+  font-size: 14px;
+  font-weight: var(--fw-strong);
+  white-space: nowrap;
+}
+.sl-until[data-soon='true'] .sl-until-date {
+  color: var(--gold);
+}
+
+/* 선수 목록의 도구 줄: 찾기, 줄 묶음 칩, 정렬 */
+.sl-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+.sl-sort .field {
+  height: 36px;
+}
+
+/* ---------- 선수 정보 창이 붙은 동안과 좁은 창 ---------- */
+
+/* 창이 옆에 붙으면(1180px 이상) 계약 칸을 숨겨 강점 셋이 잘리지 않게 한다(계약은 창 안에 있다) */
+@media (min-width: 1180px) {
+  .table-wrap:has(> .drawer) .sl-cols,
+  .table-wrap:has(> .drawer) .sl-row {
+    grid-template-columns: 44px minmax(100px, 130px) minmax(100px, 124px) minmax(0, 1fr) 118px;
+  }
+  .table-wrap:has(> .drawer) .sl-cols > :nth-child(6),
+  .table-wrap:has(> .drawer) .sl-until {
+    display: none;
+  }
+}
+/* 1000px 아래: 계약 칸을 숨긴다 */
+@media (max-width: 1000px) {
+  .sl-cols,
+  .sl-row {
+    grid-template-columns: 44px minmax(100px, 150px) minmax(100px, 130px) minmax(0, 1fr) 118px;
+  }
+  .sl-cols > :nth-child(6),
+  .sl-until {
+    display: none;
+  }
+}
+/* 760px 아래: 두 줄로 접는다(윗줄: 점수, 선수, 현재 → 잠재. 아랫줄: 역할과 강점) */
+@media (max-width: 760px) {
+  .sl-sum,
+  .squad-list {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  /* 요약 칸은 두 칸씩 두 줄(한 칸씩 쌓으면 목록이 화면 아래로 밀린다) */
+  .sl-sum {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .sl-tile {
+    gap: 8px;
+    min-height: 58px;
+    padding: 6px 10px;
+  }
+  .sl-tile-num {
+    font-size: 22px;
+  }
+  .sl-cols {
+    display: none;
+  }
+  .sl-row {
+    grid-template-columns: 44px minmax(0, 1fr) 110px;
+    row-gap: 6px;
+    padding: 8px 12px 8px 8px;
+  }
+  .sl-role {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+  .sl-chips {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    height: auto;
+    overflow: visible;
+  }
+  .sl-grow {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}

@@ -28,7 +28,6 @@ describe('keymap: 글쇠를 자판 자리로 듣는다', () => {
     expect(matchKey(ctrl('Minus'), true)?.action).toBe('zoom.out')
     expect(matchKey(ctrl('Digit0'), true)?.action).toBe('zoom.reset')
     // 글 칸 밖에서는 모두 듣는다
-    expect(matchKey(ctrl('KeyB'), false)?.action).toBe('sidebar.toggle')
     expect(matchKey(key({ code: 'ArrowLeft', altKey: true }), false)?.action).toBe('nav.back')
     expect(matchKey(key({ code: 'ArrowRight', altKey: true }), false)?.action).toBe('nav.forward')
   })
@@ -174,15 +173,15 @@ describe('actions: 동작 버스', () => {
 
   it('같은 함수를 두 번 등록해도 해제는 하나씩 된다', () => {
     const handler = vi.fn()
-    const offA = onAction('sidebar.toggle', handler)
-    const offB = onAction('sidebar.toggle', handler)
-    runAction('sidebar.toggle')
+    const offA = onAction('zoom.reset', handler)
+    const offB = onAction('zoom.reset', handler)
+    runAction('zoom.reset')
     expect(handler).toHaveBeenCalledTimes(2)
     offA()
-    runAction('sidebar.toggle')
+    runAction('zoom.reset')
     expect(handler).toHaveBeenCalledTimes(3)
     offB()
-    expect(runAction('sidebar.toggle')).toBe(false)
+    expect(runAction('zoom.reset')).toBe(false)
   })
 
   it('알리는 도중에 듣기를 그만둬도 이번 알림은 부를 때의 목록으로 돈다', () => {
@@ -202,19 +201,18 @@ describe('actions: 동작 버스', () => {
     expect(runAction('zoom.in')).toBe(false)
   })
 
-  it('동작 이름은 계획한 아홉 가지다(타입이 목록과 정확히 맞는지 컴파일 때 본다)', () => {
+  it('동작 이름은 계획한 여덟 가지다(타입이 목록과 정확히 맞는지 컴파일 때 본다)', () => {
     const names: Record<ActionId, true> = {
       'search.open': true,
       'nav.back': true,
       'nav.forward': true,
-      'sidebar.toggle': true,
       'zoom.in': true,
       'zoom.out': true,
       'zoom.reset': true,
       'editor.open': true,
       'connect.open': true
     }
-    expect(Object.keys(names)).toHaveLength(9)
+    expect(Object.keys(names)).toHaveLength(8)
     // 글쇠 표의 동작은 모두 그 안에 있다
     for (const binding of KEYMAP) expect(names[binding.action]).toBe(true)
   })

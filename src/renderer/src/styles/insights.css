@@ -1,14 +1,5 @@
 /* ---------- 선수단 진단 ---------- */
 
-.tactics-side {
-  min-width: 0;
-}
-.tactics-side-title {
-  margin: 0 0 10px;
-  font-size: 16px;
-  font-weight: var(--fw-title);
-}
-
 .insights-strip {
   max-height: 300px;
   overflow: auto;
@@ -22,9 +13,6 @@
 }
 .insights.strip {
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-}
-.insights.side {
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .insight {

@@ -5,7 +5,7 @@
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 12px 28px;
+  padding: 8px 28px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -15,6 +15,34 @@
   display: flex;
 }
 
+/*
+  선수 정보 창이 표 옆에 붙은 동안(1180px 이상)의 뎁스 차트: 경기장의 가로 바닥(720px)과 자리 상자의 기본 폭(216px)은 창이 없을 때의 값이라, 창이 붙으면 차트가 172px쯤 가로로 밀려
+  오른쪽 자리(오른쪽 공격, 오른쪽 수비)의 점수와 '약한 자리' 표지가 밀어야 보였다. 창이 붙은 동안은 바닥을 없애고, 줄에 다 못 들어가는 자리 상자는
+  다음 줄로 넘겨(자리 상자는 가장 좁은 폭 168px로 놓는다) 차트가 표 폭 안에 들어간다. 창이 얹히는 폭(1180px 미만)에서는 그대로 둔다.
+*/
+@media (min-width: 1180px) {
+  .table-wrap:has(> .drawer) > .depth .pitch {
+    min-width: 0;
+  }
+  .table-wrap:has(> .drawer) > .depth .pitch-row {
+    flex-wrap: wrap;
+  }
+  .table-wrap:has(> .drawer) > .depth .depth-slot {
+    flex-basis: 168px;
+  }
+}
+
+/* 표 자리가 비었을 때(읽는 중, 조건에 맞는 선수 없음): 표가 있을 자리 한가운데에 한 덩어리 */
+.table-empty {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-4);
+}
+
+/* 표 틀: Tab이 멈추는 한 곳(tabindex=0). 초점 링은 틀이 아니라 지금 줄에 그린다(.current) */
 .table-scroll {
   flex: 1;
   min-width: 0;
@@ -58,6 +86,15 @@
   color: var(--text-3);
   font-size: 13px;
   font-weight: var(--fw-strong);
+  /* 묶음 이름(.band-label)이 가로로 밀어도 따라오려면 칸이 스크롤 칸이 아니어야 한다(overflow가 있으면 그 칸 안에서만 붙는다) */
+  overflow: visible;
+}
+/* 묶음 이름: 묶음이 고정 칸 밑으로 밀려 들어가도 고정 칸 바로 오른쪽에 붙어 따라온다(묶음 칸 안에서만) */
+.ptable .band-label {
+  position: sticky;
+  left: calc(var(--pin-width) + 10px);
+  display: inline-block;
+  white-space: nowrap;
 }
 .ptable .band th.group-start,
 .ptable .heads th.group-start,
@@ -96,12 +133,20 @@
   flex: none;
 }
 
+/* 고정 칸: 이름과 대표 점수 두 칸(좁은 표에서는 이름만). 진한 선은 마지막 고정 칸의 오른쪽에만 긋는다 */
 .ptable th.sticky-col,
 .ptable td.sticky-col {
   position: sticky;
   left: 0;
   z-index: var(--z-sticky-col);
   background: var(--bg);
+}
+.ptable th.pin-score,
+.ptable td.pin-score {
+  left: var(--pin-name);
+}
+.ptable th.sticky-end,
+.ptable td.sticky-end {
   border-right: 1px solid var(--line-strong);
 }
 .ptable thead th.sticky-col {
@@ -113,6 +158,26 @@
 .ptable th.right {
   text-align: right;
 }
+/* 점수 칸(대표 점수 열): 굵은 숫자는 늘 칸의 같은 자리에서 시작하고(자릿수는 오른쪽 맞춤) 낱말이 그 뒤를 따른다.
+   낱말(태그나 역할 이름)의 길이가 달라도 숫자가 한 줄로 서고, 넘치는 역할 이름은 끝을 줄인다. 머리도 같은 쪽이다 */
+.ptable th.score-col,
+.ptable td.score-col {
+  padding: 0 6px 0 8px;
+  text-align: left;
+}
+.ptable td.score-col .score-cell {
+  display: flex;
+  justify-content: flex-start;
+  gap: 6px;
+}
+.ptable td.score-col .score-cell-value {
+  flex: none;
+  min-width: 2ch;
+}
+.ptable td.score-col .ui-tag {
+  flex: none;
+  padding: 0 6px;
+}
 .ptable td.center {
   text-align: center;
   padding: 0 3px;
@@ -121,8 +186,8 @@
 .ptable tbody tr.row {
   cursor: pointer;
 }
-/* 줄무늬: 긴 줄을 따라 읽을 때 눈이 다른 줄로 넘어가지 않게 */
-.ptable tbody tr.row:nth-child(even) td {
+/* 줄무늬: 긴 줄을 따라 읽을 때 눈이 다른 줄로 넘어가지 않게(보이는 줄만 그려서 DOM 자리가 아니라 줄 순번의 홀수 줄에 단다) */
+.ptable tbody tr.row.zebra td {
   background-image: linear-gradient(var(--zebra), var(--zebra));
 }
 .ptable tbody tr.row:hover td {
@@ -133,10 +198,9 @@
 }
 .ptable tbody tr.row.selected td.sticky-col {
   background: color-mix(in srgb, var(--accent) 12%, var(--bg));
-  box-shadow: inset 3px 0 0 var(--accent);
 }
-.ptable tbody tr.row:focus-visible td {
-  background: var(--hover);
+.ptable tbody tr.row.selected td.name {
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 .ptable td.name {
   font-weight: var(--fw-strong);
@@ -149,6 +213,57 @@
   height: auto;
   padding: 0;
   border: 0;
+}
+
+/* 지금 줄(키보드): 고정 칸 위에서도 보이는 하늘색 링 2px. 칸마다 위아래 선을 긋고 첫 칸에 왼쪽, 끝 칸에 오른쪽 마개를 단다 */
+.ptable tbody tr.row.current td {
+  box-shadow: inset 0 2px 0 var(--focus), inset 0 -2px 0 var(--focus);
+}
+.ptable tbody tr.row.current td:first-child {
+  box-shadow: inset 2px 0 0 var(--focus), inset 0 2px 0 var(--focus), inset 0 -2px 0 var(--focus);
+}
+.ptable tbody tr.row.current td:last-child {
+  box-shadow: inset -2px 0 0 var(--focus), inset 0 2px 0 var(--focus), inset 0 -2px 0 var(--focus);
+}
+/* 고대비 테마(forced-colors)에서는 그림자가 사라지므로 시스템 글자색의 윤곽선을 칸마다 긋는다 */
+@media (forced-colors: active) {
+  .ptable tbody tr.row.current td {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+}
+
+/* 이름 칸: 넘치면 성(마지막 낱말)을 다 보이고 앞쪽(이름)을 줄인다. 성 하나가 칸보다 길면 그 끝을 줄인다 */
+.name-cell {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  white-space: nowrap;
+}
+/* 줄어드는 차례: 앞 이름이 먼저 줄고(줄이는 몫을 100배로 받는다), 앞 이름이 폭 0이 된 뒤에야 띄움이 줄어든다.
+   띄움을 앞 이름의 바깥 여백(margin)으로 두면 앞 이름이 폭 0이 되어도 여백이 남아, 성이 칸보다 긴 줄의 글이
+   다른 줄보다 0.3em 오른쪽에서 시작했다(왼쪽 끝이 들쭉날쭉) */
+.name-cell-head {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.name-cell-gap {
+  flex: 0 1 0.3em;
+  min-width: 0;
+}
+.name-cell-tail {
+  flex: 0 0 auto;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 값을 받지 못한 칸('정보 없음', 좁은 칸은 '모름'): 값과 구별되게 보조 글자색 */
+.cell-empty {
+  color: var(--text-2);
+  font-weight: var(--fw-regular);
 }
 
 /* 능력치 칩: 게임과 같은 네 단계. 색과 함께 굵기와 윤곽이 올라가서, 색을 구분하기 어려워도 읽힌다. */
@@ -185,9 +300,33 @@
   font-weight: var(--fw-heavy);
   box-shadow: inset 0 0 0 1.5px var(--a4-edge);
 }
+
+/* 능력치 알약: 능력치 이름과 색 칸 숫자를 한 덩어리로(스쿼드 선수 목록과 영입 후보의 강점) */
+.attr-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 3px 0 9px;
+  border-radius: var(--radius-s);
+  background: var(--raised);
+  color: var(--text-2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.attr-pill .attr-chip {
+  min-width: 26px;
+  height: 22px;
+}
 :root[data-density='comfortable'] .attr-chip {
   height: 30px;
   min-width: 36px;
+}
+/* 알약 안의 숫자 칸은 줄 높이 설정과 상관없이 작은 크기다 */
+:root[data-density='comfortable'] .attr-pill .attr-chip {
+  height: 22px;
+  min-width: 26px;
 }
 .ranged {
   font-size: var(--fs-micro);

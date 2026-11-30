@@ -1,6 +1,9 @@
-/* ---------- 추천 점수 풀이 ---------- */
+/* ---------- 추천 점수 풀이(영입 후보 위의 접힌 한 줄) ---------- */
 
-/* 접어 둔 한 줄이 기본이라 표를 가리지 않는다. 펼쳐도 높이를 제한하고 안에서 스크롤한다 */
+/*
+  점수 풀이의 안쪽(접힌 줄, 항목 줄, 합계식)은 점수 풀이 부품(ScoreBreakdown, breakdown.css)이 그린다. 여기에는 영입 후보 화면에 놓이는 자리만 있다:
+  접힌 한 줄이 기본이라 표를 가리지 않고, 펼친 몸통은 표를 밀어내지 않고 표 위에 덮어 얹는다(높이를 제한하고 안에서 스크롤한다).
+*/
 .reco {
   position: relative;
   flex: none;
@@ -8,40 +11,30 @@
   border-bottom: 1px solid var(--line);
   background: var(--surface);
 }
-.reco-toggle {
+/* 풀이 틀은 안의 글자를 마우스로 눌렀을 때 초점을 받아 줄 뿐이라(tabIndex -1, Tab 차례에는 없다) 초점 링을 그리지 않는다 */
+.reco:focus {
+  outline: none;
+}
+
+/* 고른 줄이 없을 때: 한 줄 안내와 계산 방법 단추 */
+.reco-empty {
   display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  width: 100%;
-  padding: 7px 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: 13.5px;
-  text-align: left;
-  cursor: pointer;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: 36px;
+  font-size: var(--fs-small);
 }
-.reco-toggle svg {
-  align-self: center;
-  flex: none;
-}
-.reco-toggle-name {
-  font-weight: var(--fw-strong);
-}
-.reco-toggle-hint {
-  margin-left: auto;
-  font-size: 12.5px;
-}
+
 /* 유망주 탭 위의 성장 예측 불확실성 한 줄 */
 .reco-note {
   margin: 0;
   padding: 0 0 7px 28px;
-  font-size: 12.5px;
+  font-size: var(--fs-micro);
 }
+
 /* 펼치면 표 위에 덮어 얹는다(표를 밀어내지 않는다) */
-.reco-body {
+.reco .bd-body {
   position: absolute;
   top: 100%;
   left: 0;
@@ -49,23 +42,52 @@
   z-index: var(--z-raise);
   max-height: 58vh;
   overflow: auto;
-  padding: 8px 28px 14px;
+  padding: 0 28px;
   border-bottom: 1px solid var(--line-strong);
   background: var(--surface);
   box-shadow: var(--shadow-float);
 }
-.reco-sum {
-  margin: 0 0 4px;
-  font-size: 13.5px;
+
+/*
+  선수 정보 창이 열려 있는 동안(표 옆에 붙은 창이든 좁은 폭에서 오른쪽에 얹힌 창이든 폭은 460px이다) 펼친 풀이는 창이 차지한 자리를 비킨다.
+  펼친 몸통이 창의 이름과 닫기 단추를 덮거나(붙은 창), 창이 풀이의 총점·계산 방법·물음표를 덮지 않게(얹힌 창) 한다.
+  얹히는 폭(901~1179px)에서는 접힌 줄과 펼친 머리도 창 왼쪽에 들어가게 오른쪽 여백을 늘리고, 펼치면 계산 방법 단추가 아랫줄로 내려갈 수 있다.
+*/
+.targets-scroll:has(> .table-wrap > .drawer) .reco .bd-body {
+  right: 460px;
 }
-.reco-tier-line {
-  margin: 0 0 8px;
-  font-size: 12.5px;
+@media (min-width: 901px) and (max-width: 1179px) {
+  .targets-scroll:has(> .table-wrap > .drawer) .reco {
+    padding-right: calc(460px + var(--sp-4));
+  }
+  .targets-scroll:has(> .table-wrap > .drawer) .reco .bd-head {
+    flex-wrap: wrap;
+  }
+  /* 창 왼쪽에 남는 폭이 좁아서(960px에서 260px 남짓) 몸통의 좌우 여백도 좁힌다. 바깥 스크롤 막대가 있으면 몸통이 창과 12px쯤 떨어져 표가 비치므로 오른쪽 끝에 선을 그어 끝을 보인다 */
+  .targets-scroll:has(> .table-wrap > .drawer) .reco .bd-body {
+    padding-left: var(--sp-3);
+    padding-right: var(--sp-3);
+    border-right: 1px solid var(--line-strong);
+  }
+  /* 접힌 줄은 한 줄이 되게(펼친 묶음 단추 둘이 한 줄에 못 들어가면 아랫줄로) 기본 폭을 작게 잡는다 */
+  .targets-scroll:has(> .table-wrap > .drawer) .reco .bd-toggle {
+    flex: 1 1 8rem;
+  }
 }
+
+/* 풀이 끝의 참고 글: 숙련·나이 감점 설명과 임대 안내 */
+.reco-fit-note {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-micro);
+  line-height: var(--lh-short);
+}
+
+/* 영입이 어려울 수 있는 이유(점수에는 넣지 않은 것): 주황 글자는 아이콘과 함께 쓴다 */
 .reco-warnings {
   display: grid;
   gap: 4px;
-  margin: 0 0 8px;
+  margin: 0;
   padding: 0;
   list-style: none;
   font-size: 13px;
@@ -76,120 +98,14 @@
   gap: 6px;
   color: var(--warn);
 }
-.reco-total {
-  font-size: 20px;
-}
-.reco-total.top {
-  color: var(--gold);
-}
-.reco-total.good {
-  color: var(--good);
-}
-.reco-total.maybe,
-.reco-total.low {
-  color: var(--text-3);
-}
-.reco-tier {
-  padding: 1px 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: 12px;
-  font-size: 12.5px;
-  font-weight: var(--fw-strong);
-}
-.reco-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: 8px 20px;
-  margin: 0 0 8px;
-  padding: 0;
-  list-style: none;
-}
-.reco-line {
-  display: grid;
-  grid-template-columns: 84px minmax(0, 1fr) 76px;
-  align-items: center;
-  gap: 8px;
-  font-size: 13.5px;
-}
-.reco-label {
-  font-weight: var(--fw-strong);
-}
-.reco-track {
-  height: 9px;
-  border-radius: 5px;
-  background: var(--raised);
-  overflow: hidden;
-}
-.reco-track span {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-}
-.reco-points {
-  text-align: right;
-  color: var(--text-2);
-}
-.reco-list p {
-  margin: 2px 0 0;
-  color: var(--text-2);
-  font-size: 12.5px;
-  line-height: 1.45;
-}
-.reco-list .skipped .reco-label,
-.reco-list .skipped .reco-points {
-  color: var(--text-3);
-}
-.reco-hint {
-  margin: 0 0 6px;
-  font-size: 13.5px;
-}
-.reco-explain summary {
-  cursor: pointer;
-  color: var(--text-2);
-  font-size: 13.5px;
-}
-.reco-explain-body {
-  padding-top: 8px;
-  font-size: 13px;
-  line-height: 1.5;
-}
-.reco-explain-body p {
-  margin: 0 0 8px;
-}
-.reco-weights {
-  width: 100%;
-  margin-bottom: 8px;
-  border-collapse: collapse;
-  font-size: 12.5px;
-}
-.reco-weights th,
-.reco-weights td {
-  padding: 4px 8px;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-  vertical-align: top;
-}
-.reco-weights th[scope='row'] {
-  white-space: nowrap;
-}
-.reco-weights td.num {
-  text-align: right;
-  white-space: nowrap;
-}
-.reco-weights tr.off {
-  color: var(--text-2);
-}
 
 @media (max-width: 860px) {
   .reco {
     padding-left: 14px;
     padding-right: 14px;
   }
-  .reco-body {
+  .reco .bd-body {
     padding-left: 14px;
     padding-right: 14px;
-  }
-  .reco-list {
-    grid-template-columns: minmax(0, 1fr);
   }
 }

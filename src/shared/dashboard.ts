@@ -44,6 +44,20 @@ export interface BriefLine {
   tone: Tone
 }
 
+/** 할 일 카드의 단추가 여는 곳: 전술판(그 자리), 계약 만료 예정 카드, 정리 후보 카드, 주급 과다 의심 카드 */
+export type TodoActionKind = 'tactics' | 'contracts' | 'surplus' | 'overpaid'
+
+/** 오늘 할 일 하나: 할 일 한 문장(title)과 뒷받침하는 사실(body), 그 일을 하러 가는 단추(action) */
+export interface TodoItem {
+  id: 'need' | 'need2' | 'contracts' | 'surplus' | 'overpaid' | 'calm'
+  tone: Tone
+  /** 어조의 낱말: 시급, 주의, 참고, 좋음. 색만으로 알리지 않게 카드에 글자로 적는다 */
+  badge: string
+  title: string
+  body: string
+  action: { kind: TodoActionKind; label: string; slot?: { formation: string; index: number } } | null
+}
+
 /** 대시보드 어디서나 같은 모양으로 쓰는 선수 한 명(고유 번호로 스쿼드 표와 이어진다) */
 export interface DashPlayer {
   uid: number
@@ -236,6 +250,8 @@ export interface DashboardData {
     clubUid: number | null
   }
   brief: BriefLine[]
+  /** 오늘 할 일(급한 순). 화면은 앞의 몇 개를 카드로 보여 준다. 할 일이 없으면 '좋음' 하나가 든다 */
+  todos: TodoItem[]
   squad: {
     firstTeam: number
     teams: ClubTeam[]
@@ -282,6 +298,7 @@ export interface DashboardData {
 export const NO_DASHBOARD: DashboardData = {
   ok: false,
   brief: [],
+  todos: [],
   squad: { firstTeam: 0, teams: [], loans: null, ages: { bands: [], known: 0, average: null } },
   contracts: { known: 0, expired: [], within1y: [], within2y: [], wageWithin1y: 0 },
   surplus: { ok: false, formation: '', rows: [], prospects: [] },
@@ -1061,4 +1078,141 @@ export function buildBrief(input: BriefInput): BriefLine[] {
     )
   }
   return lines.slice(0, 5)
+}
+
+// ---------- 오늘 할 일 ----------
+
+/** 할 일로 볼 자리 하나(같은 포지션·역할의 자리 묶음) */
+export interface TodoNeed {
+  /** 포지션 이름("수비형 미드"). 문장에 조사를 붙여 쓴다 */
+  label: string
+  need: number
+  level: RecommendSlot['level']
+  reason: string
+  /** 전술판이 그 자리를 여는 데 쓰는 참조 */
+  formation: string
+  index: number
+}
+
+export interface TodoInput {
+  /** 보강 필요도가 높은 자리 묶음들(높은 순). 앞의 둘만 본다 */
+  needs: TodoNeed[]
+  /** 브리핑과 같은 계약 요약 */
+  expiring: BriefInput['expiring']
+  /** 정리 후보의 이름(점수 순) */
+  surplus: string[]
+  /** 주급 과다 의심 선수의 이름(위쪽 몇 명)과 기준을 넘는 선수 수 */
+  overpaid: { names: string[]; total: number }
+}
+
+/** 전술 분석에서 할 일로 볼 자리 둘(보강 필요도가 높은 묶음 순). formation은 전술판이 쓰는 포메이션 번호다 */
+export function todoNeedsOf(analysis: TacticAnalysis, formation: string): TodoNeed[] {
+  return analysis.groupsByNeed.slice(0, 2).flatMap((group) => {
+    const slot = analysis.slots.find((each) => each.group.id === group.id)
+    return slot ? [{ label: slot.positionLabel, need: group.need, level: group.level, reason: group.reason, formation, index: group.slots[0] }] : []
+  })
+}
+
+const TODO_RANK: Record<Tone, number> = { bad: 0, warn: 1, info: 2, good: 3 }
+const TODO_BADGE: Record<Tone, string> = { bad: '시급', warn: '주의', info: '참고', good: '좋음' }
+
+/** 이름 셋과 나머지 수: "가, 나, 다 외 6명" */
+function someNames(names: string[], total: number = names.length): string {
+  const shown = names.slice(0, 3)
+  return `${shown.join(', ')}${total > shown.length ? ` 외 ${total - shown.length}명` : ''}`
+}
+
+/**
+ * 오늘 할 일. 브리핑이 사실을 문장으로 늘어놓는다면, 할 일은 "그래서 무엇을 할지"를 한 문장으로 말하고 그 일을 하러 가는 단추를 단다.
+ * 없는 일을 만들지 않는다: 보강 필요도가 보통 이하인 자리, 0명인 목록은 할 일이 아니다. 하나도 없으면 '좋음' 하나를 돌려준다.
+ * 급한 순(시급, 주의, 참고)으로 놓는다.
+ */
+export function buildTodos(input: TodoInput): TodoItem[] {
+  const items: TodoItem[] = []
+  const [first, second] = input.needs
+  const tacticsAction = (need: TodoNeed): TodoItem['action'] => ({ kind: 'tactics', label: '전술판에서 보기', slot: { formation: need.formation, index: need.index } })
+  const needBody = (need: TodoNeed): string => `보강 필요도 ${Math.round(need.need)}점. ${need.reason}`
+
+  if (first && (first.level === 'urgent' || first.level === 'recommended')) {
+    const urgent = first.level === 'urgent'
+    items.push({
+      id: 'need',
+      tone: urgent ? 'bad' : 'warn',
+      badge: TODO_BADGE[urgent ? 'bad' : 'warn'],
+      title: urgent ? `${withJosa(first.label, '을/를')} 보강해야 합니다` : `${first.label} 보강을 권합니다`,
+      body: needBody(first),
+      action: tacticsAction(first)
+    })
+    // 둘째 자리는 한 단계 낮춰 적는다(가장 급한 일이 하나로 읽히게)
+    if (second && (second.level === 'urgent' || second.level === 'recommended')) {
+      const tone: Tone = second.level === 'urgent' ? 'warn' : 'info'
+      items.push({ id: 'need2', tone, badge: TODO_BADGE[tone], title: `${second.label}도 보강이 필요합니다`, body: needBody(second), action: tacticsAction(second) })
+    }
+  }
+
+  const { expiring } = input
+  if (expiring && expiring.known > 0) {
+    const expired = expiring.expired ?? 0
+    const loans = expiring.loans && expiring.loans.count > 0 ? expiring.loans : null
+    const returning = loans ? ` 임대로 온 ${someNames(loans.names, loans.count)}은 시즌 끝에 원 소속 팀으로 돌아갑니다.` : ''
+    const ended = expired > 0 ? ` 이미 계약이 끝난 선수가 ${expired}명 있습니다.` : ''
+    const action: TodoItem['action'] = { kind: 'contracts', label: '계약 보기' }
+    if (expiring.count > 0) {
+      const tone: Tone = expiring.count + (loans?.count ?? 0) >= 3 ? 'warn' : 'info'
+      items.push({
+        id: 'contracts',
+        tone,
+        badge: TODO_BADGE[tone],
+        title: `1군 ${expiring.count}명의 계약이 12개월 안에 끝납니다`,
+        body: `${someNames(expiring.names, expiring.count)}입니다.${returning}${ended}`,
+        action
+      })
+    } else if (expired > 0 || loans) {
+      items.push({
+        id: 'contracts',
+        tone: 'info',
+        badge: TODO_BADGE.info,
+        title: expired > 0 ? `계약이 이미 끝난 선수가 ${expired}명 있습니다` : `임대로 온 선수 ${loans!.count}명이 시즌 끝에 돌아갑니다`,
+        body: expired > 0 ? returning.trim() || '12개월 안에 계약이 끝나는 1군 선수는 없습니다.' : `${someNames(loans!.names, loans!.count)}입니다.`,
+        action
+      })
+    }
+  }
+
+  if (input.surplus.length > 0) {
+    items.push({
+      id: 'surplus',
+      tone: 'info',
+      badge: TODO_BADGE.info,
+      title: `정리를 권하는 선수가 ${input.surplus.length}명 있습니다`,
+      body: `${someNames(input.surplus)}입니다. 지금 전술에 자리가 없거나 주급이 높은 선수입니다.`,
+      action: { kind: 'surplus', label: '정리 후보 보기' }
+    })
+  }
+
+  if (input.overpaid.total > 0) {
+    items.push({
+      id: 'overpaid',
+      tone: 'info',
+      badge: TODO_BADGE.info,
+      title: `주급이 기대보다 많은 선수가 ${input.overpaid.total}명 있습니다`,
+      body: `${someNames(input.overpaid.names, input.overpaid.total)}입니다. 같은 리그에서 능력과 나이가 비슷한 선수보다 많이 받습니다.`,
+      action: { kind: 'overpaid', label: '주급 보기' }
+    })
+  }
+
+  if (items.length === 0) {
+    return [
+      {
+        id: 'calm',
+        tone: 'good',
+        badge: TODO_BADGE.good,
+        title: '지금 급히 할 일은 없습니다',
+        body: first ? `보강 필요도가 가장 높은 자리는 ${first.label}(${Math.round(first.need)}점)입니다.` : '',
+        action: first ? tacticsAction(first) : null
+      }
+    ]
+  }
+  // 급한 순. 같은 어조끼리는 넣은 차례(자리, 계약, 정리, 주급) 그대로다
+  return items.map((item, at) => ({ item, at })).sort((a, b) => TODO_RANK[a.item.tone] - TODO_RANK[b.item.tone] || a.at - b.at).map(({ item }) => item)
 }

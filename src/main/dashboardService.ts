@@ -2,6 +2,7 @@ import { basename } from 'node:path'
 import {
   ageStructure,
   buildBrief,
+  buildTodos,
   contractWindows,
   firstTeamPlayers,
   fitWageModel,
@@ -9,6 +10,7 @@ import {
   overpaidPlayers,
   recommendSlotOf,
   surplusReport,
+  todoNeedsOf,
   type ClubTeam,
   type DashboardData,
   type LoanEntry,
@@ -253,7 +255,7 @@ export class DashboardService {
       loans = { in: incoming.sort(byCa), out: outgoing.sort(byCa) }
     }
 
-    // 전술 분석(스쿼드 전술판과 같은 계산). 기준 분포는 옛 14역할이면 스쿼드 결과의 역할 14개 그대로이고,
+    // 전술 분석(전술판과 같은 계산). 기준 분포는 옛 14역할이면 스쿼드 결과의 역할 14개 그대로이고,
     // FM26이면 이 전술의 프로파일마다에 자리 없는 선수의 "가장 맞는 역할"을 재는 참조 프로파일(점유 시 역할 40개)을 더한 것이다
     const { tactic, catalog, roleWeights } = settings
     const norms: RoleNorms | undefined =
@@ -331,6 +333,18 @@ export class DashboardService {
       }
     }
 
+    // 브리핑과 오늘 할 일이 함께 쓰는 계약 요약
+    const expiring =
+      contracts.known > 0
+        ? {
+            known: contracts.known,
+            // 임대로 온 선수는 계약이 끝나는 선수와 따로 센다(시즌 끝에 원 소속 팀으로 돌아간다. 5회차)
+            count: contracts.within1y.filter((row) => !row.loan).length,
+            names: contracts.within1y.filter((row) => !row.loan).map((row) => row.name),
+            expired: contracts.expired.length,
+            loans: { count: contracts.within1y.filter((row) => row.loan).length, names: contracts.within1y.filter((row) => row.loan).map((row) => row.name) }
+          }
+        : null
     const brief = buildBrief({
       table,
       recent: season.recent,
@@ -338,17 +352,14 @@ export class DashboardService {
       need: slot
         ? { label: slot.label, roleLabel: slot.roleLabel, need: slot.need, level: slot.level, levelLabel: slot.levelLabel, reason: slot.reason, formation: analysis!.formation.label }
         : null,
-      expiring:
-        contracts.known > 0
-          ? {
-              known: contracts.known,
-              // 임대로 온 선수는 계약이 끝나는 선수와 따로 센다(시즌 끝에 원 소속 팀으로 돌아간다. 5회차)
-              count: contracts.within1y.filter((row) => !row.loan).length,
-              names: contracts.within1y.filter((row) => !row.loan).map((row) => row.name),
-              expired: contracts.expired.length,
-              loans: { count: contracts.within1y.filter((row) => row.loan).length, names: contracts.within1y.filter((row) => row.loan).map((row) => row.name) }
-            }
-          : null
+      expiring
+    })
+    // 오늘 할 일: 보강할 자리(전술판이 그 자리를 연다), 계약, 정리 후보, 주급 과다 의심
+    const todos = buildTodos({
+      needs: analysis ? todoNeedsOf(analysis, analysis.formation.id) : [],
+      expiring,
+      surplus: surplus.rows.map((row) => row.name),
+      overpaid: { names: over.rows.map((row) => row.name), total: over.total }
     })
 
     return {
@@ -363,6 +374,7 @@ export class DashboardService {
         clubUid: status.clubUid
       },
       brief,
+      todos,
       squad: { firstTeam: players.length, teams, loans, loanNote, ages },
       contracts: {
         known: contracts.known,
