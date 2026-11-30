@@ -1,7 +1,6 @@
 /* ---------- 현재 능력 / 잠재 능력 ---------- */
 
-.pl-ability,
-.ed-ability {
+.pl-ability {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
@@ -61,9 +60,6 @@
   color: var(--good);
   font-size: 14px;
   font-weight: var(--fw-title);
-}
-.ed-ability + .pl-room {
-  margin-top: 10px;
 }
 
 /* ---------- 기본 정보 ---------- */
@@ -149,13 +145,6 @@
   font-size: 13.5px;
   line-height: 1.25;
 }
-.pl-col li > label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  width: 100%;
-}
 .pl-col li.changed {
   color: var(--text);
 }
@@ -187,8 +176,7 @@
   padding: 0;
   list-style: none;
 }
-.pl-hidden li,
-.pl-hidden li > label {
+.pl-hidden li {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -198,9 +186,6 @@
   padding: 8px 14px;
   border-radius: var(--radius-s);
   background: var(--raised);
-}
-.pl-hidden li > label {
-  width: 100%;
 }
 .pl-hidden li div {
   display: grid;

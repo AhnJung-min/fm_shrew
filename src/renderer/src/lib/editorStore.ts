@@ -141,11 +141,34 @@ export function editsOf(state: EditorState): EditorEdit[] {
  */
 export function pendingCounts(state: EditorState): { players: number; cells: number } {
   let cells = 0
-  for (const { player, draft } of state.pending.values()) {
-    const byField = cellsByField(player, draft)
-    cells += byField.ca + byField.pa + byField.positions + byField.attributes
-  }
+  for (const entry of state.pending.values()) cells += entryCells(entry)
   return { players: state.pending.size, cells }
+}
+
+/** 선수 한 명의 고친 칸 수(목록의 '고침 3칸' 표지와 아래 띠의 선수별 칸 수). 세는 법은 pendingCounts와 같다 */
+export function entryCells(entry: PendingEntry): number {
+  const byField = cellsByField(entry.player, entry.draft)
+  return byField.ca + byField.pa + byField.positions + byField.attributes
+}
+
+/** 아래 띠의 둘째 줄에 이름을 적는 선수 수. 더 많으면 '외 N명'으로 줄인다 */
+export const PENDING_NAMES = 3
+
+/**
+ * 아래 띠의 두 줄. 고친 값이 없으면 null(띠에 반영할 것이 없다).
+ * - 첫 줄: '고친 값 3칸이 아직 게임에 반영되지 않았습니다'. 선수가 둘 이상이면 '선수 3명의 고친 값 12칸이 …'.
+ * - 둘째 줄: 선수마다 '이름 3칸'을 고친 차례로, PENDING_NAMES명까지 적고 나머지는 '외 N명'.
+ */
+export function pendingLines(state: EditorState): { title: string; detail: string } | null {
+  const { players, cells } = pendingCounts(state)
+  if (players === 0) return null
+  const entries = [...state.pending.values()]
+  const named = entries.slice(0, PENDING_NAMES).map((entry) => `${entry.player.name} ${entryCells(entry)}칸`)
+  const rest = entries.length - named.length
+  return {
+    title: `${players > 1 ? `선수 ${players}명의 ` : ''}고친 값 ${cells}칸이 아직 게임에 반영되지 않았습니다`,
+    detail: rest > 0 ? `${named.join(', ')} 외 ${rest}명` : named.join(', ')
+  }
 }
 
 /**

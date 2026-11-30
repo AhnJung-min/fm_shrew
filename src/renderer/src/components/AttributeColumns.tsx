@@ -2,7 +2,8 @@ import { GROUP_LABEL } from '@shared/fields'
 import { abilityWord } from '@shared/playerView'
 import type { CellValue } from '@shared/types'
 import type { ProfileAttribute } from '@shared/world'
-import { EditNumber } from '@/components/EditNumber'
+import { RotateCcw } from 'lucide-react'
+import { Stepper } from '@/components/Stepper'
 import { attrBand, attrText, attrTitle } from '@/lib/format'
 
 const ORDER = ['technical', 'goalkeeping', 'mental', 'physical'] as const
@@ -34,6 +35,7 @@ type EditProps = {
 /**
  * 능력치를 기술(골키퍼는 골키퍼) · 정신 · 신체 세 줄로 나란히 보여 준다.
  * view는 색 칩으로 읽기만, edit는 칸마다 1~20을 고칠 수 있다(Tab은 줄을 따라 아래로 내려간다).
+ * edit의 줄은 이름, 고친 칸이면 '원래 N' 단추(누르면 그 칸만 원래 값으로), 그리고 −/값/+ 다. 묶음 제목 옆에 능력치 수를 적는다.
  */
 export function AttributeColumns(props: ViewProps | EditProps) {
   const { attributes } = props
@@ -44,7 +46,10 @@ export function AttributeColumns(props: ViewProps | EditProps) {
     <div className={`pl-cols ${props.mode === 'edit' ? 'editing' : ''}`}>
       {groups.map((group) => (
         <div key={group} className={`pl-col ${group}`}>
-          <h4>{GROUP_LABEL[group]}</h4>
+          <h4>
+            {GROUP_LABEL[group]}
+            {props.mode === 'edit' && <span className="pl-col-count">{attributes.filter((attribute) => attribute.group === group).length}개</span>}
+          </h4>
           <ul>
             {attributes
               .filter((attribute) => attribute.group === group)
@@ -67,22 +72,30 @@ export function AttributeColumns(props: ViewProps | EditProps) {
                 const changed = original !== attribute.value
                 return (
                   <li key={attribute.id} className={changed ? 'changed' : ''}>
-                    <label>
-                      <span>
-                        {attribute.label}
-                        {changed && <small className="pl-orig">원래 값 {original}</small>}
-                      </span>
-                      <EditNumber
-                        label={attribute.label}
-                        value={attribute.value}
-                        original={original}
-                        min={1}
-                        max={20}
-                        band={attrBand(attribute.value)}
+                    <span className="ed-attr-name">{attribute.label}</span>
+                    {changed && (
+                      <button
+                        type="button"
+                        className="ed-undo"
+                        aria-label={`${attribute.label} 원래 값 ${original}으로 되돌리기`}
+                        data-tip="이 칸만 원래 값으로 되돌립니다"
                         disabled={props.disabled}
-                        onChange={(value) => props.onChange(attribute.id, value)}
-                      />
-                    </label>
+                        onClick={() => props.onChange(attribute.id, original)}
+                      >
+                        원래 {original}
+                        <RotateCcw size={12} aria-hidden="true" />
+                      </button>
+                    )}
+                    <Stepper
+                      label={attribute.label}
+                      value={attribute.value}
+                      original={original}
+                      min={1}
+                      max={20}
+                      band={attrBand(attribute.value)}
+                      disabled={props.disabled}
+                      onChange={(value) => props.onChange(attribute.id, value)}
+                    />
                   </li>
                 )
               })}

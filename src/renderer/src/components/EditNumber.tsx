@@ -7,7 +7,7 @@ import { parseNumber, stepNumber } from '@/lib/numberInput'
  * 적는 동안에는 범위 안의 값만 바로 알리고, 범위 밖이거나 빈 칸이면 칸을 나갈 때(또는 Enter) 끝값으로 맞춘다. 알아볼 수 없는 글은 이전 값으로 되돌린다.
  * 바뀐 값은 노란 테두리와 "원래 값" 풍선으로 드러낸다. 능력치 단계 색(a1~a4)은 band로 넘긴다.
  */
-export function EditNumber(props: {
+export interface EditNumberProps {
   label: string
   value: number
   original: number
@@ -19,7 +19,9 @@ export function EditNumber(props: {
   id?: string
   disabled?: boolean
   onChange: (value: number) => void
-}) {
+}
+
+export function EditNumber(props: EditNumberProps) {
   const { label, value, original, min, max, band, big, id, disabled, onChange } = props
   const changed = value !== original
   const classes = ['pl-input', 'num', band ?? '', big ? 'big' : '', changed ? 'changed' : ''].filter(Boolean).join(' ')

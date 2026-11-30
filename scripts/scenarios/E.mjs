@@ -59,7 +59,10 @@ const NO_SERIES_COLOR = `(() => {
   const inline = document.querySelectorAll('[style*="--series"]').length
   return !inCss && inline === 0
 })()`
-const BUTTON_TEXT = "[...document.querySelectorAll('.page-head .btn.primary')].map((b) => b.textContent.replace(/\\s+/g, ' ').trim()).join('|')"
+/** 아래 띠의 첫 줄('고친 값 3칸이 아직 게임에 반영되지 않았습니다'). 띠가 없으면 빈 글자 */
+const BAR_TITLE = "(document.querySelector('.ed-bar-title')?.textContent.trim() ?? '')"
+/** 아래 띠의 주 단추 글 */
+const BAR_BUTTON = "[...document.querySelectorAll('.ed-bar .btn.primary')].map((b) => b.textContent.replace(/\\s+/g, ' ').trim()).join('|')"
 
 const keys = [
   {
@@ -88,12 +91,30 @@ const keys = [
       { key: 'ArrowUp' },
       { assert: 'Number(document.activeElement.value) === Number(window.__e.value) + 1', message: '↑는 값을 1 올린다' },
       { assert: "document.querySelectorAll('.pl-input.changed').length === 1", message: '고친 칸이 하나 생겼다' },
-      { assert: `${BUTTON_TEXT}.includes('게임에 반영 1명, 1칸')`, message: "주 단추에 개수가 적힌다: '게임에 반영 1명, 1칸'" },
+      { assert: `${BAR_TITLE} === '고친 값 1칸이 아직 게임에 반영되지 않았습니다' && ${BAR_BUTTON} === '게임에 반영'`, message: '아래 띠가 고친 칸 수를 말하고 주 단추는 게임에 반영 하나다' },
+      { assert: "document.querySelectorAll('.page-head .btn:not(.page-back)').length === 0", message: '머리에는 단추가 없다(반영과 버리기는 아래 띠에 있다)' },
+      // 고친 칸의 줄에는 그 칸만 되돌리는 '원래 N' 단추가 붙는다
+      { assert: "(() => { const row = document.querySelector('[data-e-pick]').closest('li'); const undo = row.querySelector('.ed-undo'); return row.classList.contains('changed') && undo !== null && undo.textContent.trim() === '원래 ' + window.__e.value && undo.getAttribute('aria-label').includes('되돌리기') })()", message: "고친 칸의 줄에 '원래 N' 단추가 붙는다(원래 값이 적혀 있다)" },
       { key: 'ArrowDown' },
       { key: 'ArrowDown' },
       { assert: 'Number(document.activeElement.value) === Number(window.__e.value) - 1', message: '↓는 값을 1 내린다' },
       { key: 'ArrowUp' },
-      { assert: `${BUTTON_TEXT} === '게임에 반영' && document.querySelectorAll('.pl-input.changed').length === 0`, message: '원래 값으로 돌아오면 고친 칸도 개수도 사라진다' },
+      { assert: `document.querySelector('.ed-bar') === null && document.querySelectorAll('.pl-input.changed').length === 0 && document.querySelector('.ed-undo') === null`, message: '원래 값으로 돌아오면 고친 칸도 아래 띠도 원래 N 단추도 사라진다' },
+      // −, + 단추: 마우스로 1씩 고친다. Tab 차례에는 들지 않는다(키보드는 숫자 칸의 화살표)
+      { assert: "(() => { const step = document.querySelector('[data-e-pick]').closest('.ed-step'); const buttons = [...step.querySelectorAll('.ed-step-btn')]; return buttons.length === 2 && buttons.every((b) => b.tabIndex === -1) && buttons[0].getAttribute('aria-label').endsWith('1 내리기') && buttons[1].getAttribute('aria-label').endsWith('1 올리기') })()", message: '숫자 칸 양옆에 − 와 + 단추가 있고 낭독 이름이 무엇을 올리고 내리는지 말한다' },
+      { eval: "document.querySelector('[data-e-pick]').closest('.ed-step').querySelectorAll('.ed-step-btn')[1].click()" },
+      { wait: { until: "Number(document.querySelector('[data-e-pick]').value) === Number(window.__e.value) + 1" } },
+      { assert: "document.querySelector('[data-e-pick]').classList.contains('changed')", message: '+ 단추를 누르면 값이 1 오르고 고친 칸이 된다' },
+      { eval: "document.querySelector('[data-e-pick]').closest('.ed-step').querySelectorAll('.ed-step-btn')[0].click()" },
+      { wait: { until: "document.querySelector('[data-e-pick]').value === window.__e.value" } },
+      { assert: "document.querySelectorAll('.pl-input.changed').length === 0", message: '− 단추를 누르면 값이 1 내려 원래 값으로 돌아온다' },
+      { eval: "document.querySelector('[data-e-pick]').closest('.ed-step').querySelectorAll('.ed-step-btn')[0].click()" },
+      { wait: { until: "Number(document.querySelector('[data-e-pick]').value) === Number(window.__e.value) - 1" } },
+      { assert: "document.querySelectorAll('.pl-input.changed').length === 1 && document.querySelector('.ed-undo').textContent.trim() === '원래 ' + window.__e.value", message: '한 번 더 누르면 원래 값보다 1 낮은 고친 칸이 된다' },
+      { click: '.ed-undo' },
+      { wait: { until: "document.querySelector('[data-e-pick]').value === window.__e.value" } },
+      { assert: "document.querySelector('.ed-undo') === null && document.querySelector('.ed-bar') === null", message: '원래 N 단추를 누르면 그 칸이 원래 값으로 돌아가고 아래 띠가 사라진다' },
+      { click: '[data-e-pick]' },
       { type: '99' },
       { key: 'Tab' },
       { assert: "document.querySelector('[data-e-pick]').value === '20'", message: '범위를 넘는 글(99)은 칸을 나갈 때 끝값(20)으로 맞춘다' },
@@ -142,17 +163,31 @@ const keys = [
     viewport: '1304x800',
     steps: [
       { goto: url('editor', 'scene=editor-edits'), fresh: true },
-      { wait: { until: `${BUTTON_TEXT}.includes('게임에 반영 3명, 12칸')`, timeout: 8000 } },
-      { assert: `${BUTTON_TEXT}.includes('게임에 반영 3명, 12칸')`, message: "?scene=editor-edits: 단추가 '게임에 반영 3명, 12칸'이다" },
+      { wait: { until: `${BAR_TITLE} === '선수 3명의 고친 값 12칸이 아직 게임에 반영되지 않았습니다'`, timeout: 8000 } },
+      { assert: "document.querySelector('.ed-bar').dataset.state === 'pending' && Number(document.querySelector('.ed-bar-num').textContent) === 12", message: '?scene=editor-edits: 아래 띠가 선수 3명의 고친 값 12칸을 말한다' },
+      { assert: "(() => { const detail = document.querySelector('.ed-bar-detail').textContent; const cells = [...detail.matchAll(/(\\d+)칸/g)].map((m) => Number(m[1])); return cells.length === 3 && cells.reduce((a, b) => a + b, 0) === 12 })()", message: '띠의 둘째 줄이 선수마다 고친 칸 수를 적고 그 합이 12다' },
+      { assert: "[...document.querySelectorAll('.ed-bar .btn')].map((b) => b.textContent.trim()).join() === '모두 버리기,게임에 반영' && document.querySelectorAll('.ed-bar .btn.primary').length === 1", message: '띠의 단추는 모두 버리기와 게임에 반영(주 단추 하나)이다' },
+      // 왼쪽 목록: 칩과 고친 선수 표지
+      { assert: "[...document.querySelectorAll('.editor-chips .chip')].map((c) => c.textContent.replace(/\\s+/g, ' ').trim()).join() === '내 팀 24,고친 선수 3'", message: '목록 위의 칩은 내 팀과 고친 선수이고 인원이 적혀 있다' },
+      { assert: "(() => { const tags = [...document.querySelectorAll('.editor-player .ui-tag')].map((t) => Number(t.textContent.match(/고침 (\\d+)칸/)[1])); return tags.length === 3 && tags.reduce((a, b) => a + b, 0) === 12 })()", message: '고친 선수의 줄마다 고침 N칸 표지가 있고 그 합이 12다' },
+      { click: { selector: '.editor-chips .chip', text: '고친 선수' } },
+      { wait: { until: "document.querySelectorAll('.editor-player').length === 3" } },
+      { assert: "[...document.querySelectorAll('.editor-player')].every((row) => row.querySelector('.ui-tag') !== null) && document.querySelectorAll('.editor-chips .chip')[1].getAttribute('aria-pressed') === 'true'", message: '고친 선수 칩을 누르면 고친 선수만 보인다' },
+      { click: { selector: '.editor-chips .chip', text: '내 팀' } },
+      { wait: { until: "document.querySelectorAll('.editor-player').length === 24" } },
+      // 머리 띠: 현재 능력과 잠재 능력
+      { assert: "(() => { const stats = [...document.querySelectorAll('.ed-hero .ed-stat')]; return stats.length === 2 && stats.every((stat) => stat.querySelector('.pl-input.big') !== null && stat.querySelectorAll('.ed-step-btn').length === 2) && stats[0].textContent.includes('현재 능력') && stats[1].textContent.includes('잠재 능력') })()", message: '머리 띠에 현재 능력과 잠재 능력이 있고 저마다 −/값/+ 다' },
+      { assert: "document.querySelectorAll('.ed-attrs > .pl-cols .pl-col').length === 3 && [...document.querySelectorAll('.ed-attrs > .pl-cols .pl-col')].every((col) => parseInt(col.querySelector('.pl-col-count').textContent, 10) === col.querySelectorAll('li').length)", message: '능력치는 묶음마다 카드 한 장이고 제목 옆의 수가 줄 수와 같다' },
       { assert: "document.querySelector('.ed-save-line') === null", message: '반영하기 전에는 저장 상태 줄이 없다' },
       { assert: "document.querySelector('.ed-trust').textContent.startsWith('게임에는 사용자가 누를 때만 손댑니다') && document.querySelector('.page-head .page-sub') === null", message: '위쪽 안내는 믿음 문장(둘째 줄) 하나이고 머리 줄은 길어지지 않는다' },
       { assert: "document.querySelector('.ed-info') !== null && !document.querySelector('.ed-info').open", message: "나머지 안내는 접힌 '에디터 안내 자세히' 안에 있다" },
-      { click: { selector: '.page-head .btn.primary' } },
+      { click: { selector: '.ed-bar .btn.primary' } },
       { assert: `${DIALOG} !== null`, message: '게임에 반영을 누르면 확인창이 열린다(확인창 문장은 A가 바꾼 그대로)' },
       { click: { selector: 'dialog[open] .btn', text: '게임에 반영' } },
       { wait: { until: "document.querySelector('.ed-save-line') !== null", timeout: 8000 } },
-      { assert: "document.querySelector('.ed-save-line').textContent.trim() === '게임에 반영했습니다. 아직 게임에서 저장하지 않았습니다'", message: '반영한 뒤 단추 옆에 저장 상태 한 줄이 나온다(아직 저장하지 않았음)' },
-      { assert: `${BUTTON_TEXT} === '게임에 반영'`, message: '모두 들어갔으면 단추의 개수가 사라진다' },
+      { assert: "document.querySelector('.ed-save-line').textContent.trim() === '게임에 반영했습니다. 아직 게임에서 저장하지 않았습니다'", message: '반영한 뒤 아래 띠에 저장 상태 한 줄이 나온다(아직 저장하지 않았음)' },
+      { assert: "document.querySelector('.ed-bar').dataset.state === 'done' && document.querySelector('.ed-bar .btn') === null && document.querySelector('.ed-bar-title') === null", message: '모두 들어갔으면 띠에는 저장 상태 한 줄만 남는다(단추와 칸 수가 사라진다)' },
+      { assert: "[...document.querySelectorAll('.editor-chips .chip')].map((c) => c.textContent.replace(/\\s+/g, ' ').trim())[1] === '고친 선수 0' && document.querySelectorAll('.editor-chips .chip')[1].disabled", message: '고친 선수가 없으면 그 칩은 꺼진다' },
       { assert: "!(document.querySelector('.ed-report')?.textContent || '').includes('·')", message: '반영 결과 줄에 가운뎃점이 없다' },
       { assert: "!document.querySelector('.ed-save-line').textContent.includes('·')", message: '저장 상태 줄에 가운뎃점이 없다' },
       { shot: 'end' }
@@ -183,8 +218,8 @@ const keys = [
       { assert: "document.querySelector('.ed-report li:nth-child(3)').textContent.includes('반영한 항목은 없습니다. 반영하지 못한 항목은 능력치입니다.')", message: '하나도 못 들어간 선수는 반영한 항목이 없다고 적는다' },
       { assert: "!document.querySelector('.ed-report').textContent.includes('·')", message: '반영 결과 줄에 가운뎃점이 없다(쉼표와 문장)' },
       { assert: "document.querySelector('.ed-report').getAttribute('role') === 'alert'", message: '일부만 들어간 결과는 알림(role=alert)이다' },
-      { assert: `${BUTTON_TEXT}.includes('게임에 반영 2명, 9칸')`, message: '못 들어간 두 선수의 고친 값은 남아 있고 단추의 개수도 남은 것만 센다(2명, 9칸)' },
-      { assert: "document.querySelector('.ed-save-line') !== null", message: '값이 하나라도 들어갔으면 저장 상태 줄이 있다' },
+      { assert: `${BAR_TITLE} === '선수 2명의 고친 값 9칸이 아직 게임에 반영되지 않았습니다'`, message: '못 들어간 두 선수의 고친 값은 남아 있고 아래 띠도 남은 것만 센다(2명, 9칸)' },
+      { assert: "document.querySelector('.ed-bar .ed-save-line') !== null && document.querySelector('.ed-bar').dataset.state === 'pending'", message: '값이 하나라도 들어갔으면 고친 값이 남은 띠에도 저장 상태 줄이 있다' },
       { shot: 'end' }
     ]
   },
@@ -456,8 +491,8 @@ const photo = (name, make) => ({
 const photos = [
   photo('editor-edits', (theme) => [
     { goto: url('editor', 'scene=editor-edits', themeQuery(theme)), fresh: true },
-    { wait: { until: `${BUTTON_TEXT}.includes('게임에 반영 3명, 12칸')`, timeout: 8000 } },
-    { assert: `${BUTTON_TEXT}.includes('3명, 12칸')`, message: '고친 값 셋이 담겨 있다' }
+    { wait: { until: `${BAR_TITLE}.includes('선수 3명의 고친 값 12칸')`, timeout: 8000 } },
+    { assert: `${BAR_TITLE}.includes('12칸')`, message: '고친 값 셋이 담겨 있다' }
   ]),
   photo('editor-applied', (theme) => [
     { goto: url('editor', 'scene=editor-applied', themeQuery(theme)), fresh: true },

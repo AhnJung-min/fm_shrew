@@ -58,45 +58,255 @@
 
 .ed-card {
   display: grid;
-  gap: 18px;
-  max-width: 1040px;
+  gap: 12px;
+  max-width: 1100px;
   margin: 0 auto;
 }
+/* 머리 띠: 얼굴과 이름, 오른쪽에 현재 능력과 잠재 능력. 화면에서 가장 먼저 읽는 덩어리라 그러데이션 띠다 */
 .ed-hero {
   display: flex;
   align-items: center;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 14px 18px;
+  padding: 16px 22px;
+  border-radius: 18px;
+  background: var(--grad-hero);
 }
 .ed-portrait {
   border-width: 3px;
   background: var(--raised);
 }
 .ed-name {
-  flex: 1;
+  flex: 1 1 220px;
   min-width: 0;
 }
-.ed-name h2 {
-  font-size: 32px;
-  font-weight: var(--fw-title);
+.ed-name-big {
+  font-size: 26px;
+  font-weight: var(--fw-heavy);
+  letter-spacing: -0.02em;
   line-height: 1.2;
-  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
 }
-.ed-top,
-.ed-bottom {
+.ed-name-meta {
+  margin: 2px 0 8px;
+  color: var(--hero-ink-2);
+  font-size: 14px;
+}
+/* 띠 위의 옅은 단추 */
+.btn.ed-revert {
+  height: 32px;
+  padding: 0 11px;
+  background: var(--hero-chip);
+  color: var(--text);
+  font-size: var(--fs-small);
+}
+.btn.ed-revert:hover:not(:disabled),
+.btn.ed-revert:active:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 26%, transparent);
+}
+.btn.ed-revert:disabled {
+  background: color-mix(in srgb, var(--bg) 30%, transparent);
+  color: var(--hero-ink-2);
+}
+/* 현재 능력과 잠재 능력: 이름, −/큰 숫자/+, 막대 */
+.ed-ability {
+  flex: 0 1 430px;
+  min-width: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-  align-items: start;
+  gap: 0;
 }
-.ed-panel {
+.ed-stat {
   min-width: 0;
-  padding: 18px 20px 20px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
+  display: grid;
+  gap: 6px;
+  padding: 0 0 0 20px;
+  border-left: 1px solid var(--hero-line);
+}
+.ed-stat + .ed-stat {
+  margin-left: 20px;
+}
+.ed-stat-label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--hero-ink-2);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-title);
+}
+.ed-stat-label .pl-orig {
+  display: inline;
+}
+.ed-stat .pl-bar {
+  margin-top: 0;
+  background: color-mix(in srgb, var(--bg) 45%, transparent);
+}
+.ed-stat .pl-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--text);
+}
+.ed-stat.pot .pl-bar i {
+  background: var(--gold);
+}
+
+/* −/값/+ 한 묶음. 단추는 숫자 칸과 같은 높이의 작은 칸이다 */
+.ed-step {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ed-step-btn {
+  flex: none;
+  width: 26px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: var(--raised);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+.ed-step-btn:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+.ed-step-btn:disabled {
+  color: var(--text-3);
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+/* 띠의 큰 숫자: 단추 둘 사이에 숫자가 가운데로 */
+.ed-step.big {
+  display: flex;
+  gap: 8px;
+}
+.ed-step.big .ed-step-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-s);
+  background: var(--hero-chip);
+  color: var(--text);
+}
+.ed-step.big .ed-step-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 26%, transparent);
+}
+.ed-step.big .pl-input.big {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0 4px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text);
+  font-size: 40px;
+  letter-spacing: -0.03em;
+  text-align: center;
+}
+.ed-stat.pot .ed-step.big .pl-input.big {
+  color: var(--gold);
+}
+.ed-step.big .pl-input.big:hover:not(:disabled),
+.ed-step.big .pl-input.big:focus {
+  background: color-mix(in srgb, var(--bg) 35%, transparent);
+}
+.ed-step.big .pl-input.big.changed {
+  border-color: var(--gold);
+}
+
+/* 띠 아래의 한 줄 안내 */
+.ed-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: var(--lh-para);
+}
+.ed-hint svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--accent-text);
+}
+.ed-room {
+  color: var(--text);
+  font-weight: var(--fw-title);
+  white-space: nowrap;
+}
+
+/* 능력치: 묶음마다 카드 한 장. 줄은 이름, (고친 칸이면) '원래 N' 단추, −/값/+ */
+.ed-attrs .pl-cols.editing {
+  gap: 12px;
+}
+.ed-attrs .pl-col {
+  padding: 14px 16px 10px;
+  border-radius: var(--radius-l);
   background: var(--surface);
 }
+.ed-attrs .pl-col h4 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 6px;
+  padding-bottom: 0;
+  border-bottom: 0;
+  font-size: var(--fs-h3);
+}
+.pl-col-count {
+  color: var(--accent-text);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-strong);
+}
+.ed-attrs .pl-col li {
+  gap: 8px;
+  min-height: 34px;
+  font-size: 14px;
+}
+.ed-attr-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ed-attrs .pl-col li.changed .ed-attr-name {
+  flex: 0 1 auto;
+  color: var(--text);
+  font-weight: var(--fw-title);
+}
+/* 그 칸만 원래 값으로 되돌리는 작은 단추: 호박색 글자의 알약 */
+.ed-undo {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  margin-right: auto;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--gold-soft);
+  color: var(--gold);
+  font: inherit;
+  font-size: var(--fs-micro);
+  font-weight: var(--fw-title);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ed-undo:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--gold) 30%, transparent);
+}
+.ed-undo:disabled {
+  cursor: not-allowed;
+}
 .ed-more {
-  margin-top: 12px;
+  margin-top: 10px;
   color: var(--text-2);
   font-size: 13.5px;
 }
@@ -109,26 +319,41 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 28px;
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius-l);
+  background: var(--surface);
 }
 .ed-feet h4 {
   margin: 0;
   font-size: 14px;
 }
-.ed-feet label {
+.ed-foot {
   display: flex;
   align-items: center;
   gap: 10px;
   color: var(--text-2);
   font-size: 13.5px;
 }
-.ed-feet label.changed {
+.ed-foot.changed {
   color: var(--text);
 }
-.ed-feet label > span {
+.ed-foot-name {
   display: grid;
+}
+
+/* 아래의 카드들: 숨은 능력치와 포지션, 성향과 기본 정보가 둘씩 나란히 */
+.ed-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.ed-panel {
+  min-width: 0;
+  padding: 16px 18px 18px;
+  border-radius: var(--radius-l);
+  background: var(--surface);
 }
 .ed-card .radar {
   margin-top: 4px;
@@ -146,15 +371,32 @@
     max-width: 240px;
     margin: 0 auto;
   }
-  .pl-ability,
+  .pl-ability {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* 띠의 능력 두 칸도 위아래로 쌓는다 */
   .ed-ability {
     grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .ed-stat,
+  .ed-stat + .ed-stat {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
   }
 }
 @container (max-width: 760px) {
-  .ed-top,
-  .ed-bottom {
+  .ed-pair {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* 띠의 능력 두 칸은 아랫줄로 내려가 폭을 다 쓴다 */
+  .ed-ability {
+    flex-basis: 100%;
+  }
+  .ed-stat:first-child {
+    padding-left: 0;
+    border-left: 0;
   }
 }
 @container (max-width: 540px) {

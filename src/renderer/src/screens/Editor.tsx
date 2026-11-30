@@ -1,4 +1,4 @@
-import { CircleAlert, RotateCcw, Search, Trash2, Zap } from 'lucide-react'
+import { Check, CircleAlert, Info, RotateCcw, Search, Trash2, Zap } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { EditorApplyReport, EditorPlayerResult } from '@shared/connect'
 import { versionOlder, type LinkStatus } from '@shared/game'
@@ -27,18 +27,18 @@ import {
 } from '@shared/world'
 import { api } from '@/api'
 import { AttributeColumns } from '@/components/AttributeColumns'
-import { EditNumber } from '@/components/EditNumber'
 import { confirmDialog } from '@/components/float/Dialog'
 import { ClubLogo } from '@/components/ClubLogo'
 import { MetaLine } from '@/components/MetaLine'
 import { PlayerFace } from '@/components/PlayerFace'
 import { PositionMap } from '@/components/PositionMap'
 import { RadarChart } from '@/components/RadarChart'
+import { Stepper } from '@/components/Stepper'
 import { PageHead } from '@/components/shell/PageHead'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Loading } from '@/components/ui/Loading'
 import { Tag } from '@/components/ui/Tag'
-import { draftOf, editorStore, editsOf, pendingCounts, playerResultLine, saveStatusLine, useEditorState, type Draft } from '@/lib/editorStore'
+import { draftOf, editorStore, editsOf, entryCells, pendingCounts, pendingLines, playerResultLine, saveStatusLine, useEditorState, type Draft } from '@/lib/editorStore'
 import { attrBand } from '@/lib/format'
 import { sceneParam } from '@/lib/preview'
 import { TRUST } from '@/lib/trust'
@@ -46,7 +46,11 @@ import '@/styles/player.css'
 
 const INDEX = new Map<string, number>(SAVE_ATTRIBUTE_ORDER.map((id, i) => [id, i]))
 
-/** 에디터의 선수 카드: 머리말, 기본 정보, 능력, 능력치 세 줄, 숨은 능력치, 포지션 그림과 성향 그림을 한 장에 */
+/**
+ * 에디터의 선수 카드. 맨 위의 띠(얼굴, 이름, 현재 능력과 잠재 능력의 −/값/+)가 가장 먼저 읽는 덩어리이고,
+ * 그 아래에 능력치 카드 셋(묶음마다 한 장), 숨은 능력치와 포지션 숙련도, 성향 그림과 기본 정보가 카드로 놓인다.
+ * 고친 칸은 노란 테두리이고, 능력치 줄에는 그 칸만 되돌리는 '원래 N' 단추가 붙는다.
+ */
 function PlayerCard(props: {
   player: EditorPlayer
   draft: Draft
@@ -123,10 +127,10 @@ function PlayerCard(props: {
   return (
     <article className="ed-card" aria-label={`${player.name} 카드`}>
       <header className="ed-hero">
-        <PlayerFace uid={player.uid} name={player.name} size={112} className="ed-portrait" />
+        <PlayerFace uid={player.uid} name={player.name} size={72} className="ed-portrait" />
         <div className="ed-name">
-          <h2>{player.name}</h2>
-          <p className="muted">
+          <h2 className="ed-name-big">{player.name}</h2>
+          <p className="ed-name-meta">
             <MetaLine
               items={[
                 player.position,
@@ -140,10 +144,32 @@ function PlayerCard(props: {
               ]}
             />
           </p>
+          <button className="btn ed-revert" disabled={!changed} onClick={onRevert}>
+            <RotateCcw size={15} />이 선수 되돌리기
+          </button>
         </div>
-        <button className="btn ghost" disabled={!changed} onClick={onRevert}>
-          <RotateCcw size={15} />이 선수 되돌리기
-        </button>
+        <div className="ed-ability" role="group" aria-label="능력">
+          <div className={`ed-stat ${draft.ca !== player.ca ? 'changed' : ''}`}>
+            <span className="ed-stat-label">
+              현재 능력
+              {draft.ca !== player.ca && <small className="pl-orig">원래 값 {player.ca}</small>}
+            </span>
+            <Stepper label="현재 능력" value={draft.ca} original={player.ca} min={1} max={200} big disabled={!editable} onChange={(value) => update((d) => (d.ca = value))} />
+            <span className="pl-bar" aria-hidden="true">
+              <i style={{ width: `${(draft.ca / 200) * 100}%` }} />
+            </span>
+          </div>
+          <div className={`ed-stat pot ${draft.pa !== player.pa ? 'changed' : ''}`}>
+            <span className="ed-stat-label">
+              잠재 능력
+              {draft.pa !== player.pa && <small className="pl-orig">원래 값 {player.pa}</small>}
+            </span>
+            <Stepper label="잠재 능력" value={draft.pa} original={player.pa} min={1} max={200} big disabled={!editable} onChange={(value) => update((d) => (d.pa = value))} />
+            <span className="pl-bar" aria-hidden="true">
+              <i style={{ width: `${(draft.pa / 200) * 100}%` }} />
+            </span>
+          </div>
+        </div>
       </header>
 
       {player.source === 'game' ? (
@@ -157,75 +183,21 @@ function PlayerCard(props: {
           {player.sourceNote} 이 상태에서는 고친 값을 게임에 넣을 수 없습니다.
         </p>
       )}
+      <p className="ed-hint">
+        <Info size={15} aria-hidden="true" />
+        <span>
+          능력치를 크게 올렸다면 현재 능력도 함께 올려 주세요. 게임은 시간이 지나면 능력치를 현재 능력에 맞춰 다시 조정합니다. 현재 능력과 잠재 능력은 1~200입니다.
+          {room !== null && <b className="ed-room"> 성장 여지 +{room}</b>}
+        </span>
+      </p>
+      {caProblem && (
+        <p className="chat-caution" role="alert">
+          <CircleAlert size={15} />
+          {caProblem}
+        </p>
+      )}
 
-      <div className="ed-top">
-        <section className="ed-panel" aria-label="기본 정보">
-          <h3 className="pl-h">기본 정보</h3>
-          <dl className="pl-info">
-            {facts.map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="pl-note">키는 세이브에 없어 보여 주지 않습니다. 발은 아래 “발” 칸을 고치면 바로 바뀝니다.</p>
-        </section>
-
-        <section className="ed-panel" aria-label="능력">
-          <h3 className="pl-h">능력</h3>
-          <div className="ed-ability">
-            <label className={`pl-score ${draft.ca !== player.ca ? 'changed' : ''}`}>
-              <span className="pl-score-label">현재 능력</span>
-              <EditNumber
-                label="현재 능력"
-                value={draft.ca}
-                original={player.ca}
-                min={1}
-                max={200}
-                big
-                disabled={!editable}
-                onChange={(value) => update((d) => (d.ca = value))}
-              />
-              <span className="pl-bar" aria-hidden="true">
-                <i style={{ width: `${(draft.ca / 200) * 100}%` }} />
-              </span>
-              {draft.ca !== player.ca && <small className="pl-orig">원래 값 {player.ca}</small>}
-            </label>
-            <label className={`pl-score pot ${draft.pa !== player.pa ? 'changed' : ''}`}>
-              <span className="pl-score-label">잠재 능력</span>
-              <EditNumber
-                label="잠재 능력"
-                value={draft.pa}
-                original={player.pa}
-                min={1}
-                max={200}
-                big
-                disabled={!editable}
-                onChange={(value) => update((d) => (d.pa = value))}
-              />
-              <span className="pl-bar" aria-hidden="true">
-                <i style={{ width: `${(draft.pa / 200) * 100}%` }} />
-              </span>
-              {draft.pa !== player.pa && <small className="pl-orig">원래 값 {player.pa}</small>}
-            </label>
-          </div>
-          {room !== null && <p className="pl-room">성장 여지 +{room}</p>}
-          <p className="pl-note">
-            두 값 모두 1~200입니다. 게임은 시간이 지나면 능력치를 현재 능력에 맞춰 다시 조정하므로, 능력치를 크게 올렸다면 현재 능력도 함께
-            올려야 오래 유지됩니다.
-          </p>
-          {caProblem && (
-            <p className="chat-caution" role="alert">
-              <CircleAlert size={15} />
-              {caProblem}
-            </p>
-          )}
-        </section>
-      </div>
-
-      <section className="ed-panel" aria-label="능력치">
-        <h3 className="pl-h">능력치</h3>
+      <section className="ed-attrs" aria-label="능력치">
         <AttributeColumns mode="edit" attributes={attributes} original={originalById} onChange={setAttribute} disabled={!editable} />
         <details className="ed-more">
           <summary>{goalkeeper ? '필드 플레이어용 기술 능력치도 고치기' : '골키퍼 능력치도 고치기'}</summary>
@@ -239,23 +211,14 @@ function PlayerCard(props: {
               ['rightFoot', '오른발', feet.right, originalFeet.right]
             ] as const
           ).map(([id, label, value, original]) => (
-            <label key={id} className={value !== original ? 'changed' : ''}>
-              <span>
+            <div key={id} className={value !== original ? 'ed-foot changed' : 'ed-foot'}>
+              <span className="ed-foot-name">
                 {label}
                 <small className="faint"> {abilityWord(value)}</small>
                 {value !== original && <small className="pl-orig">원래 값 {original}</small>}
               </span>
-              <EditNumber
-                label={label}
-                value={value}
-                original={original}
-                min={1}
-                max={20}
-                band={attrBand(value)}
-                disabled={!editable}
-                onChange={(next) => setAttribute(id, next)}
-              />
-            </label>
+              <Stepper label={label} value={value} original={original} min={1} max={20} band={attrBand(value)} disabled={!editable} onChange={(next) => setAttribute(id, next)} />
+            </div>
           ))}
         </div>
         <p className="pl-legend">
@@ -267,24 +230,24 @@ function PlayerCard(props: {
         </p>
       </section>
 
-      <section className="ed-panel" aria-label="숨은 능력치">
-        <h3 className="pl-h">숨은 능력치</h3>
-        <p className="pl-note first">
-          게임 화면에는 나오지 않지만 선수의 활약과 부상에 영향을 주는 값입니다. 부상 빈도와 비매너 플레이는 낮을수록 좋습니다.
-        </p>
-        <ul className="pl-hidden">
-          {hidden.map((each) => {
-            const help = HIDDEN_HELP[each.id as keyof typeof HIDDEN_HELP]
-            const original = originalById[each.id]
-            return (
-              <li key={each.id} className={each.value !== original ? 'changed' : ''}>
-                <label>
+      <div className="ed-pair">
+        <section className="ed-panel" aria-label="숨은 능력치">
+          <h3 className="pl-h">숨은 능력치</h3>
+          <p className="pl-note first">
+            게임 화면에는 나오지 않지만 선수의 활약과 부상에 영향을 주는 값입니다. 부상 빈도와 비매너 플레이는 낮을수록 좋습니다.
+          </p>
+          <ul className="pl-hidden">
+            {hidden.map((each) => {
+              const help = HIDDEN_HELP[each.id as keyof typeof HIDDEN_HELP]
+              const original = originalById[each.id]
+              return (
+                <li key={each.id} className={each.value !== original ? 'changed' : ''}>
                   <div>
                     <b>{each.label}</b>
                     {help && <span className="faint">{help.help}</span>}
                     {each.value !== original && <small className="pl-orig">원래 값 {original}</small>}
                   </div>
-                  <EditNumber
+                  <Stepper
                     label={each.label}
                     value={each.value}
                     original={original}
@@ -294,14 +257,12 @@ function PlayerCard(props: {
                     disabled={!editable}
                     onChange={(value) => setAttribute(each.id, value)}
                   />
-                </label>
-              </li>
-            )
-          })}
-        </ul>
-      </section>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
 
-      <div className="ed-bottom">
         <section className="ed-panel" aria-label="포지션">
           <h3 className="pl-h">포지션 숙련도</h3>
           <p className="pl-note first">
@@ -316,10 +277,25 @@ function PlayerCard(props: {
             }}
           />
         </section>
+      </div>
+
+      <div className="ed-pair">
         <section className="ed-panel" aria-label="성향 그림">
           <h3 className="pl-h">성향</h3>
           <RadarChart axes={radar.axes} subject={radar.subject} basis={radar.basis} />
           <p className="pl-note">각 축은 관련 능력치의 평균입니다. 능력치를 고치면 실선이 바로 따라 움직이고, 점선은 원래 값입니다.</p>
+        </section>
+        <section className="ed-panel" aria-label="기본 정보">
+          <h3 className="pl-h">기본 정보</h3>
+          <dl className="pl-info">
+            {facts.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="pl-note">키는 세이브에 없어 보여 주지 않습니다. 발은 위의 “발” 칸을 고치면 바로 바뀝니다.</p>
         </section>
       </div>
     </article>
@@ -388,6 +364,8 @@ export function Editor(props: {
   const { pending, report, lastApply } = editorState
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null)
+  /** 왼쪽 목록에서 고친 선수만 보는가(칩) */
+  const [onlyEdited, setOnlyEdited] = useState(false)
 
   const loadList = useCallback(async (text: string): Promise<void> => {
     const result = await api.editorList(text)
@@ -538,40 +516,17 @@ export function Editor(props: {
   const savePath = link.data.save?.path ?? ''
   const statusLine = saveStatusLine(lastApply && lastApply.savePath === savePath ? lastApply : null, link.data.save?.savedAt ?? null)
   const counts = pendingCounts(editorState)
+  const lines = pendingLines(editorState)
   const searching = search.trim() !== ''
+  // 고친 선수가 없어지면 걸러 보기를 푼다(빈 목록에 갇히지 않게)
+  const editedOnly = onlyEdited && pending.size > 0
+  /** 왼쪽 목록에 보일 선수: 고친 선수만 볼 때는 고친 차례(목록에 없는 다른 구단 선수도 든다), 아니면 받은 목록 */
+  const listed: EditorListItem[] | null = editedOnly ? [...pending.values()].map((entry) => entry.player) : items
 
   return (
     <>
       <PageHead>
         <h1>에디터</h1>
-        <div className="spacer" />
-        {pending.size > 0 && (
-          <button className="btn ghost" disabled={busy} onClick={() => void discardAll()}>
-            <Trash2 size={15} />
-            모두 버리기
-          </button>
-        )}
-        <button className="btn primary" disabled={pending.size === 0 || busy || anyProblem} onClick={() => void apply()}>
-          <Zap size={16} />
-          {busy ? (
-            '게임에 넣는 중…'
-          ) : (
-            <>
-              게임에 반영
-              {pending.size > 0 && (
-                <span className="num">
-                  {' '}
-                  {counts.players}명, {counts.cells}칸
-                </span>
-              )}
-            </>
-          )}
-        </button>
-        {statusLine && (
-          <span className="ed-save-line" role="status">
-            {statusLine}
-          </span>
-        )}
       </PageHead>
 
       <div className="editor">
@@ -583,14 +538,25 @@ export function Editor(props: {
               placeholder="모든 구단에서 이름으로 찾기"
               aria-label="이름으로 찾기"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value)
+                setOnlyEdited(false)
+              }}
             />
           </label>
-          <p className="faint editor-list-note">{searching ? '찾은 선수(현재 능력 순)' : '내 팀 선수'}</p>
+          <div className="chips editor-chips" role="group" aria-label="목록에 보일 선수">
+            <button type="button" className="chip" aria-pressed={!editedOnly} onClick={() => setOnlyEdited(false)}>
+              {searching ? '찾은 선수' : '내 팀'}
+              {items && <span className="num faint"> {items.length}</span>}
+            </button>
+            <button type="button" className="chip" aria-pressed={editedOnly} disabled={pending.size === 0} onClick={() => setOnlyEdited(true)}>
+              고친 선수<span className="num faint"> {pending.size}</span>
+            </button>
+          </div>
           <div className="editor-players">
-            {items === null ? (
+            {listed === null ? (
               <Loading busy what="선수 목록" />
-            ) : items.length === 0 ? (
+            ) : listed.length === 0 ? (
               problem ? (
                 <EmptyState
                   compact
@@ -605,27 +571,26 @@ export function Editor(props: {
                 <EmptyState compact reason="first" title="내 팀을 찾지 못했습니다" body="위 칸에 이름을 쳐서 선수를 찾아 주세요." />
               )
             ) : (
-              items.map((item) => (
-                <button
-                  key={item.uid}
-                  className="editor-player"
-                  aria-current={player?.uid === item.uid ? 'true' : undefined}
-                  onClick={() => void open(item.uid)}
-                >
-                  <strong>
-                    <PlayerFace uid={item.uid} name={item.name} size={26} className="small" />
-                    {item.name}
-                    {pending.has(item.uid) && <Tag tone="edited">고침</Tag>}
-                  </strong>
-                  <span className="muted">
-                    <MetaLine items={[item.position, item.age !== null && `${item.age}세`, item.club]} />
-                  </span>
-                </button>
-              ))
+              listed.map((item) => {
+                const entry = pending.get(item.uid)
+                return (
+                  <button key={item.uid} className="editor-player" aria-current={player?.uid === item.uid ? 'true' : undefined} onClick={() => void open(item.uid)}>
+                    <PlayerFace uid={item.uid} name={item.name} size={36} className="small" />
+                    <span className="editor-player-who">
+                      <strong>{item.name}</strong>
+                      <span className="muted">
+                        <MetaLine items={[item.position, item.age !== null && `${item.age}세`, item.club]} />
+                      </span>
+                    </span>
+                    {entry && <Tag tone="edited">고침 {entryCells(entry)}칸</Tag>}
+                  </button>
+                )
+              })
             )}
           </div>
         </aside>
 
+        <div className="editor-main">
         <section className="editor-form">
           {saveName && (
             <>
@@ -635,7 +600,7 @@ export function Editor(props: {
                 <summary>에디터 안내 자세히</summary>
                 <ul>
                   <li>고친 값을 켜져 있는 게임에 바로 반영합니다. 값은 게임의 지금 값에서 읽고, 세이브 파일은 건드리지 않습니다.</li>
-                  <li>숫자 칸에서 위아래 화살표 키를 누르면 1씩 바뀝니다. 마우스 휠로는 바뀌지 않습니다.</li>
+                  <li>숫자 칸 옆의 −, + 단추나 위아래 화살표 키로 1씩 바꿉니다. 마우스 휠로는 바뀌지 않습니다.</li>
                   <li>고친 값은 다른 화면에 다녀와도 남고, 앱을 끄면 사라집니다.</li>
                 </ul>
               </details>
@@ -662,7 +627,7 @@ export function Editor(props: {
                 <ol className="guide-steps ed-guide-steps">
                   <li>왼쪽 목록에서 선수를 고릅니다. 다른 구단 선수는 위 칸에 이름을 쳐서 찾습니다.</li>
                   <li>능력치, 포지션 숙련도, 현재 능력과 잠재 능력을 고칩니다. 고친 칸은 노랗게 표시됩니다.</li>
-                  <li>오른쪽 위 “게임에 반영”을 누르면 켜져 있는 게임에 바로 들어갑니다. 게임에서 저장해야 세이브에 남습니다.</li>
+                  <li>아래 띠의 “게임에 반영”을 누르면 켜져 있는 게임에 바로 들어갑니다. 게임에서 저장해야 세이브에 남습니다.</li>
                 </ol>
               }
             />
@@ -678,6 +643,48 @@ export function Editor(props: {
             />
           )}
         </section>
+
+          {/* 아래 띠: 고친 값이 있으면 몇 칸인지와 두 단추, 없고 반영한 적이 있으면 저장 상태 한 줄. 화면을 내려도 늘 보인다 */}
+          {(lines || statusLine) && (
+            <footer className="ed-bar" data-state={lines ? 'pending' : 'done'}>
+              {lines ? (
+                <>
+                  <span className="ed-bar-num num" aria-hidden="true">
+                    {counts.cells}
+                  </span>
+                  <div className="ed-bar-text">
+                    <p className="ed-bar-title">{lines.title}</p>
+                    <p className="ed-bar-detail">{lines.detail}</p>
+                    {statusLine && (
+                      <p className="ed-save-line" role="status">
+                        {statusLine}
+                      </p>
+                    )}
+                  </div>
+                  <button className="btn" disabled={busy} onClick={() => void discardAll()}>
+                    <Trash2 size={15} />
+                    모두 버리기
+                  </button>
+                  <button className="btn primary" disabled={busy || anyProblem} data-tip={anyProblem ? '현재 능력이 잠재 능력보다 큰 선수가 있어 반영할 수 없습니다.' : undefined} onClick={() => void apply()}>
+                    <Zap size={16} />
+                    {busy ? '게임에 넣는 중…' : '게임에 반영'}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span className="ed-bar-num done" aria-hidden="true">
+                    <Check size={18} />
+                  </span>
+                  <div className="ed-bar-text">
+                    <p className="ed-save-line" role="status">
+                      {statusLine}
+                    </p>
+                  </div>
+                </>
+              )}
+            </footer>
+          )}
+        </div>
       </div>
     </>
   )
