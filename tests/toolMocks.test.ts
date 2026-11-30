@@ -19,6 +19,8 @@ function state(initial: Partial<Settings> = {}): { getSettings(): Settings; setS
 }
 
 const fm26 = (): Partial<Settings> => ({ catalog: 'fm26' })
+/** 옛 14역할로 되돌려 둔 설정(기본은 FM26 역할이다) */
+const legacy = (): Partial<Settings> => ({ catalog: 'legacy14' })
 
 describe('전술 추천 목업', () => {
   it('진짜 탐색을 지어낸 선수단과 대신 기준 분포로 돌려 순위와 제안을 주고, 글에 그렇다고 적는다', async () => {
@@ -46,8 +48,8 @@ describe('전술 추천 목업', () => {
     expect({ ...a, elapsedMs: 0 }).toEqual({ ...b, elapsedMs: 0 })
   })
 
-  it('옛 14역할 설정(미리보기의 지금 기본)에서도 옛 전술로 돈다', async () => {
-    const api = mockTacticToolsApi(state())
+  it('옛 14역할로 되돌려 둔 설정에서도 옛 전술로 돈다', async () => {
+    const api = mockTacticToolsApi(state(legacy()))
     const result = await api.tacticRecommend(legacyTactic('4-2-3-1', {}))
     expect(result.ok).toBe(true)
     expect(result.ranked.length).toBeGreaterThan(1)
@@ -94,7 +96,7 @@ describe('게임 전술 가져오기 목업', () => {
   })
 
   it('옛 14역할 설정이면 실제 앱과 같은 글로 막는다', async () => {
-    const result = await mockTacticToolsApi(state()).tacticImport()
+    const result = await mockTacticToolsApi(state(legacy())).tacticImport()
     expect(result.ok).toBe(false)
     expect(result.draft).toBeUndefined()
     expect(result.message).toContain('옛 14역할')

@@ -254,9 +254,9 @@ describe('withCustomRoles: 사용자 역할 얹기', () => {
     expect(activeCatalog({ catalog: 'legacy14', customRoles: [null, 3, one] as unknown as CustomRole[] }).roles.map((role) => role.id)).toEqual([...ROLES.map((role) => role.id), 'user.a'])
   })
 
-  it('위쪽 카탈로그를 고르는 한 곳(catalogs.ts): 기본은 옛 14역할이고, 설정의 catalog와 customRoles를 따른다', () => {
-    // 전환 묶음(기본 카탈로그를 FM26으로 바꾸는 한 줄의 커밋)에서 고칠 곳은 이 한 줄뿐이다. 아래는 모두 DEFAULT_CATALOG를 따라 읽는다
-    expect(DEFAULT_CATALOG).toBe('legacy14')
+  it('위쪽 카탈로그를 고르는 한 곳(catalogs.ts): 기본은 FM26 역할이고, 설정의 catalog와 customRoles를 따른다', () => {
+    // 전환 묶음(기본 카탈로그를 FM26으로 바꾼 한 줄의 커밋)에서 고친 곳은 이 한 줄뿐이다. 아래는 모두 DEFAULT_CATALOG를 따라 읽는다
+    expect(DEFAULT_CATALOG).toBe('fm26')
     const base = catalogOf(DEFAULT_CATALOG)
     expect(catalogOf('legacy14')).toBe(LEGACY_CATALOG)
     expect(catalogOf('fm26')).toBe(FM26_CATALOG)

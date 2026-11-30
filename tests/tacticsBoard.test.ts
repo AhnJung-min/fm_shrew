@@ -8,6 +8,7 @@ import { analyseTactic } from '@shared/tactic'
 import { presetTactic } from '@shared/tacticModel'
 import { CATEGORY_LABEL, type CandidateRow } from '@shared/world'
 import { mockCandidates, mockSquad } from '../src/renderer/src/lib/mockWorld'
+import { slotScopeOf } from '../src/renderer/src/lib/slotStore'
 import { BOARD_CANDIDATES, BOARD_MINE, candidateClub, candidateMoney, fitKind, lanesOf, shownSlot, slotCandidateQuery, slotQueryOf, tierKind } from '../src/renderer/src/lib/tacticsBoard'
 
 const squad = mockSquad(false)
@@ -73,16 +74,27 @@ describe('shownSlot: 옆 패널에 보일 자리', () => {
 
   it('고른 자리가 지금 전술의 자리이면 그 자리다', () => {
     for (const each of analysis.slots) {
-      expect(shownSlot(analysis, { kind: 'slot', ref: { tacticId: analysis.tactic.id, index: each.slot.index } })).toBe(each)
+      expect(shownSlot(analysis, { kind: 'slot', ref: { scope: slotScopeOf(analysis.tactic), index: each.slot.index } })).toBe(each)
     }
   })
 
   it('다른 전술에서 고른 자리(낡은 참조)는 가장 급한 자리로 돌아간다', () => {
-    expect(shownSlot(analysis, { kind: 'slot', ref: { tacticId: 'legacy:4-4-2', index: 3 } })).toBe(analysis.byNeed[0])
+    expect(shownSlot(analysis, { kind: 'slot', ref: { scope: slotScopeOf({ id: 'legacy:4-4-2', preset: '4-4-2' }), index: 3 } })).toBe(analysis.byNeed[0])
+  })
+
+  it('FM26 전술은 포메이션을 바꿔도 전술 번호가 그대로라, 포메이션까지 든 자리 범위로 낡은 참조를 가린다', () => {
+    const before = presetTactic('4-2-3-1', FM26_CATALOG)
+    // 같은 번호의 전술이 4-4-2로 바뀌었다(전술판에서 포메이션을 바꾼 것)
+    const after = presetTactic('4-4-2', FM26_CATALOG, before.id)
+    expect(after.id).toBe(before.id)
+    expect(slotScopeOf(after)).not.toBe(slotScopeOf(before))
+    const fm26 = analyseTactic({ rows: squad.rows, columns: squad.columns, today: squad.today, tactic: after, catalog: FM26_CATALOG, roleWeights: {} })!
+    expect(shownSlot(fm26, { kind: 'slot', ref: { scope: slotScopeOf(before), index: 3 } })).toBe(fm26.byNeed[0])
+    expect(shownSlot(fm26, { kind: 'slot', ref: { scope: slotScopeOf(after), index: 3 } })).toBe(fm26.slots[3])
   })
 
   it('그 번호의 자리가 없으면 가장 급한 자리로 돌아간다', () => {
-    expect(shownSlot(analysis, { kind: 'slot', ref: { tacticId: analysis.tactic.id, index: 99 } })).toBe(analysis.byNeed[0])
+    expect(shownSlot(analysis, { kind: 'slot', ref: { scope: slotScopeOf(analysis.tactic), index: 99 } })).toBe(analysis.byNeed[0])
   })
 })
 

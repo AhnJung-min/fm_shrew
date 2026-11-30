@@ -30,6 +30,7 @@ import {
   type TacticSet
 } from '@shared/tacticModel'
 import type { Settings } from '@shared/types'
+import { slotScopeOf } from './slotStore'
 import { lanesOf } from './tacticsBoard'
 
 // ---------- 전술 맥락 ----------
@@ -46,6 +47,8 @@ export interface TacticContext {
   tactic: Tactic
   /** 주 전술이 바뀌면 달라지는 글자(자료를 다시 청할 때를 안다) */
   signature: string
+  /** 자리 번호가 뜻을 갖는 범위(자리 저장소의 참조에 적는다. 전술이나 포메이션이 바뀌면 달라진다) */
+  slotScope: string
 }
 
 const cellKey = (cell: Cell): string => `${cell.line}.${cell.lane}`
@@ -62,7 +65,7 @@ export function tacticContextOf(settings: Settings, savePath: string | null | un
   const saveKey = saveKeyOf(savePath)
   const set = currentSet(settings, saveKey, catalog)
   const tactic = set.tactics.find((each) => each.id === set.mainId) ?? set.tactics[0]
-  return { catalog, legacy: catalog.id === 'legacy14', saveKey, set, tactic, signature: tacticSignature(tactic) }
+  return { catalog, legacy: catalog.id === 'legacy14', saveKey, set, tactic, signature: tacticSignature(tactic), slotScope: slotScopeOf(tactic) }
 }
 
 // ---------- 경기장 배치 ----------

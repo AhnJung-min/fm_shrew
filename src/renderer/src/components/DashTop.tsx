@@ -21,8 +21,8 @@ const SHORT_ROWS = 3
 export type DashSection = 'dash-contracts' | 'dash-surplus' | 'dash-overpaid' | 'dash-season'
 
 type Open = (player: Pick<DashPlayer, 'uid' | 'name'>) => void
-/** 자리 연결이 가리키는 자리. 전술 번호가 없으면 주 전술의 자리다 */
-type Slot = { tacticId?: string; index: number }
+/** 자리 연결이 가리키는 자리(주 전술의 자리 번호. 대시보드는 늘 주 전술로 계산한다) */
+type Slot = { index: number }
 
 const FORM_WORD: Record<FormResult, string> = { win: '승', draw: '무', loss: '패' }
 const TODO_TAG: Record<Tone, TagTone> = { bad: 'bad', warn: 'warn', info: 'neutral', good: 'good' }
@@ -194,7 +194,7 @@ export function DashTop(props: {
             id="dash-recommend"
             title="영입 추천"
             side={recommend.slot ? recommend.slot.label : undefined}
-            action={recommend.slot ? { label: '이 자리 후보 모두 보기', primary: true, onClick: () => onFindTargets({ tacticId: recommend.slot!.tacticId, index: recommend.slot!.index }) } : undefined}
+            action={recommend.slot ? { label: '이 자리 후보 모두 보기', primary: true, onClick: () => onFindTargets({ index: recommend.slot!.index }) } : undefined}
           >
             {!recommend.ok || recommend.rows.length === 0 ? (
               <EmptyState compact reason={recommend.ok ? 'filtered' : 'problem'} title={recommend.message ?? '추천할 선수를 찾지 못했습니다.'} />

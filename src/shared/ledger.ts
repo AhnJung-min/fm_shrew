@@ -57,7 +57,7 @@ export interface LedgerEntry<V = unknown> {
   measured?: LedgerMeasure
 }
 
-const CHECKED = { date: '2026-11-28', save: '시험 세이브 A' }
+const CHECKED = { date: '2026-11-29', save: '시험 세이브 A' }
 
 function def<V>(
   value: V,

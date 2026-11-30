@@ -123,9 +123,9 @@ export function Dashboard(props: {
   /** 연결 화면을 연다(첫 실행 길잡이의 주 단추) */
   onConnect: () => void
   onGoSquad: () => void
-  onFindTargets: (slot: { tacticId?: string; index: number }) => void
+  onFindTargets: (slot: { index: number }) => void
   /** 할 일의 '전술판에서 보기': 전술판을 그 자리로 연다 */
-  onOpenTactics: (slot: { tacticId?: string; index: number }) => void
+  onOpenTactics: (slot: { index: number }) => void
 }) {
   const { dataKey, link, settings, onConnect, onGoSquad, onFindTargets, onOpenTactics } = props
   /** 주 전술과 쓰는 역할 목록(본체가 대시보드를 계산할 때 쓰는 것과 같다) */
@@ -272,8 +272,8 @@ function Cards(props: {
   loading: boolean
   onOpen: (player: Pick<DashPlayer, 'uid' | 'name'>) => void
   onGoSquad: () => void
-  onFindTargets: (slot: { tacticId?: string; index: number }) => void
-  onOpenTactics: (slot: { tacticId?: string; index: number }) => void
+  onFindTargets: (slot: { index: number }) => void
+  onOpenTactics: (slot: { index: number }) => void
   /** 경기 기록을 읽지 못했을 때 '다시 읽기' */
   onRetrySeason: () => void
   seasonRef: React.RefObject<HTMLDivElement | null>

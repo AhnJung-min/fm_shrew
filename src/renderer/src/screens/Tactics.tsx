@@ -4,7 +4,6 @@ import type { LinkStatus } from '@shared/game'
 import { profileKeyAttributes } from '@shared/keyAttributes'
 import type { Phase } from '@shared/slotProfile'
 import { analyseTactic, type SlotAnalysis } from '@shared/tactic'
-import type { TacticSlotRef } from '@shared/tacticModel'
 import type { Settings, SquadResult } from '@shared/types'
 import type { CandidateResult, CandidateRow, PlayerMarket } from '@shared/world'
 import { api } from '@/api'
@@ -66,7 +65,7 @@ export function Tactics(props: {
   /** 연결 화면을 연다(빈 화면의 단추) */
   onConnect: () => void
   /** 고른 자리의 영입 후보를 영입 후보 화면에서 모두 본다 */
-  onFindTargets: (slot: TacticSlotRef) => void
+  onFindTargets: (slot: { index: number }) => void
 }) {
   const { dataKey, link, settings, onSettings, onConnect, onFindTargets } = props
   const savePath = link.data.save?.path ?? null
@@ -174,7 +173,7 @@ export function Tactics(props: {
   }, [candidates, marketKey])
 
   const selectSlot = (index: number): void => {
-    slotStore.set({ kind: 'slot', ref: { tacticId: ctx.tactic.id, index } })
+    slotStore.set({ kind: 'slot', ref: { scope: ctx.slotScope, index } })
     setSide('slot')
   }
   const changeView = (next: BoardView): void => {
@@ -304,7 +303,7 @@ export function Tactics(props: {
                   onRole={(phase: Phase, roleId: string) => actions.setRole(shown.slot.index, phase, roleId)}
                   onPickMine={pickMine}
                   onPickCandidate={pickCandidate}
-                  onFindTargets={() => onFindTargets({ tacticId: ctx.tactic.id, index: shown.slot.index })}
+                  onFindTargets={() => onFindTargets({ index: shown.slot.index })}
                   onShowAnalysis={() => setSide('analysis')}
                 />
               )}

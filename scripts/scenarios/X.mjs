@@ -43,6 +43,12 @@ const PICK_FIRST_ROW = [
   { click: '.table-scroll tbody tr.row td.sticky-col' },
   { wait: { until: "document.querySelector('.reco-toggle, .bd-toggle') !== null" } }
 ]
+/** 자유 계약 선수(지어낸 자료의 1028번: 주급을 어림해서 비용 줄에 '추정'이 붙는다)의 줄을 고른다. 첫 줄이 누구인지는 쓰는 역할 체계에 따라 달라진다 */
+const PICK_FREE_AGENT = [
+  { wait: { until: "document.querySelector('.ptable tbody tr.row[data-uid=\"1028\"]') !== null", timeout: 8000 } },
+  { click: 'tr.row[data-uid="1028"] td.sticky-col' },
+  { wait: { until: "document.querySelector('.reco-toggle, .bd-toggle') !== null" } }
+]
 
 /** 접혀 있을 때만 점수 풀이를 편다(앞 화면은 .reco-toggle, 뒤 화면은 .bd-toggle. 장면 열쇠로 이미 열려 있으면 그대로 둔다) */
 const OPEN_BREAKDOWN = [
@@ -160,7 +166,7 @@ const DIALOG = "document.querySelector('dialog[open]')"
 const breakdownChecks = (size, theme) => [
   { viewport: size },
   { goto: url('targets', themeQuery(theme)), fresh: true },
-  ...PICK_FIRST_ROW,
+  ...PICK_FREE_AGENT,
   { assert: "document.querySelector('.bd-toggle').getAttribute('aria-expanded') === 'false' && document.querySelector('.bd-body') === null", message: `${size} ${theme}: 처음에는 접힌 한 줄뿐이다` },
   { assert: "document.querySelector('.bd-head').getBoundingClientRect().height <= 44", message: `${size} ${theme}: 접힌 줄 높이가 44px 이하다` },
   { measure: { name: `folded-height-${size}-${theme}`, eval: "document.querySelector('.bd-head').getBoundingClientRect().height" } },

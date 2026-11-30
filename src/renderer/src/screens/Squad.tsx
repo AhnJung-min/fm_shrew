@@ -262,7 +262,7 @@ export function Squad(props: {
   }, [fitted, listItems, query, listFilter, listSort, posView])
 
   // 보강할 자리: 전술판, 영입 후보와 함께 쓰는 자리 저장소에서 읽는다(전술이 다르면 낡은 참조라 가장 급한 자리를 보이고, 영입 후보가 한 줄로 알린다)
-  const slot = useMemo(() => (analysis ? resolveSlot(choice, analysis.groups, analysis.groupsByNeed, tactics.tactic.id) : null), [analysis, choice, tactics.tactic.id])
+  const slot = useMemo(() => (analysis ? resolveSlot(choice, analysis.groups, analysis.groupsByNeed, tactics.slotScope) : null), [analysis, choice, tactics.slotScope])
 
   /** 줄의 선수를 열 요청으로: 먼저 그릴 값(표 줄의 칸)과 기준 한 줄(가장 맞는 역할)을 함께 넘기고, 내 팀 선수라 비교에 담을 수 있다 */
   const openPlayer = (uid: number, from: OpenedFrom): void => {
@@ -372,7 +372,7 @@ export function Squad(props: {
                 else if (next === MANUAL_SLOT) slotStore.set({ kind: 'manual' })
                 else {
                   const group = analysis.groups.find((each) => each.id === next)
-                  if (group) slotStore.set({ kind: 'slot', ref: { tacticId: tactics.tactic.id, index: group.slots[0] } })
+                  if (group) slotStore.set({ kind: 'slot', ref: { scope: tactics.slotScope, index: group.slots[0] } })
                 }
               }}
             />

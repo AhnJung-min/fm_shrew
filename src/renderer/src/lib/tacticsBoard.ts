@@ -9,7 +9,7 @@ import type { SlotAnalysis, TacticAnalysis } from '@shared/tactic'
 import type { Tactic } from '@shared/tacticModel'
 import type { Settings } from '@shared/types'
 import { CATEGORY_LABEL, type CandidateQuery, type CandidateRow, type CandidateSlotQuery, type PlayerMarket } from '@shared/world'
-import type { SlotChoice } from './slotStore'
+import { slotScopeOf, type SlotChoice } from './slotStore'
 
 /** 옆 패널이 보여 주는 영입 후보 수 */
 export const BOARD_CANDIDATES = 5
@@ -46,11 +46,11 @@ export function lanesOf(row: readonly PositionKey[]): number[] {
 }
 
 /**
- * 옆 패널에 보일 자리. 고른 자리가 있고 지금 전술의 자리이면 그 자리, 아니면(가장 급한 자리를 따라감, 직접 고르기, 낡은 참조) 보강이 가장 급한 자리다.
+ * 옆 패널에 보일 자리. 고른 자리가 있고 지금 전술(같은 포메이션)의 자리이면 그 자리, 아니면(가장 급한 자리를 따라감, 직접 고르기, 낡은 참조) 보강이 가장 급한 자리다.
  * 영입 후보 화면과 같은 저장소(slotStore)를 읽으므로 한쪽에서 고른 자리가 다른 쪽에도 걸린다.
  */
 export function shownSlot(analysis: TacticAnalysis, choice: SlotChoice): SlotAnalysis | null {
-  if (choice.kind === 'slot' && choice.ref.tacticId === analysis.tactic.id) {
+  if (choice.kind === 'slot' && choice.ref.scope === slotScopeOf(analysis.tactic)) {
     const found = analysis.slots.find((each) => each.slot.index === choice.ref.index)
     if (found) return found
   }

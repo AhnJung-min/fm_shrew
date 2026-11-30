@@ -138,13 +138,13 @@ export function App() {
     sceneSlotDone.current = true
     const index = sceneSlot()
     const current = settingsBus.get()
-    if (index !== null && current) slotStore.set({ kind: 'slot', ref: { tacticId: tacticContextOf(current, savePath).tactic.id, index } })
+    if (index !== null && current) slotStore.set({ kind: 'slot', ref: { scope: tacticContextOf(current, savePath).slotScope, index } })
     // 처음 한 번만 본다(미리보기는 세이브가 처음부터 적용돼 있다)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settingsReady])
 
-  /** 주 전술의 번호: 대시보드의 자리 연결(전술판에서 보기, 이 자리 후보 모두 보기)이 가리키는 전술 */
-  const mainTacticId = useMemo(() => (settings ? tacticContextOf(settings, savePath).tactic.id : ''), [settings, savePath])
+  /** 주 전술의 자리 범위: 전술판과 대시보드의 자리 연결(전술판에서 보기, 이 자리 후보 모두 보기)은 늘 주 전술의 자리를 가리킨다 */
+  const mainSlotScope = useMemo(() => (settings ? tacticContextOf(settings, savePath).slotScope : ''), [settings, savePath])
 
   // 키보드로 화면을 옮긴 뒤 초점이 문서 몸통으로 떨어져 있으면(옮기기 전의 단추나 표가 사라졌다) 화면 본문으로 돌려놓는다:
   // 그래야 다음 Tab이 새 화면에서 시작하고 화면 낭독도 화면이 바뀐 것을 안다. 새 화면이 스스로 초점을 가져갔으면(표 틀 등) 건드리지 않는다
@@ -173,16 +173,16 @@ export function App() {
 
   /**
    * 전술판의 '이 자리 후보 모두 보기'와 대시보드의 '목록 열기': 그 자리를 자리 저장소에 두고 영입 후보로 간다(전술판과 영입 후보가 같은 자리를 본다).
-   * 전술 번호를 주지 않으면 주 전술의 자리다(대시보드는 늘 주 전술로 계산한다)
+   * 자리 번호는 주 전술의 것이다(전술판과 대시보드는 늘 주 전술로 계산한다)
    */
-  const findTargets = (slot: { tacticId?: string; index: number }): void => {
-    slotStore.set({ kind: 'slot', ref: { tacticId: slot.tacticId ?? mainTacticId, index: slot.index } })
+  const findTargets = (slot: { index: number }): void => {
+    slotStore.set({ kind: 'slot', ref: { scope: mainSlotScope, index: slot.index } })
     navigate('targets')
   }
 
   /** 대시보드의 '전술판에서 보기': 그 자리를 자리 저장소에 두고 전술판으로 간다 */
-  const openTactics = (slot: { tacticId?: string; index: number }): void => {
-    slotStore.set({ kind: 'slot', ref: { tacticId: slot.tacticId ?? mainTacticId, index: slot.index } })
+  const openTactics = (slot: { index: number }): void => {
+    slotStore.set({ kind: 'slot', ref: { scope: mainSlotScope, index: slot.index } })
     navigate('tactics')
   }
 

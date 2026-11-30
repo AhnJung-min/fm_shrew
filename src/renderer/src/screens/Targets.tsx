@@ -211,8 +211,8 @@ export function Targets(props: {
 
   // 보강할 자리: 자리 저장소에서 읽는다(스쿼드와 같은 자리). 처음에는 보강이 가장 급한 자리다. 같은 포지션·역할의 자리(중앙 수비 두 자리 등)는 한 묶음이라 칸 하나다.
   // 낡은 참조(전술이 바뀜)면 가장 급한 자리를 열고 한 줄로 알린다
-  const tacticId = tactics.tactic.id
-  const slot = analysis ? resolveSlot(choice, analysis.groups, analysis.groupsByNeed, tacticId) : { group: null, stale: false }
+  const slotScope = tactics.slotScope
+  const slot = analysis ? resolveSlot(choice, analysis.groups, analysis.groupsByNeed, slotScope) : { group: null, stale: false }
   const activeSlot = slot.group
   // 역할만 골라 찾을 때의 역할: 기억해 둔 역할이 지금 쓰는 역할 목록에 없으면(다른 역할 체계에서 고른 값) 목록의 첫 역할
   const roleGroups = useMemo(() => referenceRoleGroups(tactics.catalog), [tactics.catalog])
@@ -467,7 +467,7 @@ export function Targets(props: {
     else if (next === MANUAL_SLOT) slotStore.set({ kind: 'manual' })
     else {
       const group = analysis?.groups.find((each) => each.id === next)
-      if (group) slotStore.set({ kind: 'slot', ref: { tacticId, index: group.slots[0] } })
+      if (group) slotStore.set({ kind: 'slot', ref: { scope: slotScope, index: group.slots[0] } })
     }
   }
   const resetConditions = (): void => patch({ maxAge: '', onlyEligible: true, includeUnknownClub: false, expiringSoon: false })
