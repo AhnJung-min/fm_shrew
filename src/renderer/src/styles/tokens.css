@@ -1,70 +1,88 @@
 /*
   FM 보좌관 디자인 토큰. 기준 문서: docs/design.md
-  방향: 조명이 켜진 밤 경기장과 전광판. 바탕은 어두운 남색(설정에서 블랙으로 바꿀 수 있다: 아래 [data-theme='black']),
-  화면의 뼈대(선택·주 단추·링크)는 조명 아래 흰색, 색은 뜻이 있을 때만 쓴다(초록 좋음, 노랑 주목, 주황 주의, 빨강 위험).
-  핵심 숫자는 전광판처럼 크고 굵게.
-  글자 대비(WCAG, 가장 밝은 면인 --hover 위에서 계산한 최솟값, 블루/블랙): 본문 12.1/14.0:1, 보조 8.8/9.7:1,
-  흐린 글자 5.4/5.9:1, 노랑·초록·주황·빨강 글자 5.7/6.5:1 이상, 능력치 칩 글자 5.7/6.2:1 이상.
-  입력·단추 테두리(--line-strong)는 bg·surface·raised 위에서 3.1:1 이상이다. --hover 위에서는 2.72/2.98:1이라 그 위에서 쓰는
-  단추 경계는 --line-hover(5.4/5.9:1)다. tests/designTokens.test.ts가 테두리 3:1 이상을 두 테마에서 지킨다.
+  방향(2026-11-30에 사용자가 고른 '전광판' 모습): 깊은 남색 바탕 위에서 선 대신 면으로 구분하고, 중요한 숫자를 크고 굵게 보여 준다.
+  바탕은 어두운 남색(설정에서 블랙으로 바꿀 수 있다: 아래 [data-theme='black']).
+  화면의 뼈대(주 단추, 고른 칩, 표시 줄)는 파랑, 가장 좋은 값은 호박색, 급한 것은 산호색이다. 초록은 '좋음·연결됨'에만 쓰고 면에는 쓰지 않는다.
+  글자 대비(WCAG): 본문·보조·흐린 글자와 뜻 색 글자는 어느 면 위에서도 4.5:1 이상, 주 단추 글자(흰색)는 파랑 위 4.8:1,
+  입력·단추 테두리(--line-strong)는 bg·surface·raised 위 3:1 이상이다. tests/designTokens.test.ts가 두 테마에서 지킨다.
 */
 :root {
   color-scheme: dark;
 
-  /* 면: 밤하늘 < 관중석 < 벤치 */
-  --bg: #0a1324;
-  --surface: #0f1b31;
-  --raised: #16243f;
-  --hover: #1e2e4d;
-  --zebra: rgba(255, 255, 255, 0.024);
-  --line: #263756;
+  /* 면: 바탕 < 덩어리 < 올린 덩어리 < 마우스를 올린 곳 */
+  --bg: #0b1426;
+  --surface: #101b31;
+  --raised: #16233f;
+  --hover: #1e2e50;
+  --zebra: rgba(255, 255, 255, 0.028);
+  /* 선은 거의 쓰지 않는다(면으로 구분한다). --line은 같은 면 안의 가는 구분선, --line-strong은 입력 칸과 테두리 단추 */
+  --line: #1f2d4a;
   --line-strong: #5b7099;
 
-  /* 글자: 조명 아래 흰색 */
-  --text: #eef3fb;
-  --text-2: #c6d1e4;
+  /* 글자 */
+  --text: #f2f6ff;
+  --text-2: #c9d6ee;
   --text-3: #95a5c2;
 
-  /* 화면의 뼈대는 흰색(선택, 주 단추, 링크). 노랑은 --gold로 따로 둔다 */
-  --accent: #eef3fb;
-  --accent-ink: var(--bg);
-  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
-  --gold: #f7d65a;
-  --gold-ink: #241d02;
-  --gold-soft: rgba(247, 214, 90, 0.16);
+  /* 뼈대는 파랑(주 단추, 고른 칩, 고른 줄의 표시). 파랑 면 위의 글자는 흰색이다 */
+  --accent: #2b6ae6;
+  --accent-ink: #ffffff;
+  --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
+  --accent-hover: #3b78ee; /* 주 단추 위에 마우스를 올린 바탕 */
+  --accent-press: #2157c8; /* 주 단추를 누르는 순간 */
+  --accent-bright: #3d8bff; /* 막대, 표시 줄처럼 글자를 얹지 않는 파랑 */
+  --accent-text: #8fb8ff; /* 어두운 면 위의 파란 글자(좋은 차이, 링크) */
+  --gold: #ffc233;
+  --gold-ink: #1a1300;
+  --gold-soft: rgba(255, 194, 51, 0.16);
   --good: #5fdca0;
   --warn: #f5a64c;
-  --bad: #f58a7c;
+  --bad: #ff8a7a;
+  --bad-fill: #ff6b5e; /* 급함을 알리는 막대와 표시 줄(글자를 얹지 않는다) */
   --good-soft: rgba(95, 220, 160, 0.14);
   --warn-soft: rgba(245, 166, 76, 0.14);
-  --bad-soft: rgba(245, 138, 124, 0.14);
+  --bad-soft: rgba(255, 107, 94, 0.18);
   --info-soft: color-mix(in srgb, var(--text-2) 10%, transparent);
   --focus: #7cc7ff;
 
-  /* 능력치 네 단계: 칩 바탕과 글자(게임과 같은 1~5, 6~10, 11~15, 16~20) */
-  --a1-bg: rgba(245, 138, 124, 0.18);
-  --a1-ink: #ffb3a8;
-  --a1-edge: rgba(245, 138, 124, 0.45);
-  --a2-bg: color-mix(in srgb, var(--text-2) 10%, transparent);
-  --a2-ink: #dce4f1;
-  --a2-edge: color-mix(in srgb, var(--text-2) 22%, transparent);
-  --a3-bg: rgba(95, 220, 160, 0.18);
-  --a3-ink: #9cf0c6;
-  --a3-edge: rgba(95, 220, 160, 0.5);
-  --a4-bg: rgba(247, 214, 90, 0.26);
-  --a4-ink: #ffe58a;
-  --a4-edge: rgba(247, 214, 90, 0.75);
+  /* 능력치 네 단계: 채운 색 칸(게임과 같은 1~5, 6~10, 11~15, 16~20). 가장 좋은 값은 호박색, 좋은 값은 파랑, 보통은 회색, 낮은 값은 붉은색 */
+  --a1-bg: #6b2a35;
+  --a1-ink: #ffd0d4;
+  --a1-edge: #6b2a35;
+  --a2-bg: #26314a;
+  --a2-ink: #c3ccde;
+  --a2-edge: #26314a;
+  --a3-bg: #24539f;
+  --a3-ink: #ffffff;
+  --a3-edge: #24539f;
+  --a4-bg: #ffc233;
+  --a4-ink: #1a1300;
+  --a4-edge: #ffc233;
 
-  /* 경기장 그림(전술판, 포지션 그림): 화면과 같은 계열의 작전판 */
-  --turf: #0e2140;
-  --turf-stripe: #11264a;
+  /* 경기장 그림(전술판, 포지션 그림): 화면과 같은 계열의 작전판. 초록 잔디는 쓰지 않는다 */
+  --turf: #10224a;
+  --turf-stripe: #132a55;
   --turf-line: #3d5888;
 
+  /* 그러데이션 띠: 고른 자리, 구단 상황, 선수 창 머리처럼 화면에서 가장 먼저 읽을 덩어리에만 쓴다 */
+  --grad-hero: linear-gradient(100deg, #1d459c 0%, #162c61 55%, #121e36 100%);
+  --grad-panel: linear-gradient(120deg, #2a5fd6 0%, #17367f 72%);
+  --grad-mark: linear-gradient(135deg, #4a93ff 0%, #1e4db0 100%);
+  --hero-ink-2: #c4d3f2; /* 띠 위의 보조 글자 */
+  --hero-line: rgba(255, 255, 255, 0.13); /* 띠 안의 구분선 */
+  --hero-chip: rgba(255, 255, 255, 0.15); /* 띠 위에 얹는 옅은 칩과 단추 */
+
+  /* 위쪽 메뉴 줄 */
+  --topbar-bg: #070f1e;
+  --topbar-h: 58px;
+  --tab-on: #1c3566; /* 고른 탭과 고른 연결 단추의 면 */
+  --seg-on: #2a3c64; /* 붙은 단추에서 고른 것의 면 */
+
   /* 둥글기: 위계가 다르면 둥글기도 다르게 */
-  --radius-xs: 4px;
-  --radius-s: 6px;
-  --radius-m: 10px;
-  --radius-l: 14px;
+  --radius-xs: 6px;
+  --radius-s: 9px;
+  --radius-m: 12px;
+  --radius-l: 16px;
 
   /* 간격(4 단위) */
   --sp-1: 4px;
@@ -88,60 +106,65 @@
   --font: 'Pretendard Variable', Pretendard, 'Malgun Gothic', system-ui, sans-serif;
 }
 
-/* 블랙: 면과 글자만 무채색으로 바꾼다. 뜻이 있는 색(초록·노랑·주황·빨강)과 크기·간격은 그대로 */
+/* 블랙: 면과 글자만 무채색으로 바꾼다. 파랑·호박색·산호색과 크기·간격은 그대로 */
 :root[data-theme='black'] {
   --bg: #08090b;
   --surface: #101216;
   --raised: #181b20;
-  --hover: #21252c;
-  --line: #2a2f37;
+  --hover: #22262d;
+  --line: #20242b;
   --line-strong: #656e7c;
   --text: #f2f4f7;
   --text-2: #c9cdd5;
   --text-3: #9aa1ad;
-  --accent: #f2f4f7;
-  --a2-ink: #e0e3e8;
+  --a2-bg: #262a32;
+  --a2-ink: #c9cdd5;
+  --a2-edge: #262a32;
   --turf: #12161c;
   --turf-stripe: #151a21;
   --turf-line: #465060;
+  --grad-hero: linear-gradient(100deg, #1b3f8f 0%, #14254d 55%, #14171c 100%);
+  --topbar-bg: #040506;
+  --tab-on: #1b2d52;
+  --seg-on: #2c313a;
 }
 
 :root[data-density='comfortable'] {
   --row-h: 44px;
 }
 
-/* ---------- 디자인 적용 1차의 새 토큰: 값은 지금 쓰는 값에 이름만 붙인 것이다(쓰는 곳은 뒤 단위가 옮긴다) ---------- */
 :root {
-  /* 굵기 사다리(C-69). 이 넷과 inherit 말고는 쓰지 않는다(적용은 B) */
-  --fw-regular: 400; /* 본문, 1~10 칩 */
-  --fw-strong: 600; /* 고른 것, 핵심 능력치 이름, 11~15 칩, 태그, 표의 이름 칸 */
+  /* 굵기 사다리(C-69). 이 넷과 inherit 말고는 쓰지 않는다 */
+  --fw-regular: 400; /* 본문, 1~10 칸 */
+  --fw-strong: 600; /* 고른 것, 핵심 능력치 이름, 11~15 칸, 태그, 표의 이름 칸 */
   --fw-title: 700; /* 구역 제목, 고른 메뉴, 정렬된 표 머리 */
-  --fw-heavy: 800; /* 전광판 숫자, 표의 점수, 16~20 칩, 화면 제목(h1) */
+  --fw-heavy: 800; /* 전광판 숫자, 표의 점수, 16~20 칸, 화면 제목(h1), 띠의 큰 제목 */
 
-  /* 줄 높이(C-27): 값만 둔다. 파일은 손대는 화면부터 쓴다 */
+  /* 줄 높이(C-27) */
   --lh-num: 1.25;
   --lh-short: 1.4;
   --lh-para: 1.55;
 
-  /* 뜻 색 세 짝(C-27): 글자는 지금의 --good 등, 옅은 바탕은 --good-soft 등, 테두리를 새 이름으로 */
-  --gold-edge: rgba(247, 214, 90, 0.45);
-  --good-edge: rgba(95, 220, 160, 0.4); /* 지금 .backup-notice의 값 */
+  /* 뜻 색 세 짝(C-27): 글자는 --good 등, 옅은 바탕은 --good-soft 등, 테두리는 아래 이름 */
+  --gold-edge: rgba(255, 194, 51, 0.45);
+  --good-edge: rgba(95, 220, 160, 0.4);
   --warn-edge: rgba(245, 166, 76, 0.45);
-  --bad-edge: rgba(245, 138, 124, 0.45); /* --a1-edge와 같은 값 */
+  --bad-edge: rgba(255, 107, 94, 0.45);
   --neutral-ink: var(--text-2);
   --neutral-soft: var(--info-soft);
   --neutral-edge: var(--line-strong);
 
-  /* hover 위 단추 경계(--line-strong은 --hover 위 2.72:1이라 모자란다). 새 색이 아니라 있는 글자색의 별명 */
+  /* hover 위 단추 경계(--line-strong은 --hover 위에서 3:1에 못 미친다). 새 색이 아니라 있는 글자색의 별명 */
   --line-hover: var(--text-3);
-  /* 덩어리(--raised) 안의 구분선: --line은 --raised 위 1.3:1이라 거의 안 보여서 --line-strong 쪽으로 반 걸음 밝힌 것(2:1 안팎). 새 색이 아니라 있는 두 값을 섞었다 */
+  /* 덩어리(--raised) 안의 구분선: --line은 --raised 위에서 거의 안 보여서 --line-strong 쪽으로 반 걸음 밝힌 것. 있는 두 값을 섞었다 */
   --line-inner: color-mix(in srgb, var(--line) 50%, var(--line-strong));
 
   /* 떠 있는 것의 면(C-27). 가장 밝은 면을 새로 만들지 않는다 */
   --float-bg: var(--raised); /* 풍선, 펼침 목록 */
   --float-panel: var(--surface); /* 창, 선수 정보 창 */
   --float-edge: var(--line-strong);
-  --shadow-float: 0 12px 32px color-mix(in srgb, var(--bg) 78%, transparent); /* 풍선, 펼침 목록, 창, 얹히는 선수 정보 창이 함께 쓴다(예전의 서랍·점수 풀이 그림자 셋을 이 하나로 모았다) */
+  --shadow-float: 0 12px 32px color-mix(in srgb, var(--bg) 78%, transparent); /* 풍선, 펼침 목록, 창, 얹히는 선수 정보 창이 함께 쓴다 */
+  --shadow-card: 0 6px 16px rgba(0, 0, 0, 0.35); /* 경기장 위의 자리 카드처럼 그림 위에 얹힌 작은 덩어리 */
 
   /* 흐름 안의 겹침만. 풍선, 펼침 목록, 창은 맨 위 층이라 z-index가 없다. 다른 CSS는 z-index에 이 이름만 쓴다(tests/designRules.test.ts) */
   --z-sticky-col: 1;
@@ -150,14 +173,13 @@
   --z-lift: 1; /* 전술판·뎁스의 줄을 경기장 선 위로 올린다(표의 고정 칸과 따로 적어 두면 서로 값을 바꿔도 된다) */
   --z-raise: 5;
   --z-overlay: 10; /* 얹히는 선수 정보 창 */
-  --z-overlay-top: 20; /* 지금 대시보드 서랍의 값. C가 .dash-drawer를 지우면 LF가 지운다 */
+  --z-overlay-top: 20; /* 떠 있는 층이 물러설 때 쓰는 가장 위(float.css) */
 
   --dur-fast: 120ms;
 
-  /* 날 색의 이름(B): 여러 CSS에 흩어져 있던 값을 그대로 옮겨 이름을 붙였다. tokens.css 밖에는 날 색 글자(#, rgb(, rgba()가 없다(tests/designRules.test.ts) */
-  --accent-hover: #ffffff; /* 주 단추 위에 마우스를 올린 바탕(--accent보다 한 단계 더 흰색) */
+  /* 날 색의 이름: tokens.css 밖에는 날 색 글자(#, rgb(, rgba()가 없다(tests/designRules.test.ts) */
   --selection: rgba(124, 199, 255, 0.35); /* 끌어서 고른 글자의 바탕(초점 하늘색 --focus의 옅은 것) */
-  --series-1: #3987e5; /* 비교 그림의 선수 색 셋. 레이더가 두 모양(실선, 점선)이 되면 쓰지 않는다(E가 그림을 바꾼 뒤 LF가 지운다) */
+  --series-1: #3987e5; /* 비교 그림의 선수 색 셋(레이더가 두 모양이 된 뒤로 쓰는 곳을 줄이는 중) */
   --series-2: #d95926;
   --series-3: #199e70;
   --pm-main-edge: #ffffff; /* 포지션 그림: 가장 맞는 자리의 테두리 */
@@ -165,4 +187,3 @@
   --pm-ink-fair: #d8f5e6; /* 포지션 그림: 괜찮은 자리 동그라미 안의 글자 */
   --pm-good-soft: rgba(99, 214, 157, 0.2); /* 포지션 목록의 '좋음' 태그 바탕 */
 }
-

@@ -49,7 +49,7 @@ export default {
       viewport: '1304x800',
       steps: [
         { goto: '/#dashboard' },
-        { assert: "document.querySelector('.sidebar') !== null", message: '대시보드 사이드바가 그려졌다' },
+        { assert: "document.querySelector('.topbar') !== null", message: '대시보드의 위쪽 메뉴 줄이 그려졌다' },
         { key: 'Tab' },
         { key: 'Tab' },
         { key: 'Tab' },

@@ -1,14 +1,14 @@
 import { PencilRuler } from 'lucide-react'
 import { useEffect, useMemo, type ReactNode } from 'react'
 import { PlayerDrawer } from '@/components/PlayerDrawer'
-import type { Route } from '@/components/Sidebar'
+import type { Route } from '@/lib/nav'
 import { runAction } from '@/lib/actions'
 import { playerPanel, usePanel, type PanelRequest } from '@/lib/playerPanel'
 
 /** 창 아래 단추 줄에 더할 단추를 여는 쪽이 만든다(예: 비교에 담기). request는 그 창을 연 요청이다 */
 export type PanelActions = (uid: number, request: PanelRequest) => ReactNode
 
-/** 초점을 이미 가져간 열기 요청: 화면을 옮겼다 돌아와 창이 다시 그려져도 같은 요청이 초점을 또 가져가지 않게 한다(사이드바에서 키보드로 옮겨 다니는 사람이 자리를 잃지 않게) */
+/** 초점을 이미 가져간 열기 요청: 화면을 옮겼다 돌아와 창이 다시 그려져도 같은 요청이 초점을 또 가져가지 않게 한다(메뉴 줄에서 키보드로 옮겨 다니는 사람이 자리를 잃지 않게) */
 const FOCUS_GIVEN = new WeakSet<PanelRequest>()
 
 /**

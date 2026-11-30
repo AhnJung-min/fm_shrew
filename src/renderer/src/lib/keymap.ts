@@ -34,7 +34,6 @@ export const KEYMAP: readonly KeyBinding[] = [
   { action: 'zoom.in', codes: ['Equal', 'NumpadAdd'], ctrl: true, inText: true, label: '글자 크게', keys: 'Ctrl+=' },
   { action: 'zoom.out', codes: ['Minus', 'NumpadSubtract'], ctrl: true, inText: true, label: '글자 작게', keys: 'Ctrl+-' },
   { action: 'zoom.reset', codes: ['Digit0', 'Numpad0'], ctrl: true, inText: true, label: '글자 크기 보통', keys: 'Ctrl+0' },
-  { action: 'sidebar.toggle', codes: ['KeyB'], ctrl: true, inText: false, label: '메뉴 접고 펴기', keys: 'Ctrl+B' },
   { action: 'nav.back', codes: ['ArrowLeft'], alt: true, inText: false, label: '뒤로', keys: 'Alt+←' },
   { action: 'nav.forward', codes: ['ArrowRight'], alt: true, inText: false, label: '앞으로', keys: 'Alt+→' }
 ]

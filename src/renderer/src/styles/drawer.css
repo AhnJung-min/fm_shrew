@@ -14,10 +14,10 @@
 @media (max-width: 1179px) {
   .table-wrap > .drawer {
     position: fixed;
-    top: 0;
+    top: var(--topbar-h);
     right: 0;
     bottom: 0;
-    width: min(372px, calc(100vw - 56px));
+    width: min(372px, calc(100vw - 24px));
     z-index: var(--z-overlay);
     box-shadow: var(--shadow-float);
   }

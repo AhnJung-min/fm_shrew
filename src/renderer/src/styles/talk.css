@@ -28,12 +28,12 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: underline;
   cursor: pointer;
 }
 a {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .talk-settings {

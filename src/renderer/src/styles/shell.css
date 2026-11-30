@@ -1,106 +1,105 @@
 /* ---------- 앱 틀 ---------- */
 
+/* 위에 메뉴 줄, 그 아래에 화면(2026-11-30에 사용자가 고른 배치: 왼쪽 사이드바 대신 위쪽 탭) */
 .app {
   display: grid;
-  /* 사이드바의 폭은 사이드바가 정한다(펼침 236px, 접힘 56px) */
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   height: 100%;
 }
 
-/* 사이드바: 화면 바탕과 같은 --bg로 물러나 조용하다. 구분은 오른쪽 가는 선 하나 */
-.sidebar {
+/* 위쪽 메뉴 줄: 화면 바탕보다 한 단계 어두운 면. 왼쪽부터 상표, 탭, (빈 곳), 선수 찾기, 연결 단추, 설정 */
+.topbar {
   display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  width: 236px;
-  padding: 18px 10px 12px;
-  background: var(--bg);
-  border-right: 1px solid var(--line);
+  align-items: center;
+  gap: var(--sp-3);
+  height: var(--topbar-h);
   min-width: 0;
-  min-height: 0;
-  overflow-y: auto;
-}
-/* 접힌 모양(고른 접힘과 900px 이하): 56px 폭에 아이콘만 둔다. 글은 풍선(data-tip)과 낭독 이름이 맡는다 */
-.sidebar.collapsed {
-  width: 56px;
-  /* 56px에서 오른쪽 선 1px을 빼고 40px 단추가 딱 들어가게 안쪽 여백을 8px, 7px로 둔다(모자라면 가로 스크롤 막대가 생긴다) */
-  padding: 18px 7px 12px 8px;
+  padding: 0 22px;
+  background: var(--topbar-bg);
 }
 
 .brand {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 2px 4px 14px 10px;
-  font-size: 18px;
+  margin-right: var(--sp-2);
+  font-size: 17px;
   font-weight: var(--fw-title);
   letter-spacing: -0.02em;
 }
-.brand svg {
+.brand-mark {
   flex: none;
-  color: var(--text);
 }
 .brand-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sidebar.collapsed .brand {
-  flex-direction: column;
-  gap: var(--sp-2);
-  padding: 2px 0 12px;
-}
-.sidebar.collapsed .brand-name {
-  display: none;
-}
 
-/* 접기·펴기 단추 */
-.sidebar-toggle {
+/* 탭: 글자만 있는 알약 모양. 고른 탭은 파란 면과 굵은 글자(색이 아니라 굵기로도 구분) */
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.nav-item {
+  position: relative;
   flex: none;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 36px;
+  padding: 0 13px;
   border: 0;
   border-radius: var(--radius-s);
   background: transparent;
   color: var(--text-2);
+  white-space: nowrap;
   cursor: pointer;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
 }
-.sidebar-toggle:hover {
+.nav-item svg {
+  flex: none;
+}
+.nav-item:hover {
   background: var(--hover);
   color: var(--text);
 }
+.nav-item[aria-current='page'] {
+  background: var(--tab-on);
+  color: var(--text);
+}
+.nav-item[aria-current='page'] .nav-label {
+  font-weight: var(--fw-title);
+}
+/* 넓은 창에서는 이름만 보이고, 좁은 창(900px 이하)에서는 아이콘만 보인다 */
+.nav-icon {
+  display: none;
+}
+.nav-label {
+  font-size: 14.5px;
+  font-weight: var(--fw-strong);
+  line-height: 1.3;
+}
+.nav-mark {
+  flex: none;
+}
+/* 설정: 줄 끝의 톱니 단추 */
+.nav-item-icon {
+  justify-content: center;
+  width: 36px;
+  padding: 0;
+  background: var(--surface);
+}
 
-.sidebar-club {
+.topbar-end {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: -6px 0 var(--sp-2);
-  padding: 8px 10px;
-  border-radius: var(--radius-m);
-  background: var(--raised);
-  font-weight: var(--fw-title);
-  font-size: 14px;
-}
-.sidebar-club span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* 접힌 모양에서는 엠블럼만. 엠블럼이 없으면 아무것도 그리지 않는다 */
-.sidebar-club.sidebar-club-mini {
-  justify-content: center;
-  margin: 0 0 var(--sp-1);
-  padding: 4px 0;
-  background: transparent;
-}
-.sidebar-club.sidebar-club-mini:empty {
-  display: none;
+  gap: var(--sp-2);
+  margin-left: auto;
 }
 
 /* 선수 찾기 칸: 입력 칸처럼 보이지만 누르면 찾기 창이 열리는 단추 */
@@ -108,20 +107,20 @@
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  width: 100%;
+  width: 220px;
   height: 36px;
-  padding: 0 var(--sp-2) 0 10px;
-  border: 1px solid var(--line-strong);
+  padding: 0 9px 0 11px;
+  border: 0;
   border-radius: var(--radius-s);
-  background: var(--bg);
+  background: var(--surface);
   color: var(--text-2);
   font-size: 14px;
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--dur-fast) ease, color var(--dur-fast) ease;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
 }
 .side-search:hover {
-  border-color: var(--text-3);
+  background: var(--hover);
   color: var(--text);
 }
 .side-search svg {
@@ -137,225 +136,60 @@
 .side-search-keys {
   flex: none;
 }
-.sidebar.collapsed .side-search {
-  align-self: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-}
-.sidebar.collapsed .side-search-text,
-.sidebar.collapsed .side-search-keys {
-  display: none;
-}
 
-/* 메뉴: 이름 없는 구분선 세 묶음, 줄 40px. 한 줄 설명은 이름 풍선에 있다 */
-.nav {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: var(--sp-2);
-}
-.nav-group {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.nav-divider {
-  height: 1px;
-  margin: 6px 8px;
-  background: var(--line);
-}
-
-.nav-item {
-  position: relative;
-  display: flex;
+/* 연결 단추: 상태 아이콘과 한 줄 말. 누르면 언제나 연결 화면이 열린다. 설명은 풍선에 있다 */
+.conn {
+  --conn-ink: var(--text-2);
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 40px;
+  gap: 7px;
+  max-width: 260px;
+  height: 36px;
   padding: 0 12px;
   border: 0;
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-s);
   background: transparent;
   color: var(--text-2);
-  text-align: left;
+  font-size: var(--fs-small);
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
 }
-.nav-item svg {
-  flex: none;
-}
-.nav-item:hover {
+.conn:hover {
   background: var(--hover);
   color: var(--text);
 }
-/* 지금 보는 화면: 분필 막대 + 밝은 글자 + 굵은 이름(색이 아니라 모양으로도 구분) */
-.nav-item[aria-current='page'] {
-  background: var(--raised);
-  color: var(--text);
-}
-.nav-item[aria-current='page']::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 9px;
-  bottom: 9px;
-  width: 4px;
-  border-radius: 0 3px 3px 0;
-  background: var(--accent);
-}
-.nav-item[aria-current='page'] .nav-label {
-  font-weight: var(--fw-title);
-}
-
-.nav-label {
-  flex: 1;
-  min-width: 0;
-  font-size: 15px;
-  font-weight: var(--fw-strong);
-  line-height: 1.3;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.nav-mark {
-  flex: none;
-}
-
-/* 접힌 모양: 아이콘 모서리의 점 하나(고친 선수가 있다는 것은 낭독 이름과 풍선이 글자로 알린다) */
-.sidebar.collapsed .nav-item {
-  justify-content: center;
-  padding: 0;
-}
-.sidebar.collapsed .nav-label {
-  display: none;
-}
-.sidebar.collapsed .nav-mark {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 10px;
-  height: 10px;
-  padding: 0;
-  border-radius: 50%;
-  border-color: var(--gold);
-  background: var(--gold);
-}
-.sidebar.collapsed .nav-mark-text {
-  display: none;
-}
-.sidebar.collapsed .nav-divider {
-  margin: 6px 4px;
-}
-
-/* 연결 단추: 사이드바 아래의 한 덩어리(바탕은 사이드바보다 한 단계 올린 --surface). 누르면 언제나 연결 화면이 열린다 */
-.conn {
-  --conn-ink: var(--text-2);
-  display: grid;
-  gap: 6px;
-  width: 100%;
-  margin-top: auto;
-  padding: 10px 12px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  background: var(--surface);
-  color: var(--text-2);
-  text-align: left;
-  cursor: pointer;
-  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
-}
-.conn:hover {
-  border-color: var(--line-strong);
-  background: var(--raised);
-  color: var(--text);
-}
 .conn[aria-current='page'] {
-  border-color: var(--accent);
-  background: var(--raised);
+  background: var(--tab-on);
   color: var(--text);
 }
 /* 초록은 연결됨에만, 주황은 옛 플러그인에만(세모 아이콘이 함께 있다). 나머지는 중립색 */
 .conn[data-tone='good'] {
   --conn-ink: var(--good);
 }
+/* 옛 플러그인은 진짜 문제라 이 상태에만 주황 면을 칠한다 */
 .conn[data-tone='warn'] {
   --conn-ink: var(--warn);
-}
-.conn-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: var(--fs-small);
-  font-weight: var(--fw-strong);
-}
-.conn-head svg {
-  color: var(--text-3);
-}
-.conn-title {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--sp-2);
-  color: var(--text);
-  font-size: 14px;
-  font-weight: var(--fw-title);
-  line-height: var(--lh-short);
-}
-/* 옛 플러그인은 아이콘이 든 주황 배지로 보인다(진짜 문제라 이 상태에만 면과 테두리를 칠한다) */
-.conn[data-tone='warn'] .conn-title {
-  align-items: center;
-  padding: 4px 8px;
-  border: 1px solid var(--warn-edge);
-  border-radius: var(--radius-xs);
   background: var(--warn-soft);
   color: var(--warn);
 }
-.conn[data-tone='warn'] .conn-title svg {
-  margin-top: 0;
-}
-.conn-title svg,
-.conn-collapsed > svg {
+.conn > svg {
   flex: none;
   color: var(--conn-ink);
 }
-.conn-title svg {
-  margin-top: 2px;
-}
 .conn-title-text {
   min-width: 0;
-}
-.conn-detail {
-  color: var(--text-2);
-  font-size: var(--fs-micro);
-  line-height: var(--lh-short);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: var(--fw-strong);
 }
 /* 점 아이콘: 세이브 고르기, 내 팀 확인, 읽는 중 같은 아직 이어지지 않은 상태 */
 .conn-dot {
   flex: none;
-  width: 10px;
-  height: 10px;
-  margin: 4px 3px 0;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: var(--text-3);
-}
-.conn-collapsed {
-  align-self: center;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-}
-/* 접힌 모양에서도 옛 플러그인은 주황 면과 테두리의 세모 배지다 */
-.conn-collapsed[data-tone='warn'] {
-  border-color: var(--warn-edge);
-  background: var(--warn-soft);
-}
-.conn-collapsed[data-tone='warn']:hover {
-  border-color: var(--warn);
-}
-.conn-collapsed .conn-dot {
-  margin: 0;
 }
 
 /* 연결 상태 점: 색과 함께 옆의 글자가 같은 뜻을 적는다 */
@@ -381,6 +215,69 @@
   background: var(--warn);
 }
 
+/* 창이 좁아지면 차례로 줄인다 */
+@media (max-width: 1180px) {
+  .brand-name {
+    display: none;
+  }
+  .side-search {
+    width: 150px;
+  }
+  .side-search-keys {
+    display: none;
+  }
+}
+@media (max-width: 1020px) {
+  .conn {
+    justify-content: center;
+    width: 36px;
+    padding: 0;
+  }
+  .conn-title-text {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .topbar {
+    gap: var(--sp-2);
+    padding: 0 12px;
+  }
+  .nav-item {
+    justify-content: center;
+    width: 40px;
+    padding: 0;
+  }
+  .nav-icon {
+    display: block;
+  }
+  .nav-label {
+    display: none;
+  }
+  /* 아이콘 모서리의 점 하나(고친 선수가 있다는 것은 낭독 이름과 풍선이 글자로 알린다) */
+  .nav-item .nav-mark {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 10px;
+    height: 10px;
+    padding: 0;
+    border-radius: 50%;
+    border-color: var(--gold);
+    background: var(--gold);
+  }
+  .nav-mark-text {
+    display: none;
+  }
+  .side-search {
+    justify-content: center;
+    width: 36px;
+    padding: 0;
+  }
+  .side-search-text {
+    display: none;
+  }
+}
+
 .main {
   display: flex;
   flex-direction: column;
@@ -393,8 +290,8 @@
   align-items: center;
   gap: var(--sp-1) var(--sp-4);
   flex-wrap: wrap;
-  padding: 20px 28px 16px;
-  border-bottom: 1px solid var(--line);
+  /* 위쪽 메뉴 줄(58px)이 생긴 만큼 머리를 낮춘다: 1304×800에서 표에 12줄이 들어가야 한다 */
+  padding: 12px 24px 8px;
 }
 
 .page-head h1 {
@@ -410,26 +307,25 @@
   max-width: 68ch;
 }
 
-/* 머리의 뒤로 단추: 제목 바로 왼쪽. 갈 곳이 없으면 꺼진 모양(테두리와 글자가 흐려지고 마우스를 올려도 달라지지 않는다) */
+/* 머리의 뒤로 단추: 제목 바로 왼쪽. 갈 곳이 없으면 꺼진 모양(면이 빠지고 글자가 흐려지며 마우스를 올려도 달라지지 않는다) */
 .page-back {
   flex: none;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   /* 제목과의 사이를 머리의 간격(16px)보다 좁혀 제목에 붙은 단추로 읽히게 한다 */
   margin-right: calc(var(--sp-2) - var(--sp-4));
   padding: 0;
-  border: 1px solid var(--line-strong);
+  border: 1px solid transparent;
   border-radius: var(--radius-s);
-  background: transparent;
+  background: var(--surface);
   color: var(--text);
   cursor: pointer;
   transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
 }
 .page-back:hover {
   background: var(--hover);
-  border-color: var(--line-hover);
 }
 .page-back[aria-disabled='true'],
 .page-back[aria-disabled='true']:hover {
@@ -443,7 +339,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 24px 28px 32px;
+  padding: 10px 24px 28px;
 }
 
 .spacer {

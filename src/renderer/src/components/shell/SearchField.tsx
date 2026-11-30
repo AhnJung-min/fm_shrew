@@ -6,21 +6,12 @@ import { KEYMAP } from '@/lib/keymap'
 const SEARCH_KEYS = KEYMAP.find((binding) => binding.action === 'search.open')?.keys ?? 'Ctrl+K'
 
 /**
- * 사이드바의 선수 찾기 칸(C-35). 입력 칸처럼 보이지만 누르는 단추이고, 누르면 찾기 창을 연다(runAction('search.open'). 창은 그것을 듣는 쪽이 연다).
- * 접힌 사이드바에서는 돋보기 아이콘만 보이고 이름과 글쇠는 풍선으로 뜬다.
+ * 위쪽 메뉴 줄의 선수 찾기 칸(C-35). 입력 칸처럼 보이지만 누르는 단추이고, 누르면 찾기 창을 연다(runAction('search.open'). 창은 그것을 듣는 쪽이 연다).
+ * 창이 좁으면 CSS가 이름과 글쇠를 숨기고 돋보기만 남긴다(이름과 글쇠는 풍선으로 뜬다).
  */
-export function SearchField(props: { collapsed: boolean }) {
-  const { collapsed } = props
+export function SearchField() {
   return (
-    <button
-      type="button"
-      className="side-search"
-      aria-label="선수 찾기"
-      aria-keyshortcuts="Control+K"
-      data-tip={collapsed ? `선수 찾기 (${SEARCH_KEYS})` : undefined}
-      data-tip-side="right"
-      onClick={() => runAction('search.open')}
-    >
+    <button type="button" className="side-search" aria-label="선수 찾기" aria-keyshortcuts="Control+K" data-tip={`선수 찾기 (${SEARCH_KEYS})`} data-tip-side="bottom" onClick={() => runAction('search.open')}>
       <Search size={16} aria-hidden="true" />
       <span className="side-search-text">선수 찾기</span>
       <kbd className="side-search-keys">{SEARCH_KEYS}</kbd>

@@ -149,7 +149,7 @@ const keys = [
     ]
   },
   {
-    // 맥락 줄: 960×700에서도 한 줄(높이 44px 이하), 넘치면 뒤쪽 사실(기준 주전 문장)부터 말줄임, 앞쪽 사실(필요도)은 줄지 않는다.
+    // 맥락 줄: 960×700에서도 한 줄(높이 44px 이하), 넘치면(700px) 뒤쪽 사실(기준 주전 문장)부터 말줄임, 앞쪽 사실(필요도)은 줄지 않는다.
     // 줄은 넘치면 자르므로 높이만으로는 오른쪽 조작이 잘려도 모른다: 조작 칸(자리 단추, 직접 고르기의 역할 상자)이 줄 안쪽에 온전히 있는지도 잰다
     name: 'keys-context-line',
     steps: [
@@ -162,10 +162,23 @@ const keys = [
       {
         assert: `(() => {
           const facts = [...document.querySelectorAll('.ctx-fact')]
+          return facts.length >= 2 && facts.every((fact) => fact.scrollWidth <= fact.clientWidth + 1)
+        })()`,
+        message: '960×700: 사실이 모두 줄지 않고 보인다(위쪽 메뉴로 바뀐 뒤 화면 폭을 다 쓴다)'
+      },
+      // 넘치는 폭(700px)에서 본다: 왼쪽 사이드바가 없어져 960px에서는 넘치지 않는다. 640px 아래에서는 맥락 줄이 두 줄이 된다
+      { viewport: '700x700' },
+      { wait: 300 },
+      { assert: "document.querySelector('.ctx').getBoundingClientRect().height <= 44", message: '700×700: 맥락 줄 높이가 44px 이하(한 줄)다' },
+      {
+        assert: `(() => {
+          const facts = [...document.querySelectorAll('.ctx-fact')]
           return facts.length >= 2 && facts[0].scrollWidth <= facts[0].clientWidth + 1 && facts.at(-1).scrollWidth > facts.at(-1).clientWidth
         })()`,
-        message: '960×700: 넘치면 뒤쪽 사실(기준 주전 문장)만 말줄임이고 앞쪽 사실(필요도)은 줄지 않는다'
+        message: '700×700: 넘치면 뒤쪽 사실(기준 주전 문장)만 말줄임이고 앞쪽 사실(필요도)은 줄지 않는다'
       },
+      { viewport: '960x700' },
+      { wait: 300 },
       { assert: "document.querySelector('.ctx-need .ui-tag') !== null && document.querySelector('.ctx-need').textContent.includes('필요도')", message: '필요도와 수준 낱말 태그가 있다' },
       {
         assert: `(() => { const l = document.querySelector('.ctx-label').getBoundingClientRect(); const p = ${PICKER}.getBoundingClientRect(); const f = document.querySelector('.ctx-fact').getBoundingClientRect(); return Math.abs(l.top + l.height / 2 - (p.top + p.height / 2)) < 8 && Math.abs(f.top + f.height / 2 - (p.top + p.height / 2)) < 8 })()`,
@@ -720,7 +733,7 @@ const keys = [
       { wait: { until: `${PANEL} !== null && ${PANEL}.dataset.uid === '1005'` } },
       { assert: `${PANEL}.dataset.uid === '1005'`, message: '마우스 옆 단추(뒤로)도 앞 선수로 돌아간다' },
       // 대시보드 이름도 차례에 쌓인다
-      { eval: "window.__sidebarBack = document.querySelector('.page-back'); undefined" },
+      { eval: "window.__headBack = document.querySelector('.page-back'); undefined" },
       { key: 'Escape' },
       { click: '.dash-name' },
       { wait: { until: `${PANEL} !== null` } },
@@ -859,8 +872,8 @@ const keys = [
       waitRows(10),
       { assert: "[...document.querySelectorAll('.segmented')].every((el) => getComputedStyle(el).overflow === 'visible')", message: '붙은 단추 묶음은 안을 자르지 않는다(overflow: visible)' },
       {
-        assert: `(() => { const g = document.querySelector('.segmented'); const first = g.querySelector('button:first-child'); const last = g.querySelector('button:last-child'); return parseFloat(getComputedStyle(first).borderTopLeftRadius) > 0 && parseFloat(getComputedStyle(last).borderTopRightRadius) > 0 && parseFloat(getComputedStyle(first).borderTopRightRadius) === 0 })()`,
-        message: '양끝 단추가 제 모서리를 둥글린다(안쪽 모서리는 각져 있다)'
+        assert: `(() => { const g = document.querySelector('.segmented'); const first = g.querySelector('button:first-child'); const last = g.querySelector('button:last-child'); const round = (el) => ['borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomLeftRadius', 'borderBottomRightRadius'].every((side) => parseFloat(getComputedStyle(el)[side]) > 0); return round(g) && round(first) && round(last) })()`,
+        message: '묶음의 면과 그 안의 단추가 저마다 네 모서리를 둥글린다(고른 단추의 면과 초점 링이 둥글다)'
       },
       { eval: "document.querySelector('[aria-label=\"보기 방식\"] button').focus()" },
       { key: 'Tab' },

@@ -1,6 +1,6 @@
 /**
  * 껍데기와 대시보드의 화면 글에서 없어져야 하는 옛 말(디자인 적용 1차 계획 3.4, 3.10).
- * 사이드바, 화면 머리, 연결 단추, 대시보드, 경기 센터, 구단 카드, 세이브 점검 안내의 소스에 이 말이 다시 들어오면 알린다.
+ * 위쪽 메뉴 줄, 화면 머리, 연결 단추, 대시보드, 경기 센터, 구단 카드, 세이브 점검 안내의 소스에 이 말이 다시 들어오면 알린다.
  * 다른 화면의 옛 말은 그 화면의 주인이 바꾼다(스쿼드·영입 후보, 에디터, 연결 화면 등).
  */
 import { readdirSync, readFileSync } from 'node:fs'
@@ -12,7 +12,7 @@ const SRC = join(__dirname, '..', 'src', 'renderer', 'src')
 /** 이 단위가 맡은 화면 글의 파일들 */
 const FILES = [
   'App.tsx',
-  'components/Sidebar.tsx',
+  'components/shell/TopBar.tsx',
   'components/FeatureOffTag.tsx',
   'components/FirstRunGuide.tsx',
   'components/GameCards.tsx',

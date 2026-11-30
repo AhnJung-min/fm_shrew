@@ -1,18 +1,18 @@
 /*
-  단위 S(껍데기와 대시보드 첫 실행: 사이드바, 연결 단추, 화면 차례, 화면 머리, 길잡이)의 시나리오. scripts/ui-shots.mjs의 run이 읽는다.
+  단위 S(껍데기와 대시보드 첫 실행: 위쪽 메뉴 줄, 연결 단추, 화면 차례, 화면 머리, 길잡이)의 시나리오. scripts/ui-shots.mjs의 run이 읽는다.
     node scripts/ui-shots.mjs run scripts/scenarios/S.mjs --url http://127.0.0.1:<포트> --out <폴더> [--only 이름,이름]
-  이름이 shell-로 시작하는 것은 껍데기(사이드바, 연결 단추, 뒤로, 머리), first-run-으로 시작하는 것은 대시보드 첫 실행(길잡이, 한 번 알림, 말,
+  이름이 shell-로 시작하는 것은 껍데기(위쪽 메뉴 줄, 연결 단추, 뒤로, 머리), first-run-으로 시작하는 것은 대시보드 첫 실행(길잡이, 한 번 알림, 말,
   꺼진 기능 표지)의 단언이고, photo-로 시작하는 것은 증거 사진이다(photo-first-run: 대시보드 ?empty ?off ?old를 두 크기 × 두 테마로).
-  단언이 하나라도 틀리면 이 명령은 0이 아닌 값으로 끝난다. 잰 값(사이드바의 남는 높이 등)은 results.json의 measures에 남는다.
+  단언이 하나라도 틀리면 이 명령은 0이 아닌 값으로 끝난다. 잰 값(메뉴 줄의 남는 폭 등)은 results.json의 measures에 남는다.
 
   주의: 하네스는 한 번 켠 브라우저의 같은 프로필로 시나리오를 잇따라 돌리고 localStorage를 비우지 않는다.
-  사이드바 접힘과 한 번 알림은 localStorage에 기억되므로, 시나리오마다 처음에 FRESH로 비우고 시작한다.
+  한 번 알림은 localStorage에 기억되므로, 시나리오마다 처음에 FRESH로 비우고 시작한다.
   '항상 위에 두기'는 사용자 결정으로 뺀 기능이다(2026-11-30). 설정의 켬/끔과 머리의 단추가 없는지만 본다(shell-no-pin).
 */
 
 const SIZES = ['1304x800', '960x700']
 
-/** 사이드바를 보는 여섯 상태(연결 단추의 말은 lib/linkState.ts의 linkViewOf가 정한다) */
+/** 메뉴 줄을 보는 여섯 상태(연결 단추의 말은 lib/linkState.ts의 linkViewOf가 정한다) */
 const STATES = [
   { id: 'connected', query: '', title: '가온 시티와 연결됨', tone: 'good' },
   { id: 'empty', query: 'empty', title: '세이브 고르기', tone: 'neutral' },
@@ -29,29 +29,29 @@ const url = (screen, ...queries) => {
   return `/${query ? '?' + query : ''}#${screen}`
 }
 
-/** 기억한 것(접힘, 한 번 알림)을 비우고 주소를 새로 연다 */
+/** 기억한 것(한 번 알림)을 비우고 주소를 새로 연다 */
 const FRESH = (target) => [{ goto: target, fresh: true }, { eval: 'localStorage.clear()' }, { goto: target, fresh: true }]
 
-const SIDEBAR_WIDTH = "Math.round(document.querySelector('.sidebar').getBoundingClientRect().width)"
 const BUBBLE_OPEN = "document.querySelector('.float-tip:popover-open')"
 const NAV_CURRENT = "(document.querySelector('.nav-item[aria-current=\"page\"]')?.dataset.route ?? null)"
 const BACK_OFF = "document.querySelector('.page-back')?.getAttribute('aria-disabled') === 'true'"
 const BACK_ON = "document.querySelector('.page-back')?.getAttribute('aria-disabled') === 'false'"
 
-/** 사이드바가 제 안에서 스크롤하지 않는가 */
-const SIDEBAR_NO_SCROLL = "(() => { const side = document.querySelector('.sidebar'); return side.scrollHeight <= side.clientHeight + 1 })()"
+/** 위쪽 메뉴 줄이 창 안에 다 들어가는가: 줄이 가로로 넘치지 않고, 보이는 상표·탭·찾기 칸·연결 단추·설정이 모두 줄 안에 있다 */
+const TOPBAR_FITS = `(() => {
+  const bar = document.querySelector('.topbar')
+  const box = bar.getBoundingClientRect()
+  const nav = bar.querySelector('.nav')
+  const parts = [...bar.querySelectorAll('.brand-mark, .nav-item, .side-search, .conn')].filter((el) => el.getBoundingClientRect().width > 0)
+  return bar.scrollWidth <= bar.clientWidth + 1 && nav.scrollWidth <= nav.clientWidth + 1 && parts.length >= 9 && parts.every((el) => { const b = el.getBoundingClientRect(); return b.left >= box.left - 0.5 && b.right <= box.right + 0.5 })
+})()`
 
-/** 사이드바의 남는 높이: 칸을 내용만큼으로 줄였을 때의 높이와 지금 높이의 차(ui-audit.js의 sidebarFits와 같은 식) */
-const SIDEBAR_FREE = `(() => {
-  const side = document.querySelector('.sidebar')
-  const saved = { alignSelf: side.style.alignSelf, height: side.style.height, minHeight: side.style.minHeight, overflowY: side.style.overflowY }
-  side.style.alignSelf = 'start'
-  side.style.height = 'min-content'
-  side.style.minHeight = '0'
-  side.style.overflowY = 'visible'
-  const natural = side.getBoundingClientRect().height
-  Object.assign(side.style, saved)
-  return { free: Math.round((side.offsetHeight - natural) * 10) / 10, height: side.offsetHeight, content: Math.round(natural * 10) / 10, scrolls: side.scrollHeight > side.clientHeight + 1 }
+/** 메뉴 줄의 잰 값(사진 없이도 폭과 남는 자리를 남긴다) */
+const TOPBAR_NUMBERS = `(() => {
+  const bar = document.querySelector('.topbar')
+  const end = bar.querySelector('.topbar-end').getBoundingClientRect()
+  const nav = bar.querySelector('.nav').getBoundingClientRect()
+  return { height: Math.round(bar.getBoundingClientRect().height), free: Math.round(end.left - nav.right), navWidth: Math.round(nav.width) }
 })()`
 
 /** 머리(.page-head) 안의 상자들이 서로 겹치지 않는가(뒤로 단추, 제목, 설명, 단추) */
@@ -85,14 +85,15 @@ const SIDE_BUTTON = (button) => ({ eval: `window.dispatchEvent(new MouseEvent('m
 
 const shell = [
   {
-    name: 'shell-sidebar-fits',
+    name: 'shell-topbar-fits',
     steps: SIZES.flatMap((size) =>
       STATES.flatMap((state) => [
         { viewport: size },
         { goto: url('dashboard', state.query), fresh: true },
         { wait: { until: "document.querySelector('.conn') !== null" } },
-        { assert: SIDEBAR_NO_SCROLL, message: `${size} ?${state.query || '연결됨'}: 사이드바가 안쪽 스크롤 없이 들어간다` },
-        { measure: { name: `free-${size}-${state.id}`, eval: SIDEBAR_FREE } }
+        { assert: TOPBAR_FITS, message: `${size} ?${state.query || '연결됨'}: 위쪽 메뉴 줄이 넘치지 않고 탭·찾기 칸·연결 단추·설정이 모두 줄 안에 있다` },
+        { assert: "Math.round(document.querySelector('.topbar').getBoundingClientRect().height) === 58", message: `${size} ?${state.query || '연결됨'}: 메뉴 줄 높이는 58px이다` },
+        { measure: { name: `topbar-${size}-${state.id}`, eval: TOPBAR_NUMBERS } }
       ])
     )
   },
@@ -101,110 +102,59 @@ const shell = [
     viewport: '1304x800',
     steps: [
       ...FRESH(url('dashboard')),
-      { assert: `${SIDEBAR_WIDTH} === 236`, message: '펼친 사이드바는 236px이다' },
-      { assert: "document.querySelectorAll('.nav-item').length === 7", message: '메뉴는 일곱 항목(시작이 없다)이다' },
+      { assert: "document.querySelector('.sidebar') === null && document.querySelector('.app').firstElementChild === document.querySelector('.topbar')", message: '왼쪽 사이드바가 없고, 앱 틀의 맨 위가 메뉴 줄이다' },
+      { assert: "document.querySelector('.topbar').getBoundingClientRect().bottom <= document.querySelector('.main').getBoundingClientRect().top + 0.5", message: '메뉴 줄은 화면 위에 있다' },
+      { assert: "document.querySelectorAll('.nav-item').length === 7", message: '메뉴는 일곱 항목(탭 여섯과 설정, 시작이 없다)이다' },
       { assert: "![...document.querySelectorAll('.nav-item')].some((el) => el.textContent.includes('시작'))", message: "메뉴에 '시작'이 없다" },
-      { assert: "[...document.querySelectorAll('.nav-item')].every((el) => Math.round(el.getBoundingClientRect().height) === 40)", message: '메뉴 줄이 모두 40px이다' },
-      { assert: "document.querySelectorAll('.nav-hint').length === 0", message: '메뉴 아래 설명 줄이 없다' },
-      { assert: "document.querySelectorAll('.nav-group').length === 3 && document.querySelectorAll('.nav-divider').length === 2", message: '이름 없는 구분선으로 세 묶음이다' },
-      { assert: "[...document.querySelectorAll('.nav-group')].map((group) => [...group.querySelectorAll('.nav-item')].map((el) => el.dataset.route).join(',')).join('|') === 'dashboard,squad,targets|compare,editor,backups|settings'", message: '묶음은 대시보드·스쿼드·영입 후보 / 선수 비교·에디터·백업 / 설정이다' },
-      { assert: "getComputedStyle(document.querySelector('.sidebar')).backgroundColor === getComputedStyle(document.body).backgroundColor", message: '사이드바 바탕은 화면 바탕(--bg)과 같다' },
+      { assert: "[...document.querySelectorAll('.nav .nav-item')].map((el) => el.dataset.route).join(',') === 'dashboard,squad,targets,compare,editor,backups'", message: '탭은 대시보드, 스쿼드, 영입 후보, 선수 비교, 에디터, 백업 차례다' },
+      { assert: "document.querySelector('.topbar-end .nav-item').dataset.route === 'settings' && document.querySelector('.topbar-end .nav-item').getAttribute('aria-label') === '설정'", message: '설정은 줄 끝의 톱니 단추이고 낭독 이름이 있다' },
+      { assert: "[...document.querySelectorAll('.nav-item')].every((el) => Math.round(el.getBoundingClientRect().height) === 36)", message: '탭과 설정 단추가 모두 36px이다' },
+      { assert: "[...document.querySelectorAll('.nav .nav-label')].every((el) => el.getBoundingClientRect().width > 0) && [...document.querySelectorAll('.nav .nav-icon')].every((el) => el.getBoundingClientRect().width === 0)", message: '넓은 창에서는 탭 이름이 보이고 아이콘은 숨는다' },
       {
-        assert: `(() => {
-          const surface = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()
-          const probe = document.createElement('i')
-          probe.style.backgroundColor = surface
-          document.body.appendChild(probe)
-          const expected = getComputedStyle(probe).backgroundColor
-          probe.remove()
-          return getComputedStyle(document.querySelector('.conn')).backgroundColor === expected
-        })()`,
-        message: '연결 단추 바탕은 사이드바보다 한 단계 올린 --surface다'
-      },
-      {
-        assert: "(() => { const q = (s) => document.querySelector(s); const after = (a, b) => (q(a).compareDocumentPosition(q(b)) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0; return after('.sidebar-club', '.side-search') && after('.side-search', '.nav') && after('.nav', '.conn') })()",
-        message: '구단 이름 아래에 선수 찾기 칸, 그 아래에 메뉴, 맨 아래에 연결 단추다'
+        assert: "(() => { const q = (s) => document.querySelector(s); const after = (a, b) => (q(a).compareDocumentPosition(q(b)) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0; return after('.brand', '.nav') && after('.nav', '.side-search') && after('.side-search', '.conn') && after('.conn', '.topbar-end .nav-item') })()",
+        message: '왼쪽부터 상표, 탭, 선수 찾기 칸, 연결 단추, 설정 차례다'
       },
       { assert: "document.querySelector('.side-search').textContent.includes('선수 찾기') && document.querySelector('.side-search kbd').textContent === 'Ctrl+K'", message: '찾기 칸에 선수 찾기와 Ctrl+K가 보인다' },
-      { assert: "document.querySelectorAll('.sidebar [title]').length === 0", message: '사이드바에 기본 풍선(title)이 남아 있지 않다' },
+      { assert: "document.querySelectorAll('.topbar [title]').length === 0", message: '메뉴 줄에 기본 풍선(title)이 남아 있지 않다' },
       { assert: "document.querySelector('.nav-item[data-route=\"dashboard\"]').getAttribute('aria-current') === 'page'", message: '지금 화면(대시보드)이 고른 표시다' },
-      { click: '.nav-item[data-route="squad"]' },
-      { assert: `${NAV_CURRENT} === 'squad'`, message: '스쿼드를 누르면 스쿼드로 간다' },
-      { shot: 'end' }
-    ]
-  },
-  {
-    name: 'shell-collapse',
-    viewport: '1304x800',
-    steps: [
-      ...FRESH(url('dashboard')),
-      { assert: `${SIDEBAR_WIDTH} === 236`, message: '처음에는 펼쳐 있다' },
-      { assert: "document.querySelector('.sidebar-toggle').getAttribute('aria-expanded') === 'true'", message: '접기 단추는 펼친 상태를 알린다' },
-      // 단추로 접기
-      { click: '.sidebar-toggle' },
-      { assert: `${SIDEBAR_WIDTH} === 56`, message: '접기 단추를 누르면 사이드바가 56px이다' },
-      { assert: "document.querySelector('.sidebar-toggle').getAttribute('aria-label') === '메뉴 펴기'", message: '접힌 동안 단추 이름은 메뉴 펴기다' },
-      { assert: "[...document.querySelectorAll('.nav-item')].every((el) => Math.round(el.getBoundingClientRect().height) === 40 && Math.round(el.getBoundingClientRect().width) === 40)", message: '접힌 메뉴 항목은 40×40이고 이름 글자는 숨는다' },
-      { assert: "[...document.querySelectorAll('.nav-label')].every((el) => el.getBoundingClientRect().width === 0)", message: '접히면 메뉴 이름 글자가 보이지 않는다' },
-      { assert: "document.querySelector('.sidebar').scrollWidth <= document.querySelector('.sidebar').clientWidth", message: '접힌 사이드바에 가로 넘침이 없다' },
-      { assert: "[...document.querySelectorAll('.nav-item')].every((el) => el.getAttribute('aria-label') && el.getAttribute('aria-label').length > 0)", message: '접힌 메뉴 항목마다 낭독 이름이 있다' },
-      // 접힌 메뉴의 풍선
       { hover: '.nav-item[data-route="squad"]' },
       { wait: 600 },
-      { assert: `${BUBBLE_OPEN} !== null && ${BUBBLE_OPEN}.textContent.startsWith('스쿼드: ')`, message: '접힌 메뉴 항목에 마우스를 올리면 이름과 설명 풍선이 뜬다' },
+      { assert: `${BUBBLE_OPEN} !== null && ${BUBBLE_OPEN}.textContent.startsWith('스쿼드: ')`, message: '탭에 마우스를 올리면 이름과 설명 풍선이 뜬다' },
       { hover: '.conn' },
       { wait: 600 },
-      { assert: `${BUBBLE_OPEN} !== null && ${BUBBLE_OPEN}.textContent.startsWith('가온 시티와 연결됨: ')`, message: '접힌 연결 단추의 풍선은 연결 상태의 말이다' },
-      { hover: '.side-search' },
-      { wait: 600 },
-      { assert: `${BUBBLE_OPEN} !== null && ${BUBBLE_OPEN}.textContent.startsWith('선수 찾기')`, message: '접힌 찾기 칸의 풍선은 선수 찾기와 글쇠다' },
+      { assert: `${BUBBLE_OPEN} !== null && ${BUBBLE_OPEN}.textContent.startsWith('가온 시티와 연결됨: ')`, message: '연결 단추의 풍선은 연결 상태의 말과 설명이다' },
       { hover: { x: 640, y: 400 } },
-      // 다시 읽어도 접힘 유지
-      { goto: url('dashboard'), fresh: true },
-      { assert: `${SIDEBAR_WIDTH} === 56`, message: '다시 읽어도 접힘이 유지된다' },
-      // Ctrl+B로 펴기
-      { key: 'Control+b' },
-      { assert: `${SIDEBAR_WIDTH} === 236`, message: 'Ctrl+B가 접힌 사이드바를 편다' },
-      { goto: url('dashboard'), fresh: true },
-      { assert: `${SIDEBAR_WIDTH} === 236`, message: '다시 읽어도 펼침이 유지된다' },
-      // Ctrl+B로 접기, 단추로 펴기
-      { key: 'Control+b' },
-      { assert: `${SIDEBAR_WIDTH} === 56`, message: 'Ctrl+B가 펼친 사이드바를 접는다' },
-      { click: '.sidebar-toggle' },
-      { assert: `${SIDEBAR_WIDTH} === 236`, message: '단추가 접힌 사이드바를 편다' },
-      // 글 칸 안에서는 Ctrl+B를 듣지 않는다(굵게 같은 편집 글쇠와 부딪치지 않게)
-      { goto: url('targets'), fresh: true },
-      { wait: { until: "document.querySelector('input.field') !== null" } },
-      { click: 'input.field' },
-      { key: 'Control+b' },
-      { assert: `${SIDEBAR_WIDTH} === 236`, message: '글 칸에 초점이 있을 때는 Ctrl+B가 접지 않는다' },
+      { click: '.nav-item[data-route="squad"]' },
+      { assert: `${NAV_CURRENT} === 'squad'`, message: '스쿼드를 누르면 스쿼드로 간다' },
+      { click: '.nav-item[data-route="settings"]' },
+      { assert: `${NAV_CURRENT} === 'settings'`, message: '톱니 단추를 누르면 설정으로 가고 고른 표시가 된다' },
       { shot: 'end' }
-    ]
-  },
-  {
-    name: 'shell-collapse-scene',
-    viewport: '960x700',
-    steps: [
-      ...FRESH(url('dashboard', 'collapsed')),
-      { assert: `${SIDEBAR_WIDTH} === 56`, message: '미리보기 ?collapsed는 접힌 채로 시작한다' },
-      { assert: "localStorage.getItem('fmb.sidebar.collapsed') === null", message: '?collapsed는 기억하지 않는다(다음 장면으로 새지 않는다)' },
-      { goto: url('dashboard'), fresh: true },
-      { assert: `${SIDEBAR_WIDTH} === 236`, message: '?collapsed가 없는 주소는 펼쳐서 시작한다' }
     ]
   },
   {
     name: 'shell-narrow',
-    viewport: '880x640',
+    viewport: '960x700',
     steps: [
       ...FRESH(url('dashboard')),
-      { assert: `${SIDEBAR_WIDTH} === 56`, message: '900px 이하에서는 저절로 접혀 56px이다' },
-      { assert: "document.querySelector('.sidebar-toggle') === null", message: '좁은 창에서는 접기 단추가 없다(고를 수 없는 것을 보이지 않는다)' },
-      { key: 'Control+b' },
-      { assert: "localStorage.getItem('fmb.sidebar.collapsed') === null", message: '좁은 창에서 Ctrl+B는 기억한 것을 바꾸지 않는다' },
-      { assert: "document.querySelector('.conn-collapsed') !== null && document.querySelector('.side-search-text').getBoundingClientRect().width === 0", message: '연결 단추와 찾기 칸도 접힌 모양이다' },
+      { assert: "document.querySelector('.brand-name').getBoundingClientRect().width === 0", message: '960px: 상표 이름이 숨는다(로고는 남는다)' },
+      { assert: "document.querySelector('.conn-title-text').getBoundingClientRect().width === 0 && document.querySelector('.conn svg, .conn .conn-dot') !== null", message: '960px: 연결 단추는 상태 아이콘만 남는다' },
+      { assert: "[...document.querySelectorAll('.nav .nav-label')].every((el) => el.getBoundingClientRect().width > 0)", message: '960px: 탭 이름은 그대로 보인다' },
+      { assert: TOPBAR_FITS, message: '960px: 메뉴 줄이 넘치지 않는다' },
+      { viewport: '880x640' },
+      { wait: 300 },
+      { assert: "[...document.querySelectorAll('.nav .nav-label')].every((el) => el.getBoundingClientRect().width === 0) && [...document.querySelectorAll('.nav .nav-icon')].every((el) => el.getBoundingClientRect().width > 0)", message: '900px 이하: 탭은 아이콘만 보인다' },
+      { assert: "[...document.querySelectorAll('.nav .nav-item')].every((el) => Math.round(el.getBoundingClientRect().width) === 40)", message: '900px 이하: 탭 하나가 40px이다' },
+      { assert: "[...document.querySelectorAll('.nav-item')].every((el) => el.getAttribute('aria-label') && el.getAttribute('aria-label').length > 0)", message: '이름이 숨어도 탭마다 낭독 이름이 있다' },
+      { assert: "document.querySelector('.side-search-text').getBoundingClientRect().width === 0", message: '900px 이하: 찾기 칸은 돋보기만 남는다' },
+      { assert: TOPBAR_FITS, message: '880px: 메뉴 줄이 넘치지 않는다' },
+      { hover: '.nav-item[data-route="squad"]' },
+      { wait: 600 },
+      { assert: `${BUBBLE_OPEN} !== null && ${BUBBLE_OPEN}.textContent.startsWith('스쿼드: ')`, message: '아이콘만 보일 때도 풍선이 이름과 설명을 알린다' },
+      { hover: { x: 440, y: 400 } },
+      { shot: 'narrow' },
       { viewport: '1304x800' },
       { wait: 300 },
-      { assert: `${SIDEBAR_WIDTH} === 236`, message: '창을 넓히면 저절로 펼쳐진다' }
+      { assert: "document.querySelector('.brand-name').getBoundingClientRect().width > 0 && [...document.querySelectorAll('.nav .nav-label')].every((el) => el.getBoundingClientRect().width > 0)", message: '창을 넓히면 상표 이름과 탭 이름이 다시 보인다' }
     ]
   },
   {
@@ -216,9 +166,9 @@ const shell = [
       { assert: `document.querySelector('.conn .conn-title-text').textContent === ${JSON.stringify(state.title)}`, message: `?${state.query || '연결됨'}: 연결 단추의 말이 '${state.title}'이다` },
       { assert: `document.querySelector('.conn').dataset.tone === '${state.tone}'`, message: `?${state.query || '연결됨'}: 색은 ${state.tone}이다(초록은 연결됨에만, 주황은 옛 플러그인에만)` },
       { assert: "document.querySelector('.conn').getAttribute('aria-label').startsWith('연결 화면 열기')", message: '낭독 이름이 연결 화면 열기로 시작한다' },
-      { assert: "document.querySelector('.conn .conn-head').textContent.trim() === '연결' && document.querySelector('.conn .conn-head svg') !== null", message: "단추 머리는 '연결'과 오른쪽 꺾쇠다" },
+      { assert: `document.querySelector('.conn').dataset.tip.startsWith(${JSON.stringify(state.title + ': ')})`, message: '풍선은 상태의 말에 설명을 붙인 것이다' },
       { assert: "document.querySelector('.conn button, .conn a') === null", message: '연결 단추 안에 다른 단추가 없다' },
-      { assert: "document.querySelector('.conn .conn-title svg, .conn .conn-title .conn-dot') !== null", message: '상태 아이콘이 말과 함께 있다(색만으로 알리지 않는다)' }
+      { assert: "document.querySelector('.conn > svg, .conn > .conn-dot') !== null", message: '상태 아이콘이 말과 함께 있다(색만으로 알리지 않는다)' }
     ])
   },
   {
@@ -301,14 +251,16 @@ const shell = [
     viewport: '1304x800',
     steps: [
       ...EDIT_ONE_PLAYER,
-      { assert: "document.querySelector('.nav-item[data-route=\"editor\"] .nav-mark') !== null", message: '고친 선수가 있으면 에디터 메뉴에 고침 표지가 붙는다' },
-      { assert: "document.querySelector('.nav-item[data-route=\"editor\"]').getAttribute('aria-label') === '에디터, 고침 1명, 게임에 아직 넣지 않음'", message: '낭독 이름에 고침 표지가 빠지지 않는다' },
-      { assert: "document.querySelector('.nav-mark').dataset.tip === '게임에 아직 넣지 않은 고친 선수 1명' && !document.querySelector('.nav-mark').hasAttribute('title')", message: '표지의 풍선은 title이 아니라 data-tip이다(풍선이 둘 뜨지 않는다)' },
-      { assert: "document.querySelectorAll('.sidebar [title]').length === 0", message: '사이드바에 title 속성이 하나도 없다' },
-      { click: '.sidebar-toggle' },
-      { assert: "document.querySelector('.nav-item[data-route=\"editor\"]').getAttribute('aria-label').includes('고침 1명')", message: '접힌 모양에서도 이름에 고침이 들어 있다' },
-      { assert: "document.querySelector('.nav-mark').getBoundingClientRect().width <= 12 && document.querySelector('.nav-mark-text').getBoundingClientRect().width === 0", message: '접힌 모양에서는 아이콘 모서리의 점이다' },
-      { shot: 'collapsed' }
+      { assert: "document.querySelector('.nav-item[data-route=\"editor\"] .nav-mark') !== null", message: '고친 선수가 있으면 에디터 탭에 고침 표지가 붙는다' },
+      { assert: "document.querySelector('.nav-item[data-route=\"editor\"]').getAttribute('aria-label') === '에디터, 고침 1명, 아직 게임에 반영하지 않음'", message: '낭독 이름에 고침 표지가 빠지지 않는다' },
+      { assert: "document.querySelector('.nav-mark').dataset.tip === '아직 게임에 반영하지 않은 고친 선수 1명' && !document.querySelector('.nav-mark').hasAttribute('title')", message: '표지의 풍선은 title이 아니라 data-tip이다(풍선이 둘 뜨지 않는다)' },
+      { assert: "document.querySelectorAll('.topbar [title]').length === 0", message: '메뉴 줄에 title 속성이 하나도 없다' },
+      { assert: TOPBAR_FITS, message: '고침 표지가 붙어도 메뉴 줄이 넘치지 않는다' },
+      { viewport: '880x640' },
+      { wait: 300 },
+      { assert: "document.querySelector('.nav-item[data-route=\"editor\"]').getAttribute('aria-label').includes('고침 1명')", message: '아이콘만 보이는 좁은 창에서도 이름에 고침이 들어 있다' },
+      { assert: "document.querySelector('.nav-mark').getBoundingClientRect().width <= 12 && document.querySelector('.nav-mark-text').getBoundingClientRect().width === 0", message: '좁은 창에서는 아이콘 모서리의 점이다' },
+      { shot: 'narrow' }
     ]
   }
 ]
@@ -323,8 +275,8 @@ const MAIN_TEXT = "document.querySelector('.main').textContent.replace(/\\s+/g, 
 /** 옛 말: 이 단위의 화면에서 모두 없어져야 하는 글(계획 3.4, 3.10). 읽지 못함 계열도 '정보 없음'으로 모았다 */
 const OLD_WORDS = ['홈으로 가기', '홈에서 세이브 고르기', '시작 화면으로', '시작 화면에서 세이브 고르기', 'FM이 꺼져 있습니다', '확인 못 함', '읽지 못함', 'FM이 켜져 있는지 확인하고']
 const NO_OLD_WORDS = `(() => { const text = ${MAIN_TEXT}; return ${JSON.stringify(OLD_WORDS)}.every((word) => !text.includes(word)) })()`
-const NOTICE_TEXT = '메뉴가 바뀌었습니다. 시작은 왼쪽 아래 연결로 옮겼습니다.'
-const NOTICE_KEY = 'fmb.notice.menu-v1'
+const NOTICE_TEXT = '메뉴를 위쪽으로 옮겼습니다. 연결 상태는 오른쪽 위에 있습니다.'
+const NOTICE_KEY = 'fmb.notice.menu-v2'
 
 /** 첫 실행 길잡이가 보이는 화면에서 같은 단언들(?empty, ?noteam 공통) */
 const GUIDE_BASICS = (size) => [

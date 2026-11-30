@@ -1,6 +1,6 @@
 import { useLayoutEffect, type ReactElement } from 'react'
 import { RoutePanel, type PanelActions } from '@/components/drawer/RoutePanel'
-import type { Route } from '@/components/Sidebar'
+import type { Route } from '@/lib/nav'
 import { playerPanel } from '@/lib/playerPanel'
 
 /**

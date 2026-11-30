@@ -316,18 +316,26 @@ export default {
         waitRows(3),
         { wait: { until: `${DRAWER} !== null`, timeout: 4000 } },
         { measure: { name: 'targets-1304-open', eval: `({ stickyCols: ${STICKY_COLS}, fit: ${ROW_FIT}, width: ${FRAME}.clientWidth })` } },
-        { assert: `${STICKY_COLS} === 2`, message: '영입 후보 1304×800에서 창이 붙어도(표 약 608px) 고정 칸이 둘이다' },
+        { assert: `${STICKY_COLS} === 2`, message: '영입 후보 1304×800에서 창이 붙어도(표 약 844px) 고정 칸이 둘이다' },
         { shot: 'open' },
         ...FRESH('/?pick=1000#squad'),
         waitRows(10),
         { wait: { until: `${DRAWER} !== null`, timeout: 4000 } },
         { measure: { name: 'squad-1304-open', eval: `({ stickyCols: ${STICKY_COLS}, fit: ${ROW_FIT}, width: ${FRAME}.clientWidth })` } },
-        { assert: `${STICKY_COLS} === 1`, message: '스쿼드 1304×800에서 창이 붙으면 점수 칸이 풀리고 이름만 고정이다' },
+        // 위쪽 메뉴로 바뀐 뒤에는 창이 붙어도 표가 넓어(약 832px) 이름 200 + 점수 150이 표 폭의 45% 안에 든다
+        { assert: `${STICKY_COLS} === 2`, message: '스쿼드 1304×800에서 창이 붙어도(표 약 832px) 고정 칸이 둘이다' },
         ...FRESH('/#squad'),
         waitRows(10),
         { measure: { name: 'squad-1304-closed', eval: `({ stickyCols: ${STICKY_COLS}, fit: ${ROW_FIT}, width: ${FRAME}.clientWidth })` } },
         { assert: `${STICKY_COLS} === 2`, message: '스쿼드 1304×800(창 닫힘)에서 고정 칸이 둘이다' },
-        { shot: 'squad-closed' }
+        { shot: 'squad-closed' },
+        // 표가 좁으면(창 640px, 표 약 628px) 이름 150 + 점수 150도 45%를 넘어 점수 칸이 풀리고 이름만 고정이다
+        { viewport: '640x800' },
+        { wait: 500 },
+        { measure: { name: 'squad-640', eval: `({ stickyCols: ${STICKY_COLS}, width: ${FRAME}.clientWidth })` } },
+        { assert: `${STICKY_COLS} === 1`, message: '스쿼드 640×800에서는 점수 칸이 풀리고 이름만 고정이다' },
+        { viewport: '1304x800' },
+        { wait: 300 }
       ]
     },
     {
@@ -457,15 +465,21 @@ export default {
           message: "긴 이름('오스발도 켈리마르 벤투리노 사우다드')은 앞쪽을 줄이고 성('사우다드')을 다 보인다"
         },
         { assert: "document.querySelector('tr.row[data-uid=\"1064\"] .name-cell').getAttribute('data-tip') === null", message: '줄지 않은 이름에는 풍선이 없다' },
-        // 이름 칸이 150px일 때: 성 하나가 칸보다 길어 앞 이름이 폭 0까지 줄어도 그 줄의 글이 다른 줄과 같은 왼쪽 끝에서 시작한다(띄움이 남아 밀리지 않는다)
-        { measure: { name: 'name-cell-150', eval: NAME_START } },
-        { assert: `${NAME_START}.cells >= 5 && ${NAME_START}.collapsed >= 1`, message: '(준비) 이름 칸 150px에서 앞 이름이 폭 0으로 줄어든 줄이 있다' },
-        { assert: `${NAME_START}.spread < 0.6`, message: '앞 이름이 사라진 줄도 글이 다른 줄과 같은 왼쪽 끝에서 시작한다(150px)' },
         { hover: 'tr.row[data-uid="1148"] .name-cell' },
         { wait: 700 },
         { assert: `${BUBBLE_OPEN} !== null && ${BUBBLE_OPEN}.textContent === '오스발도 켈리마르 벤투리노 사우다드'`, message: '줄어든 이름에 마우스를 올리면 온 이름이 풍선으로 뜬다' },
         { shot: 'name-tip' },
-        // 창이 닫혀 이름 칸이 200px일 때도 같다
+        // 이름 칸이 150px일 때(좁은 창 640px: 이름 200 + 점수가 표 폭의 45%를 넘는다. 위쪽 메뉴로 바뀐 뒤 1304px에서는 창이 붙어도 200px이다):
+        // 성 하나가 칸보다 길어 앞 이름이 폭 0까지 줄어도 그 줄의 글이 다른 줄과 같은 왼쪽 끝에서 시작한다(띄움이 남아 밀리지 않는다)
+        { viewport: '640x800' },
+        ...FRESH('/#targets'),
+        waitRows(3),
+        { wait: 400 },
+        { measure: { name: 'name-cell-150', eval: NAME_START } },
+        { assert: `Math.round(document.querySelector('.table-scroll thead tr.heads th').getBoundingClientRect().width) === 150 && ${NAME_START}.cells >= 5 && ${NAME_START}.collapsed >= 1`, message: '(준비) 640×800에서 이름 칸이 150px이고 앞 이름이 폭 0으로 줄어든 줄이 있다' },
+        { assert: `${NAME_START}.spread < 0.6`, message: '앞 이름이 사라진 줄도 글이 다른 줄과 같은 왼쪽 끝에서 시작한다(150px)' },
+        // 넓은 창에서 이름 칸이 200px일 때도 같다
+        { viewport: '1304x800' },
         ...FRESH('/#targets'),
         waitRows(3),
         { measure: { name: 'name-cell-200', eval: NAME_START } },

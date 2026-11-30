@@ -7,7 +7,7 @@ import { compareActions } from './components/CompareActions'
 import { PlayerPanelHost } from './components/drawer/PlayerPanelHost'
 import { SearchDialog } from './components/search/SearchDialog'
 import { SaveProblem } from './components/SaveProblem'
-import { Sidebar } from './components/Sidebar'
+import { TopBar } from './components/shell/TopBar'
 import { onAction } from './lib/actions'
 import { compareStore, useCompare } from './lib/compareStore'
 import { editorStore } from './lib/editorStore'
@@ -171,7 +171,7 @@ export function App() {
 
   return (
     <div className="app">
-      <Sidebar route={route} onNavigate={navigate} link={link} />
+      <TopBar route={route} onNavigate={navigate} link={link} />
       <main className="main" ref={mainRef} tabIndex={-1} style={{ outline: 'none' }}>
         {blockedTitle && <SaveProblem title={blockedTitle} check={check} onConnect={() => navigate('home')} />}
         {!blockedTitle && route === 'dashboard' && (
@@ -191,7 +191,7 @@ export function App() {
         {route === 'backups' && <Backups settings={settings} onChange={changeSettings} />}
         {route === 'settings' && <Settings status={status} settings={settings} onChange={changeSettings} />}
       </main>
-      {/* 붙는 자리가 없는 화면에서 오른쪽에 얹는 선수 정보 창, 그리고 Ctrl+K·사이드바 찾기 칸으로 열리는 선수 찾기 창 */}
+      {/* 붙는 자리가 없는 화면에서 오른쪽에 얹는 선수 정보 창, 그리고 Ctrl+K·메뉴 줄의 찾기 칸으로 열리는 선수 찾기 창 */}
       <PlayerPanelHost route={route} dataKey={dataKey} actions={compareActions} />
       <SearchDialog route={route} />
     </div>

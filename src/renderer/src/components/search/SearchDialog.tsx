@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type ReactElement } from 'react'
 import type { EditorListItem } from '@shared/world'
 import { api } from '@/api'
 import { Dialog } from '@/components/float/Dialog'
-import type { Route } from '@/components/Sidebar'
+import type { Route } from '@/lib/nav'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { onAction, runAction } from '@/lib/actions'
 import { listStep } from '@/lib/floating'
@@ -30,7 +30,7 @@ interface Row {
 }
 
 /**
- * 선수 찾기 창: Ctrl+K와 사이드바 찾기 칸(동작 'search.open')으로 열린다. 선수만 찾는다.
+ * 선수 찾기 창: Ctrl+K와 메뉴 줄의 찾기 칸(동작 'search.open')으로 열린다. 선수만 찾는다.
  * 치는 대로 0.12초 기다려 에디터 목록과 같은 창구(api.editorList)에 묻고 마지막 글의 답만 쓴다. 이름은 띄어쓰기·악센트·대소문자를 가리지 않고
  * 한글은 초성으로도 찾으며, 숫자만 4자리 이상 치면 선수 고유 번호로 찾는다(맞추는 법은 src/shared/nameSearch.ts).
  * ↑↓로 고르고 Enter로 열면 지금 화면 위에 그 선수의 정보 창이 열린다(playerPanel.open, from 'search'). 치기 전에는 이번 실행에서 본 선수 다섯 명을 보인다.

@@ -8,7 +8,7 @@
  * - 이 파일은 화면을 모른다(React 부품을 가져오지 않는다. 훅 셋만 React의 useSyncExternalStore를 쓴다). 순수 부분(panelStep, seedFromRow, createProfileCache)은 시험에서 그대로 부른다.
  */
 import { useSyncExternalStore } from 'react'
-import type { Route } from '@/components/Sidebar'
+import type { Route } from '@/lib/nav'
 import type { CellValue, ColumnInfo, PlayerRow } from '@shared/types'
 import type { EditorListItem, PlayerProfile } from '@shared/world'
 

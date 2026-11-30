@@ -20,8 +20,9 @@
 }
 .toolbar.compact {
   gap: 6px 14px;
-  padding-top: 6px;
-  padding-bottom: 6px;
+  /* 위쪽 메뉴 줄이 생긴 뒤 1304×800에서 표 12줄을 지키려고 4px로 줄였다(조작 높이 36px는 그대로) */
+  padding-top: 4px;
+  padding-bottom: 4px;
 }
 /* 값을 받지 못한 까닭의 한 줄(게임이 꺼져 있어 세이브 값으로 보는 중): 중립 점과 보조 글자색이다. 주황은 진짜 문제에만 쓴다 */
 .toolbar .note-idle {
@@ -54,7 +55,7 @@
 
 /* ---------- 좁은 창 ---------- */
 
-/* 표에 줄을 더 보이려고 덜 급한 안내 한 줄씩을 접는다(세이브 이름은 사이드바에, 게임 꺼짐 안내는 풍선에 있다) */
+/* 표에 줄을 더 보이려고 덜 급한 안내 한 줄씩을 접는다(구단 이름은 메뉴 줄의 연결 단추에, 게임 꺼짐 안내는 풍선에 있다) */
 @media (max-width: 1180px) {
   .page-head .head-sub,
   .toolbar .note-idle {

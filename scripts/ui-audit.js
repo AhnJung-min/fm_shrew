@@ -1,10 +1,10 @@
 /*
   화면 안에서 재기(디자인 적용 1차 검증 틀). 이 파일은 끝 식이 결과 객체인 식 하나다.
   - scripts/ui-shots.mjs가 headless 브라우저의 Runtime.evaluate로 돌리고, 리드는 실제 앱에서 FMB_SMOKE_JS로도 돌린다(같은 숫자를 얻는다).
-  - 화면을 바꾸지 않는다(표를 밀거나 사이드바 높이를 풀어 재는 것은 같은 걸음 안에서 되돌린다).
+  - 화면을 바꾸지 않는다(표를 밀어 재는 것은 같은 걸음 안에서 되돌린다).
   - 결과는 JSON으로 옮길 수 있는 값만 담는다. 선택 사항은 window.__fmbAuditOptions({ noFingerprint: true })로 준다.
   재는 것: userAgent, fonts, minFontPx, smallDimText, smallColorNoIcon, contrastFails, weights, overflowX, tableRows, tableRowCapacity,
-  stickyCols, sidebarFits, titleCount, tabStops, animations, fingerprint(요소마다 경로·상자·글자 앞 40자·계산된 스타일).
+  stickyCols, sidebarFits(위쪽 메뉴 줄. 이름은 예전 결과와 견주려고 그대로 둔다), titleCount, tabStops, animations, fingerprint(요소마다 경로·상자·글자 앞 40자·계산된 스타일).
 */
 (() => {
   const options = (typeof window !== 'undefined' && window.__fmbAuditOptions) || {}
@@ -297,24 +297,16 @@
     table = { found: true, rowHeight: round(rowHeight, 1), renderedRows: rows.length, headBottom: round(headBottom), viewBottom: round(bottom), scrolledBy: round(moved), columns: heads.length }
   }
 
-  // ---------- 사이드바: 제 안에서 스크롤하지 않는지와 남는 높이 ----------
-  const side = doc.querySelector('aside.sidebar, .sidebar, aside')
+  // ---------- 위쪽 메뉴 줄: 가로로 넘치지 않는지와 남는 폭(탭 묶음과 줄 끝 묶음 사이) ----------
+  const bar = doc.querySelector('.topbar')
   let sidebarFits = null
-  if (side && visible(side)) {
-    const clientHeight = side.clientHeight
-    const scrolls = side.scrollHeight > clientHeight + 1
-    // 남는 높이: 칸을 내용만큼으로 줄였을 때의 높이와 지금 높이의 차(되돌린다)
-    const saved = { alignSelf: side.style.alignSelf, height: side.style.height, minHeight: side.style.minHeight, overflow: side.style.overflowY }
-    side.style.alignSelf = 'start'
-    side.style.height = 'min-content'
-    side.style.minHeight = '0'
-    side.style.overflowY = 'visible'
-    const natural = side.getBoundingClientRect().height
-    side.style.alignSelf = saved.alignSelf
-    side.style.height = saved.height
-    side.style.minHeight = saved.minHeight
-    side.style.overflowY = saved.overflow
-    sidebarFits = { scrolls, free: round(side.offsetHeight - natural), height: side.offsetHeight, contentHeight: round(natural) }
+  if (bar && visible(bar)) {
+    const nav = bar.querySelector('.nav')
+    const tail = bar.querySelector('.topbar-end')
+    const overflows = bar.scrollWidth > bar.clientWidth + 1 || (nav ? nav.scrollWidth > nav.clientWidth + 1 : false)
+    const free = nav && tail ? tail.getBoundingClientRect().left - nav.getBoundingClientRect().right : 0
+    // 이름은 예전 결과와 견줄 수 있게 그대로 둔다: scrolls는 넘침, free는 남는 폭, height는 줄 높이
+    sidebarFits = { scrolls: overflows, free: round(free), height: bar.offsetHeight, contentHeight: bar.offsetHeight }
   }
 
   // ---------- 남은 title 속성 ----------
@@ -323,7 +315,7 @@
   for (const el of doc.querySelectorAll('[title]')) {
     if (!visible(el)) continue
     titleCount.total++
-    const region = el.closest('aside.sidebar, .sidebar') ? 'sidebar' : el.closest('.drawer, [role="dialog"], dialog') ? 'drawer' : el.closest('main, .main') ? 'main' : 'other'
+    const region = el.closest('.topbar') ? 'sidebar' : el.closest('.drawer, [role="dialog"], dialog') ? 'drawer' : el.closest('main, .main') ? 'main' : 'other'
     titleCount[region]++
     if (titleSamples.length < LIST_MAX) titleSamples.push({ at: shortPath(el), title: String(el.getAttribute('title')).slice(0, 30) })
   }

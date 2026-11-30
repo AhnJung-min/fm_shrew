@@ -5,7 +5,7 @@
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 12px 28px;
+  padding: 8px 28px;
   border-bottom: 1px solid var(--line);
 }
 

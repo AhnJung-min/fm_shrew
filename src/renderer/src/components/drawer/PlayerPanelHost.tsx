@@ -1,6 +1,6 @@
 import { useEffect, type ReactElement } from 'react'
 import { RoutePanel, type PanelActions } from '@/components/drawer/RoutePanel'
-import type { Route } from '@/components/Sidebar'
+import type { Route } from '@/lib/nav'
 import { playerPanel, useHasDock, usePanel, type DrawerBasis } from '@/lib/playerPanel'
 import { bestRoleBasis, targetBasis } from '@/lib/playerSummary'
 import { sceneParam } from '@/lib/preview'

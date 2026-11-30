@@ -237,12 +237,10 @@ const keys = [
     viewport: '1304x800',
     steps: [
       { goto: '/#dashboard', fresh: true },
-      { assert: "document.querySelector('.sidebar') !== null && document.querySelectorAll('.nav-item[title]').length === 0", message: '메뉴 항목에 기본 풍선(title)이 남아 있지 않다' },
-      // 사이드바는 접기 단추와 선수 찾기 칸 다음에 메뉴가 온다(껍데기 단위 S가 더했다): Tab 세 번이 첫 메뉴 항목이다
+      { assert: "document.querySelector('.topbar') !== null && document.querySelectorAll('.nav-item[title]').length === 0", message: '메뉴 항목에 기본 풍선(title)이 남아 있지 않다' },
+      // 위쪽 메뉴 줄은 탭이 맨 앞이다(상표는 초점을 받지 않는다): 첫 Tab이 첫 메뉴 항목(대시보드)에 닿는다
       { key: 'Tab' },
-      { key: 'Tab' },
-      { key: 'Tab' },
-      { assert: "document.activeElement.classList.contains('nav-item')", message: '세 번째 Tab이 사이드바의 첫 메뉴 항목에 닿는다' },
+      { assert: "document.activeElement.classList.contains('nav-item') && document.activeElement.dataset.route === 'dashboard'", message: '첫 Tab이 위쪽 메뉴의 첫 항목(대시보드)에 닿는다' },
       { assert: `${BUBBLE_OPEN} !== null && ${BUBBLE_OPEN}.textContent === document.activeElement.getAttribute('data-tip')`, message: '키보드 초점이 닿으면 기다리지 않고 메뉴 이름 풍선이 뜬다' },
       { assert: `document.activeElement.getAttribute('aria-describedby') === ${BUBBLE_OPEN}.id`, message: '메뉴 항목의 aria-describedby가 풍선을 가리킨다' },
       { assert: `${BUBBLE_OPEN}.textContent.startsWith('대시보드: ')`, message: "풍선 글이 '이름: 한 줄 설명' 꼴이다" },

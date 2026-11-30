@@ -505,7 +505,7 @@ const keys = [
     ]
   },
   {
-    // 초점은 열기 요청 하나에 한 번만 가져간다: 화면을 옮겼다 돌아와 창이 다시 그려져도 사이드바의 키보드 자리를 뺏지 않고,
+    // 초점은 열기 요청 하나에 한 번만 가져간다: 화면을 옮겼다 돌아와 창이 다시 그려져도 메뉴 줄에 둔 키보드 자리를 뺏지 않고,
     // 그 뒤 App이 다시 그려져도(게임 값이 다시 옴: 미리보기의 ?tick=1, 글자 크기를 바꿈) 마찬가지다
     name: 'keys-focus-given-once',
     viewport: '1304x800',
@@ -574,7 +574,7 @@ const keys = [
       { wait: { until: `${PANEL} !== null && ${PANEL}.dataset.uid === '1006'` } },
       { assert: FOCUS_IN_PANEL, message: '설정 화면에서 새로 연 창(1006)은 초점을 가져간다' },
       { eval: "window.__panel = document.querySelector('.player-drawer'); window.__mine = [...document.querySelectorAll('button')].find((b) => !b.disabled && b.offsetParent !== null); window.__mine.focus(); undefined" },
-      { assert: 'document.activeElement === window.__mine', message: '사이드바의 단추로 키보드 자리를 옮겼다' },
+      { assert: 'document.activeElement === window.__mine', message: '메뉴 줄의 단추로 키보드 자리를 옮겼다' },
       { goto: url('dashboard', 'open=1005', 'tick=1') },
       { wait: { until: `${PANEL} !== null && ${PANEL}.dataset.uid === '1005'` } },
       { wait: 300 },
@@ -639,7 +639,7 @@ const keys = [
       { goto: url('dashboard', 'open=1005'), fresh: true },
       { wait: { until: "document.querySelector('.player-drawer .pl-cols') !== null" } },
       { assert: `Math.abs(${PANEL}.getBoundingClientRect().right - innerWidth) <= 1`, message: '861px: 창의 오른쪽 끝이 화면 폭과 같다(왼쪽에 붙지 않는다)' },
-      { assert: `${PANEL}.getBoundingClientRect().left <= 60`, message: '861px: 창이 사이드바 옆에서 시작한다' },
+      { assert: `${PANEL}.getBoundingClientRect().left <= 60`, message: '861px: 창이 화면 왼쪽 끝에서 시작한다(메뉴 줄 아래를 덮는다)' },
       { viewport: '880x640' },
       { wait: 200 },
       { assert: `Math.abs(${PANEL}.getBoundingClientRect().right - innerWidth) <= 1`, message: '880px: 창의 오른쪽 끝이 화면 폭과 같다' },
@@ -686,7 +686,7 @@ const keys = [
       { assert: FOCUS_IN_PANEL, message: '번호로 연 창은 열릴 때 초점을 가져간다' },
       { eval: COUNT_LINKS },
       { eval: "window.__mine = document.querySelector('.nav-item'); window.__mine.focus(); undefined" },
-      { assert: `document.activeElement === window.__mine && !${FOCUS_IN_PANEL}`, message: '초점을 사이드바 단추로 옮겼다(창은 그대로 열려 있다)' },
+      { assert: `document.activeElement === window.__mine && !${FOCUS_IN_PANEL}`, message: '초점을 메뉴 줄의 단추로 옮겼다(창은 그대로 열려 있다)' },
       { key: 'Control+K' },
       { wait: { until: `${DIALOG} !== null` } },
       { type: '1005' },

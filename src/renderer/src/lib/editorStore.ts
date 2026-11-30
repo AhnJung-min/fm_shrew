@@ -216,7 +216,7 @@ export function createEditorStore(initial: EditorState = EMPTY_EDITOR) {
   }
 }
 
-/** 앱 전체에서 하나. Editor 화면과 사이드바가 같이 쓴다 */
+/** 앱 전체에서 하나. Editor 화면과 위쪽 메뉴 줄(에디터 탭의 고침 표지)이 같이 쓴다 */
 export const editorStore = createEditorStore()
 
 export function useEditorState(): EditorState {
