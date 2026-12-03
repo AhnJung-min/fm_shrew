@@ -13,6 +13,7 @@ Sports Interactive, SEGA와 관계없는 개인 프로젝트입니다.
 - [`docs/status.md`](docs/status.md): 지금 되는 것 전체와 남은 일
 - [`docs/scoring.md`](docs/scoring.md): 점수 계산식(적합도, 보강 필요도, 영입 추천, 대시보드 판단)
 - [`docs/design.md`](docs/design.md): 화면 디자인 규칙
+- [`docs/install-guide.txt`](docs/install-guide.txt): 실행 파일을 받아 쓰는 사람을 위한 설치 안내(실행 파일, 플러그인과 함께 묶어 건넵니다)
 
 ## 쓰는 순서
 
