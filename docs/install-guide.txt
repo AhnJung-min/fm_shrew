@@ -59,6 +59,9 @@ Sports Interactive, SEGA와 관계없는 개인 프로젝트입니다.
 3) BepInEx 6 (Unity IL2CPP, Windows x64)을 받아 압축을 풀고,
    안의 것을 게임 폴더(fm.exe가 있는 곳)에 그대로 넣습니다.
    - 받는 곳: https://builds.bepinex.dev/projects/bepinex_be
+     이 쪽의 #788 줄에서 "BepInEx-Unity.IL2CPP-win-x64"로 시작하는 파일을 받습니다.
+   - 바로 받는 주소(6.0.0-be.788):
+     https://builds.bepinex.dev/projects/bepinex_be/788/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.788%2B5b766a3.zip
    - 만든 사람이 쓴 판은 6.0.0-be.788 입니다. 5.x 판은 맞지 않습니다.
    - 넣고 나면 fm.exe 옆에 BepInEx 폴더와 winhttp.dll, doorstop_config.ini가 있습니다.
 4) FM을 한 번 켰다가 끕니다.
